@@ -576,9 +576,18 @@ async fn set_window_color(webview: Webview, store: StoreState<'_>) -> Answer<()>
         let selected = list
             .selected
             .and_then(|id| list.deployments.into_iter().find(|item| item.id == id));
+        // The main window shows the enrollment of the selected deployment. After
+        // the enrollment, the deployment opens in its own window, and the main
+        // window shows the deployment list.
+        let enrolling = match &selected {
+            Some(deployment) => {
+                store.identity(&deployment.id)?.status()?.phase != IdentityPhase::Ready
+            }
+            None => false,
+        };
         match selected {
-            Some(deployment) => caption::paint(&window, deployment.color),
-            None => caption::reset(&window),
+            Some(deployment) if enrolling => caption::paint(&window, deployment.color),
+            _ => caption::reset(&window),
         }
         Ok(())
     })
