@@ -20,10 +20,26 @@ enrollment sequence, as in the Android and iOS apps. The plugins of
 - The app keeps its state in files that DPAPI protects.
 - The plugin commands answer the main window only.
 
+## Deployment window
+
+`DeploymentBrowser` opens deployment pages in a second window. The main window
+is hidden while the deployment window is open.
+
+- The window gives the deployment certificate to the deployment host and its
+  subdomains. Other hosts get no certificate. The user sees no certificate
+  picker.
+- Each deployment keeps its website data in its own folder.
+- The window has no bridge to the plugins.
+- With a probe, the window loads the probe page first. It shows the
+  deployment only when the probe reply has the expected values.
+- Links outside the deployment open in the default browser or app.
+- When the user closes the window, the main window shows again and gets a
+  "closed" event.
+
 ## Limits
 
-- `DeploymentBrowser` rejects each call. Phase 2 adds the deployment web view
-  with the client certificate.
+- The app does not register the `odenroll:` link scheme. A sign-in link from
+  another app cannot reach the desktop app yet.
 - The app does not use the TPM. The TPM on the test PC cannot sign a SHA-384
   digest and cannot make an RSA-4096 key.
 
