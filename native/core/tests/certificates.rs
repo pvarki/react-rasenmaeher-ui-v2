@@ -194,7 +194,7 @@ impl KeyProvider for Platform {
 
 #[test]
 fn picks_the_strongest_key_that_each_platform_offers() {
-    use KeyAlgorithm::{EcdsaP384, Rsa4096};
+    use KeyAlgorithm::{EcdsaP384, Rsa2048, Rsa4096};
     use KeyProtection::{SecureElement, Software, Tee};
     let platform = |offers: &[(KeyAlgorithm, KeyProtection, KeySecurity)]| Platform {
         offers: offers.to_vec(),
@@ -236,6 +236,30 @@ fn picks_the_strongest_key_that_each_platform_offers() {
     assert_eq!(
         chosen(&downgrading).unwrap(),
         (Rsa4096, KeySecurity::Software)
+    );
+
+    // A TPM with only RSA-2048 beats software RSA-4096.
+    let tpm = platform(&[
+        (Rsa2048, Tee, KeySecurity::Tee),
+        (Rsa4096, Software, KeySecurity::Software),
+    ]);
+    assert_eq!(chosen(&tpm).unwrap(), (Rsa2048, KeySecurity::Tee));
+
+    // RSA-2048 is never a software key.
+    let software = platform(&[
+        (Rsa2048, Software, KeySecurity::Software),
+        (EcdsaP384, Software, KeySecurity::Software),
+    ]);
+    assert_eq!(
+        chosen(&software).unwrap(),
+        (EcdsaP384, KeySecurity::Software)
+    );
+    assert!(
+        !software
+            .attempts
+            .lock()
+            .unwrap()
+            .contains(&(Rsa2048, Software))
     );
 
     assert!(matches!(

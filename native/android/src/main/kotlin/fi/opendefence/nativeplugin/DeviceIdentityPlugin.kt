@@ -130,6 +130,7 @@ private fun IdentityStatus.json() = JSObject().apply {
             "algorithm",
             when (it) {
                 KeyAlgorithm.RSA4096 -> "rsa4096"
+                KeyAlgorithm.RSA2048 -> "rsa2048"
                 KeyAlgorithm.ECDSA_P384 -> "ecdsaP384"
             }
         )

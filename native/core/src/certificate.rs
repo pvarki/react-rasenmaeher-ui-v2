@@ -41,6 +41,8 @@ impl KeySecurity {
 pub enum KeyAlgorithm {
     Rsa4096,
     EcdsaP384,
+    /// Only with hardware protection. Some TPMs offer no larger RSA key.
+    Rsa2048,
 }
 
 /// Where the platform keeps the private key, strongest first.
@@ -54,13 +56,18 @@ pub enum KeyProtection {
     Software,
 }
 
-/// Key choices in order of preference. RSA-4096 comes before P-384. For each
-/// algorithm, a security chip comes before a TEE, and hardware before software.
-pub const KEY_PREFERENCE: [(KeyAlgorithm, KeyProtection); 6] = [
+/// Key choices in order of preference. RSA-4096 comes before P-384, and P-384
+/// before RSA-2048. For each algorithm, a security chip comes before a TEE.
+/// Any hardware key comes before a software key: deployments are short-lived,
+/// so a hardware RSA-2048 key is stronger in practice than an exportable one.
+/// RSA-2048 is never a software key.
+pub const KEY_PREFERENCE: [(KeyAlgorithm, KeyProtection); 8] = [
     (KeyAlgorithm::Rsa4096, KeyProtection::SecureElement),
     (KeyAlgorithm::Rsa4096, KeyProtection::Tee),
     (KeyAlgorithm::EcdsaP384, KeyProtection::SecureElement),
     (KeyAlgorithm::EcdsaP384, KeyProtection::Tee),
+    (KeyAlgorithm::Rsa2048, KeyProtection::SecureElement),
+    (KeyAlgorithm::Rsa2048, KeyProtection::Tee),
     (KeyAlgorithm::Rsa4096, KeyProtection::Software),
     (KeyAlgorithm::EcdsaP384, KeyProtection::Software),
 ];
@@ -178,6 +185,9 @@ fn has_algorithm(spki: &[u8], algorithm: KeyAlgorithm) -> bool {
             (KeyAlgorithm::Rsa4096, Ok(PublicKey::RSA(rsa))) => {
                 rsa.key_size() == 4096 && rsa.exponent == [1, 0, 1]
             }
+            (KeyAlgorithm::Rsa2048, Ok(PublicKey::RSA(rsa))) => {
+                rsa.key_size() == 2048 && rsa.exponent == [1, 0, 1]
+            }
             (KeyAlgorithm::EcdsaP384, Ok(PublicKey::EC(point))) => point.key_size() == 384,
             _ => false,
         }
@@ -196,7 +206,7 @@ impl PublicKeyData for DeviceSigner<'_> {
 
     fn algorithm(&self) -> &'static rcgen::SignatureAlgorithm {
         match self.key.algorithm {
-            KeyAlgorithm::Rsa4096 => &PKCS_RSA_SHA384,
+            KeyAlgorithm::Rsa4096 | KeyAlgorithm::Rsa2048 => &PKCS_RSA_SHA384,
             KeyAlgorithm::EcdsaP384 => &PKCS_ECDSA_P384_SHA384,
         }
     }
@@ -209,7 +219,7 @@ impl SigningKey for DeviceSigner<'_> {
             .sign_csr(self.key.reference.clone(), message.to_vec())
             .map_err(|_| rcgen::Error::RemoteKeyError)?;
         let verification: &'static dyn VerificationAlgorithm = match self.key.algorithm {
-            KeyAlgorithm::Rsa4096 => &RSA_PKCS1_2048_8192_SHA384,
+            KeyAlgorithm::Rsa4096 | KeyAlgorithm::Rsa2048 => &RSA_PKCS1_2048_8192_SHA384,
             KeyAlgorithm::EcdsaP384 => &ECDSA_P384_SHA384_ASN1,
         };
         UnparsedPublicKey::new(verification, self.der_bytes())
