@@ -1067,7 +1067,8 @@
     },
     "errors": {
       "unreachable": "The deployment is not reachable. Check your connection and try again.",
-      "device": "The device could not make a key for this enrollment. Unlock the device and try again."
+      "device": "The device could not make a key for this enrollment. Unlock the device and try again.",
+      "webViewTooOld": "Update Android System WebView, then try again."
     }
   }
 }
