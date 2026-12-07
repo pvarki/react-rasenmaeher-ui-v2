@@ -1,0 +1,340 @@
+package fi.opendefence.nativeplugin
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.net.http.SslError
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.webkit.ClientCertRequest
+import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.Insets
+import androidx.core.net.toUri
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebStorageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import fi.opendefence.nativeplugin.core.Deployment
+import fi.opendefence.nativeplugin.core.SignInLink
+import fi.opendefence.nativeplugin.core.confirmProbe
+import fi.opendefence.nativeplugin.core.isDeploymentUrl
+import java.security.PrivateKey
+import java.security.cert.X509Certificate
+import org.json.JSONTokener
+
+internal class BrowserIdentity(val key: PrivateKey, val chain: Array<X509Certificate>)
+
+/** A page that shows which identity the server sees, and the values that it must show. */
+internal class Probe(val url: String, val expect: Map<String, String>)
+
+internal val Deployment.label get() = name.ifEmpty { origin.toUri().authority ?: origin }
+
+/**
+ * A web view for the pages of one deployment, with a bar that returns to the deployment list.
+ * It has the device certificate and the website data of the deployment. It has no bridge to
+ * the plugins. Use it on the main thread.
+ */
+// The deployment web UI needs JavaScript.
+@SuppressLint("SetJavaScriptEnabled")
+internal class DeploymentBrowser(
+    activity: AppCompatActivity,
+    val deployment: Deployment,
+    identity: BrowserIdentity,
+    url: String,
+    probe: Probe?,
+    signIn: SignInLink?,
+    barLabel: String,
+    chooseFiles: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean,
+    /** The first deployment page is visible. */
+    onReady: () -> Unit,
+    /** The server did not confirm the identity. */
+    onFailure: () -> Unit,
+    onSignInEnd: (Uri) -> Unit,
+    private val openDeployments: () -> Unit
+) {
+    private var ready = false
+    private val root = LinearLayout(activity)
+    private val webView = WebView(activity)
+
+    init {
+        ProfileStore.getInstance().getOrCreateProfile(deployment.id)
+        WebViewCompat.setProfile(webView, deployment.id)
+
+        val background = TypedValue()
+        activity.theme.resolveAttribute(android.R.attr.colorBackground, background, true)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(background.data)
+        // The bundle stays in view until the first deployment page is ready.
+        root.alpha = 0f
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout()
+            val padding = insets.getInsets(bars)
+            view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
+            // WebView makes room for the keyboard itself. Give it only the keyboard inset.
+            WindowInsetsCompat.Builder(insets).setInsets(bars, Insets.NONE).build()
+        }
+
+        val color = Color.BLACK or deployment.color.toInt()
+        val density = activity.resources.displayMetrics.density
+        val bar = TextView(activity).apply {
+            text = deployment.label
+            contentDescription = "$barLabel: ${deployment.label}"
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            textSize = 12f
+            minHeight = (28 * density).toInt()
+            setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
+            setBackgroundColor(color)
+            setTextColor(
+                if (ColorUtils.calculateLuminance(color) > 0.179) Color.BLACK else Color.WHITE
+            )
+            setOnClickListener { openDeployments() }
+        }
+        // A screen reader announces the bar as a button.
+        ViewCompat.setAccessibilityDelegate(
+            bar,
+            object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: AccessibilityNodeInfoCompat
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            }
+        )
+        root.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        webView.clearCache(true)
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        // With a client set, WebView shows its own alert, confirm, prompt and
+        // beforeunload dialogs. Without one, it drops them.
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams
+            ): Boolean = chooseFiles(callback, params)
+        }
+        webView.webViewClient = DeploymentWebClient(
+            deployment.origin,
+            identity,
+            url,
+            probe,
+            onConfirmed = {
+                ready = true
+                root.alpha = 1f
+                onReady()
+            },
+            onFailure,
+            signIn,
+            onSignInEnd
+        )
+        // WebView uses a zero-height CSS viewport when its height wraps content.
+        root.addView(webView, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        activity.addContentView(root, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        ViewCompat.requestApplyInsets(root)
+
+        val first = probe?.url ?: url
+        val headers = if (probe == null) emptyMap() else mapOf("Cache-Control" to "no-cache")
+        // This browser always has the certificate, so the deployment must not show its
+        // sign-in handoff page here. Set the skip cookie, then load the page.
+        val domain = deployment.origin.toUri().host
+        WebViewCompat.getProfile(webView).cookieManager.setCookie(
+            "https://$domain",
+            "od_skip_handoff=1; Domain=$domain; Path=/; Secure; SameSite=Lax"
+        ) { webView.loadUrl(first, headers) }
+    }
+
+    /** Back goes to the previous page. On the first page it opens the deployment list. */
+    fun back() {
+        if (ready && webView.canGoBack()) webView.goBack() else openDeployments()
+    }
+
+    fun destroy() {
+        (root.parent as? ViewGroup)?.removeView(root)
+        webView.stopLoading()
+        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = null
+        webView.destroy()
+        WebView.clearClientCertPreferences(null)
+    }
+}
+
+internal class DeploymentWebClient(
+    // The deployment domain and its subdomains, on any port. Services such as CryptPad have
+    // their own mTLS hosts and need the certificate too.
+    private val origin: String,
+    private val identity: BrowserIdentity,
+    private val entryUrl: String,
+    private val probe: Probe?,
+    private val onConfirmed: () -> Unit,
+    private val onFailure: () -> Unit,
+    private val signIn: SignInLink?,
+    private val onSignInEnd: (Uri) -> Unit
+) : WebViewClient() {
+    // A sign-in skips the identity probe, so its page is visible at once.
+    private var verified = probe == null
+    private var entryCommitted = false
+    private var closed = false
+
+    override fun onReceivedClientCertRequest(view: WebView, request: ClientCertRequest) {
+        val issuers = identity.chain.map { it.issuerX500Principal }
+        val keyTypes = request.keyTypes
+        val offered = if (identity.key.algorithm == "RSA") setOf("RSA") else setOf("EC", "ECDSA")
+        val compatibleKey = keyTypes.isNullOrEmpty() || keyTypes.any { it in offered }
+        val authorities = request.principals
+        val compatibleIssuer = authorities.isNullOrEmpty() || authorities.any { it in issuers }
+        if (!closed &&
+            allows(request.host, request.port) &&
+            compatibleKey &&
+            compatibleIssuer
+        ) {
+            request.proceed(identity.key, identity.chain)
+        } else {
+            request.ignore()
+        }
+    }
+
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        val target = request.url
+        signIn?.let {
+            // Stop at the client's redirect URI or where the sign-in leaves the deployment.
+            val leaves = target.toString().startsWith(it.redirectUri) || !permits(target)
+            if (leaves && request.isForMainFrame && !closed) {
+                closed = true
+                onSignInEnd(target)
+            }
+            return leaves
+        }
+        if (!closed && permits(target) && (verified || target.toString() == probe?.url)) {
+            return false
+        }
+        if (verified &&
+            request.isForMainFrame &&
+            request.hasGesture() &&
+            !permits(target) &&
+            target.scheme != null &&
+            target.scheme?.lowercase() !in LOCAL_SCHEMES
+        ) {
+            try {
+                // Web links and app links such as tak:// open only in apps that accept browser links.
+                view.context.startActivity(
+                    Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE)
+                )
+            } catch (_: ActivityNotFoundException) {
+                // No app on the device handles this link.
+            }
+        }
+        if (!verified && request.isForMainFrame) fail()
+        return true
+    }
+
+    override fun onPageFinished(view: WebView, url: String) {
+        val expected = probe ?: return
+        if (closed || verified || url != expected.url || view.url != url) return
+        view.evaluateJavascript("document.body?.innerText.slice(0, 4097)") { value ->
+            if (closed || verified || view.url != url) return@evaluateJavascript
+            val text = runCatching { JSONTokener(value).nextValue() as? String }.getOrNull()
+            if (text != null && confirmProbe(expected.expect, text.encodeToByteArray())) {
+                verified = true
+                view.loadUrl(entryUrl)
+            } else {
+                fail()
+            }
+        }
+    }
+
+    override fun onPageCommitVisible(view: WebView, url: String) {
+        if (!closed && verified && !entryCommitted && url != probe?.url && permits(url.toUri())) {
+            entryCommitted = true
+            // The identity probe is outside the deployment's navigation history.
+            view.clearHistory()
+            onConfirmed()
+        }
+    }
+
+    override fun onReceivedHttpError(
+        view: WebView,
+        request: WebResourceRequest,
+        errorResponse: WebResourceResponse
+    ) {
+        if (request.isForMainFrame && !verified) fail()
+    }
+
+    override fun onReceivedError(
+        view: WebView,
+        request: WebResourceRequest,
+        error: WebResourceError
+    ) {
+        // After the identity check, WebView shows its own error page for a failed load.
+        if (request.isForMainFrame && !verified) fail()
+    }
+
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.cancel()
+        if (!verified) fail()
+    }
+
+    private fun fail() {
+        if (closed) return
+        closed = true
+        onFailure()
+    }
+
+    private fun permits(uri: Uri): Boolean = isDeploymentUrl(origin, uri.toString())
+
+    private fun allows(host: String?, port: Int): Boolean =
+        host != null && isDeploymentUrl(origin, "https://$host:${if (port == -1) 443 else port}")
+}
+
+private val LOCAL_SCHEMES =
+    setOf("about", "blob", "content", "data", "file", "intent", "javascript")
+
+/** Delete the website data of a deployment. Call it on the main thread, with no open browser. */
+internal fun clearDeploymentData(id: String, done: () -> Unit) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return done()
+    val store = ProfileStore.getInstance()
+    val deleted = try {
+        store.deleteProfile(id)
+    } catch (_: IllegalStateException) {
+        false
+    }
+    val profile = if (deleted) null else store.getProfile(id)
+    if (profile == null) return done()
+    // Android still uses the profile. Delete what it holds.
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+        WebStorageCompat.deleteBrowsingData(profile.webStorage, Runnable::run) { done() }
+    } else {
+        profile.webStorage.deleteAllData()
+        profile.cookieManager.removeAllCookies { done() }
+    }
+}
