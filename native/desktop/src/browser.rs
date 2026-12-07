@@ -347,7 +347,9 @@ fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>) {
     {
         *current = None;
     }
+    // The main window shows the deployment list again.
     if let Some(main) = app.get_webview_window(MAIN_WINDOW) {
+        crate::caption::reset(&main);
         let _ = main.show();
         let _ = main.set_focus();
     }
