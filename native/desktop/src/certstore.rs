@@ -15,7 +15,7 @@ use windows_sys::Win32::Security::Cryptography::{
 };
 use x509_parser::prelude::FromDer;
 
-use crate::{keys::PROVIDER, wide};
+use crate::{keys::Storage, wide};
 
 const ENCODING: u32 = X509_ASN_ENCODING | PKCS_7_ASN_ENCODING;
 
@@ -88,6 +88,7 @@ fn self_signed(der: &[u8]) -> bool {
 pub fn install(
     chain: &[Vec<u8>],
     key_name: &str,
+    storage: Storage,
     friendly_name: &str,
 ) -> Result<(), EnrollmentError> {
     let leaf = chain.first().ok_or(EnrollmentError::InvalidCertificate)?;
@@ -98,7 +99,7 @@ pub fn install(
     }
     let personal = Store::open("MY")?;
     let context = personal.add(leaf)?;
-    let (container, provider) = (wide(key_name), wide(PROVIDER));
+    let (container, provider) = (wide(key_name), wide(storage.provider()));
     let key_info = CRYPT_KEY_PROV_INFO {
         pwszContainerName: container.as_ptr().cast_mut(),
         pwszProvName: provider.as_ptr().cast_mut(),
