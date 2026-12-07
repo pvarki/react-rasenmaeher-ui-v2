@@ -92,6 +92,7 @@ internal class DeploymentBrowser(
         root.setBackgroundColor(if (isColor) background.data else Color.BLACK)
         // The bundle stays in view until the first deployment page is ready.
         root.alpha = 0f
+        root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout()
@@ -155,6 +156,7 @@ internal class DeploymentBrowser(
             onConfirmed = {
                 ready = true
                 root.alpha = 1f
+                root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 onReady()
             },
             onFailure,

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -132,7 +133,12 @@ class DeploymentBrowserPlugin : Plugin() {
                     signIn,
                     call.getString("barLabel") ?: "Deployments",
                     ::chooseFiles,
-                    onReady = { call.resolve() },
+                    onReady = {
+                        // A screen reader must not read the bundle page under the browser.
+                        bridge.webView.importantForAccessibility =
+                            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        call.resolve()
+                    },
                     onFailure = {
                         destroy()
                         call.reject(
@@ -176,6 +182,7 @@ class DeploymentBrowserPlugin : Plugin() {
         pendingFiles = null
         browser?.destroy()
         browser = null
+        bridge.webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
     private fun chooseFiles(
