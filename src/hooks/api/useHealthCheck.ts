@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { useQuery, type UseQueryOptions } from "react-query";
 
 export interface HealthCheckResponse {
@@ -24,7 +25,7 @@ async function getHealthCheck() {
   const timeout = setTimeout(() => controller.abort(), HEALTH_CHECK_TIMEOUT_MS);
 
   try {
-    const response = await fetch("/api/v1/healthcheck/services", {
+    const response = await fetch(apiUrl("/api/v1/healthcheck/services"), {
       signal: controller.signal,
       cache: "no-store",
     });

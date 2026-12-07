@@ -20,6 +20,7 @@ import { FormikProvider, useFormik, Form, Field, ErrorMessage } from "formik";
 import * as yup from "yup";
 import { useTranslation } from "react-i18next";
 import { LoginGuide } from "@/components/guides";
+import { isNative } from "@/lib/native";
 
 const TOKEN_REGEX = /^[A-Z0-9]{8,}$/;
 
@@ -137,27 +138,32 @@ export function LoginForm({ mtlsUrl, initialCode }: LoginFormProps) {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <a href={mtlsUrl} className="block" data-testid="login-cert-link">
-            <Button
-              variant={"outline"}
-              className="w-full h-14 bg-primary-light hover:bg-primary-light/90 text-base font-semibold"
-              type="button"
-              data-testid="login-cert-button"
-            >
-              {t("login.certificate")}
-            </Button>
-          </a>
+          {/* App mode: the app has no certificate before the enrollment. */}
+          {!isNative && (
+            <>
+              <a href={mtlsUrl} className="block" data-testid="login-cert-link">
+                <Button
+                  variant={"outline"}
+                  className="w-full h-14 bg-primary-light hover:bg-primary-light/90 text-base font-semibold"
+                  type="button"
+                  data-testid="login-cert-button"
+                >
+                  {t("login.certificate")}
+                </Button>
+              </a>
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">
-                {t("login.or")}
-              </span>
-            </div>
-          </div>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">
+                    {t("login.or")}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
 
           <FormikProvider value={formik}>
             <Form className="space-y-4">
@@ -211,6 +217,17 @@ export function LoginForm({ mtlsUrl, initialCode }: LoginFormProps) {
               </Button>
             </Form>
           </FormikProvider>
+
+          {isNative && (
+            <Button
+              variant="ghost"
+              className="w-full"
+              data-testid="login-other-deployment"
+              onClick={() => navigate({ to: "/join" })}
+            >
+              {t("native.login.otherDeployment")}
+            </Button>
+          )}
         </CardContent>
       </Card>
     </>

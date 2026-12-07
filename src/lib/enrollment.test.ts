@@ -1,0 +1,237 @@
+import { beforeEach, expect, test, vi } from "vitest";
+
+// A plugin that keeps one deployment list and one session, as the app does.
+const device = vi.hoisted(() => {
+  const state = {
+    deployments: [] as {
+      id: string;
+      origin: string;
+      name: string;
+      color: number;
+    }[],
+    selected: undefined as string | undefined,
+    sessions: {} as Record<string, string | undefined>,
+    csrs: [] as string[],
+    failCsr: undefined as string | undefined,
+  };
+  return {
+    state,
+    plugin: {
+      listDeployments: async () => ({
+        deployments: state.deployments,
+        selected: state.selected,
+      }),
+      addDeployment: async ({ origin }: { origin: string }) => {
+        const saved = state.deployments.find((item) => item.origin === origin);
+        const item = saved ?? {
+          id: `id-${origin}`,
+          origin,
+          name: "",
+          color: 1,
+        };
+        if (!saved) state.deployments.push(item);
+        state.selected = item.id;
+        return item;
+      },
+      removeDeployment: async ({ id }: { id: string }) => {
+        state.deployments = state.deployments.filter((item) => item.id !== id);
+        state.sessions[id] = undefined;
+        if (state.selected === id) state.selected = undefined;
+      },
+      prepareCsr: async ({ commonName }: { commonName: string }) => {
+        if (state.failCsr) throw { code: state.failCsr };
+        // The same common name gives the same request.
+        const csrPem = `CSR for ${commonName}`;
+        state.csrs.push(csrPem);
+        return { phase: "csrReady", csrPem };
+      },
+      status: async () => ({ phase: "csrReady" }),
+      getSession: async ({ id }: { id: string }) => ({
+        value: state.sessions[id],
+      }),
+      setSession: async ({ id, value }: { id: string; value?: string }) => {
+        state.sessions[id] = value;
+      },
+    },
+  };
+});
+
+vi.mock("@capacitor/core", () => ({
+  Capacitor: { isNativePlatform: () => true },
+}));
+vi.mock("@opendefence/native", () => ({ DeviceIdentity: device.plugin }));
+
+import { enrollWithDeviceKey, pollMustStop } from "./enrollment";
+import { allDeployments, draftOrigin, setDraftOrigin } from "./native";
+import { sessionValue } from "./session";
+
+const ORIGIN = "https://join.example.org";
+const ID = `id-${ORIGIN}`;
+const invite = {
+  code: "INVITE01",
+  codeType: "user" as const,
+  callsign: "Otter1",
+};
+
+type Reply = { status: number; body?: unknown } | "offline";
+let replies: Record<string, Reply[]>;
+let requests: { path: string; body?: Record<string, string> }[];
+
+beforeEach(() => {
+  const web = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => web.get(key) ?? null,
+    setItem: (key: string, value: string) => web.set(key, value),
+    removeItem: (key: string) => web.delete(key),
+  });
+  Object.assign(device.state, {
+    deployments: [],
+    selected: undefined,
+    sessions: {},
+    csrs: [],
+    failCsr: undefined,
+  });
+  setDraftOrigin(ORIGIN);
+  replies = { "/ca/public/root_ca.pem": [{ status: 200, body: "ROOT" }] };
+  requests = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const path = url.replace(ORIGIN, "");
+    requests.push({
+      path,
+      body: init?.body ? JSON.parse(init.body as string) : undefined,
+    });
+    const reply = replies[path]?.shift();
+    if (!reply || reply === "offline") throw new TypeError("offline");
+    const text =
+      typeof reply.body === "string" ? reply.body : JSON.stringify(reply.body);
+    return new Response(text, { status: reply.status });
+  });
+});
+
+const ENROLL = "/api/v1/enrollment/invitecode/enroll";
+
+test("an invite enrollment sends the request of the device key and saves the session", async () => {
+  replies[ENROLL] = [
+    {
+      status: 200,
+      body: { jwt: "a.b.c", approvecode: "APPROVE1", callsign: "Otter1" },
+    },
+  ];
+  expect(await enrollWithDeviceKey(invite)).toBe("/waiting-room");
+  expect(requests[1]).toEqual({
+    path: ENROLL,
+    body: {
+      invite_code: "INVITE01",
+      callsign: "Otter1",
+      csr: "CSR for Otter1",
+    },
+  });
+  expect(sessionValue("token")).toBe("a.b.c");
+  expect(sessionValue("approveCode")).toBe("APPROVE1");
+  expect(sessionValue("pending")).toBeNull();
+  expect(draftOrigin()).toBeNull();
+});
+
+test("a lost reply keeps the deployment, the key and the pending state", async () => {
+  replies[ENROLL] = ["offline"];
+  await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
+    kind: "uncertain",
+  });
+  expect(allDeployments().map((item) => item.id)).toEqual([ID]);
+  // The pending state was saved before the request.
+  expect(JSON.parse(device.state.sessions[ID]!)).toEqual({
+    pending: "true",
+    callsign: "Otter1",
+  });
+});
+
+test("a 5xx reply to the enroll request is a lost reply", async () => {
+  replies[ENROLL] = [{ status: 502, body: "" }];
+  await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
+    kind: "uncertain",
+  });
+  expect(sessionValue("pending")).toBe("true");
+});
+
+test("a refused callsign leaves no empty deployment and permits a new attempt", async () => {
+  replies[ENROLL] = [
+    {
+      status: 400,
+      body: { detail: "Error. callsign/callsign already taken." },
+    },
+    { status: 200, body: { jwt: "a.b.c", approvecode: "APPROVE1" } },
+  ];
+  replies["/ca/public/root_ca.pem"].push({ status: 200, body: "ROOT" });
+  await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
+    kind: "rejected",
+    statusCode: 400,
+  });
+  expect(allDeployments()).toEqual([]);
+  expect(draftOrigin()).toBe(ORIGIN);
+  expect(await enrollWithDeviceKey({ ...invite, callsign: "Otter2" })).toBe(
+    "/waiting-room",
+  );
+});
+
+test("a failure before the enroll request removes a new deployment", async () => {
+  device.state.failCsr = "HardwareUnavailable";
+  await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
+    kind: "device",
+    code: "HardwareUnavailable",
+  });
+  expect(device.state.deployments).toEqual([]);
+  expect(requests.map((request) => request.path)).toEqual([
+    "/ca/public/root_ca.pem",
+  ]);
+});
+
+test("an unreachable deployment saves nothing", async () => {
+  replies["/ca/public/root_ca.pem"] = ["offline"];
+  await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
+    kind: "unreachable",
+  });
+  expect(device.state.deployments).toEqual([]);
+});
+
+test("a second press while a request is active starts no second request", async () => {
+  replies[ENROLL] = [
+    { status: 200, body: { jwt: "a.b.c", approvecode: "A1" } },
+  ];
+  const [first, second] = await Promise.all([
+    enrollWithDeviceKey(invite),
+    enrollWithDeviceKey(invite),
+  ]);
+  expect([first, second]).toEqual(["/waiting-room", undefined]);
+  expect(requests.filter((request) => request.path === ENROLL)).toHaveLength(1);
+});
+
+test("an admin code enrollment keeps the exchange code until it has the token", async () => {
+  const EXCHANGE = "/api/v1/token/code/exchange";
+  replies[EXCHANGE] = [{ status: 200, body: { jwt: "admin.b.c" } }, "offline"];
+  replies["/api/v1/firstuser/add-admin"] = [
+    { status: 200, body: { admin_added: true, jwt_exchange_code: "NEXT0001" } },
+  ];
+  expect(
+    await enrollWithDeviceKey({
+      ...invite,
+      code: "ADMIN001",
+      codeType: "admin",
+    }),
+  ).toBe("/mtls-install");
+  expect(requests[2].body).toEqual({
+    callsign: "Otter1",
+    csr: "CSR for Otter1",
+  });
+  expect(sessionValue("exchangeCode")).toBe("NEXT0001");
+  expect(sessionValue("token")).toBeNull();
+});
+
+test("the approval poll stops only when the deployment refuses the token", () => {
+  expect([401, 403].map(pollMustStop)).toEqual([true, true]);
+  expect([undefined, 404, 500, 502].map(pollMustStop)).toEqual([
+    false,
+    false,
+    false,
+    false,
+  ]);
+});

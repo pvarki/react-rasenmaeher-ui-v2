@@ -3,6 +3,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useLoginAsAdmin } from "@/hooks/api/firstuser/useLoginAsAdmin";
 import { useInitEnrollment } from "@/hooks/api/firstuser/useInitEnrollment";
+import { EnrollmentError, enrollWithDeviceKey } from "@/lib/enrollment";
+import { isNative } from "@/lib/native";
+import { saveSession } from "@/lib/session";
+import { useLoginCodeStore } from "@/store/LoginCodeStore";
 
 interface StatusCodeError extends Error {
   statusCode?: number;
@@ -32,8 +36,7 @@ export function useCallsignSetup({ code, codeType }: UseCallsignSetupOptions) {
 
   const { mutate: loginAsAdmin, isLoading: isLoadingAdmin } = useLoginAsAdmin({
     onSuccess: (jwt, variables) => {
-      localStorage.setItem("token", jwt);
-      localStorage.setItem("callsign", variables.callsign);
+      void saveSession({ token: jwt, callsign: variables.callsign });
       navigate({ to: "/mtls-install" });
     },
     onError: handleCommonError,
@@ -42,19 +45,49 @@ export function useCallsignSetup({ code, codeType }: UseCallsignSetupOptions) {
   const { mutate: initEnrollment, isLoading: isLoadingEnrollment } =
     useInitEnrollment({
       onSuccess: (data) => {
-        localStorage.setItem("token", data.jwt);
-        localStorage.setItem("approveCode", data.approvecode);
-        localStorage.setItem("callsign", data.callsign);
+        void saveSession({
+          token: data.jwt,
+          approveCode: data.approvecode,
+          callsign: data.callsign,
+        });
         navigate({ to: "/waiting-room" });
       },
       onError: handleCommonError,
     });
 
+  // App mode: enroll with a CSR from the device key.
+  const enrollNative = async (callsign: string) => {
+    if (codeType !== "admin" && codeType !== "user") return;
+    try {
+      const next = await enrollWithDeviceKey({ code, codeType, callsign });
+      if (!next) return;
+      // The invite code must not stay in the form. Clear it after this page
+      // closes, because this page goes to /login when it has no code.
+      await navigate({ to: next });
+      useLoginCodeStore.getState().reset();
+    } catch (error) {
+      const kind = error instanceof EnrollmentError ? error.kind : "device";
+      if (kind === "uncertain") {
+        // The deployment list tells the user what to do.
+        await navigate({ to: "/deployments" });
+        useLoginCodeStore.getState().reset();
+      } else if (kind === "rejected") {
+        handleCommonError(error as EnrollmentError);
+      } else {
+        setErrorMessage(t(`native.errors.${kind}`));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const submitCallsign = (callsign: string) => {
     setIsSubmitting(true);
     setErrorMessage("");
 
-    if (codeType === "admin") {
+    if (isNative) {
+      void enrollNative(callsign);
+    } else if (codeType === "admin") {
       loginAsAdmin({ callsign, code });
     } else if (codeType === "user") {
       initEnrollment({ callsign, invite_code: code });

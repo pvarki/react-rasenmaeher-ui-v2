@@ -1,3 +1,5 @@
+import { sessionValue } from "@/lib/session";
+import { apiUrl } from "@/lib/api";
 import { type UseQueryOptions, useQuery } from "react-query";
 
 interface EnrollmentStatusResponse {
@@ -5,11 +7,11 @@ interface EnrollmentStatusResponse {
 }
 
 async function getEnrollmentStatus() {
-  const jwt = localStorage.getItem("token");
+  const jwt = sessionValue("token");
   if (!jwt) {
     return false;
   }
-  const res = await fetch("/api/v1/enrollment/have-i-been-accepted", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/have-i-been-accepted"), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -17,7 +19,9 @@ async function getEnrollmentStatus() {
     },
   });
   if (res.status !== 200) {
-    throw new Error("Failed to login as accepted user");
+    throw Object.assign(new Error("Failed to login as accepted user"), {
+      statusCode: res.status,
+    });
   }
 
   const data = (await res.json()) as EnrollmentStatusResponse;
@@ -27,7 +31,7 @@ async function getEnrollmentStatus() {
 
 type UseOwnEnrollmentStatusOptions = UseQueryOptions<
   boolean,
-  Error,
+  Error & { statusCode?: number },
   boolean,
   "enrollmentStatus"
 >;
