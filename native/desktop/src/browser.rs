@@ -3,6 +3,8 @@
 //! The window has the client certificate of the deployment and its own website
 //! data folder. It has no bridge to the plugins: the commands answer the main
 //! window only. While the deployment window is open, the main window is hidden.
+//! The window menu has one item that returns to the deployment list, as the bar
+//! does on Android and iOS.
 
 use std::{
     collections::HashMap,
@@ -18,6 +20,7 @@ use serde_json::json;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
+    menu::{Menu, MenuItem},
     webview::{Cookie, NewWindowResponse, PageLoadEvent, PlatformWebview, cookie::SameSite},
 };
 use webview2_com::{
@@ -32,6 +35,9 @@ use crate::{Answer, MAIN_WINDOW, PluginError, Store, wide};
 pub const WINDOW: &str = "deployment";
 /// The event that the main window gets when the user closes the deployment window.
 pub const CLOSED_EVENT: &str = "deployment-browser-closed";
+
+/// The menu item that returns to the deployment list.
+const DEPLOYMENTS_ITEM: &str = "deployments";
 
 /// Schemes that never leave the app.
 const LOCAL_SCHEMES: [&str; 8] = [
@@ -119,6 +125,7 @@ pub fn open(
     entry: String,
     probe: Option<Probe>,
     sign_in: Option<SignInLink>,
+    bar_label: Option<String>,
 ) -> Answer<()> {
     let leaf = store
         .identity(&deployment.id)?
@@ -175,6 +182,17 @@ pub fn open(
     let size: LogicalSize<f64> = main.inner_size().map_err(native)?.to_logical(scale);
     let position: LogicalPosition<f64> = main.outer_position().map_err(native)?.to_logical(scale);
     let maximized = main.is_maximized().unwrap_or(false);
+    let back = MenuItem::with_id(
+        app,
+        DEPLOYMENTS_ITEM,
+        format!("← {}", bar_label.as_deref().unwrap_or("Deployments")),
+        true,
+        // Windows shows the accelerator text inside a menu bar item, and the
+        // accelerator does not work there. Alt and Enter reach the item.
+        None::<&str>,
+    )
+    .map_err(native)?;
+    let menu = Menu::with_items(app, &[&back]).map_err(native)?;
 
     let window = WebviewWindowBuilder::new(
         app,
@@ -191,6 +209,15 @@ pub fn open(
     .min_inner_size(800.0, 600.0)
     .maximized(maximized)
     .visible(false)
+    .menu(menu)
+    .on_menu_event({
+        let (app, flow) = (app.clone(), flow.clone());
+        move |_, event| {
+            if event.id() == DEPLOYMENTS_ITEM {
+                shut(&app, &flow, Some("deployments"));
+            }
+        }
+    })
     .data_directory(data_directory(store, &deployment.id))
     .on_navigation({
         let (app, flow) = (app.clone(), flow.clone());
