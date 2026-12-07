@@ -1,6 +1,8 @@
-import THEME_CONFIG from "virtual-theme-config";
-import { setThemeConfig } from "@/config/themes";
+import { setThemeConfig, themes } from "@/config/themes";
 import { deploymentOrigin } from "./native";
+
+/** The theme of the build. */
+const THEME_CONFIG = themes.default;
 
 /** The only form of ASSETS_DIR that names a theme of the bundle. */
 const ASSETS_DIR = /^\/themes\/([A-Za-z0-9_-]+)\/assets\/$/;
