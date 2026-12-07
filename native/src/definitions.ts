@@ -15,7 +15,7 @@ export type KeySecurity = "secureEnclave" | "strongBox" | "tee" | "software";
 export interface IdentityStatus {
   phase: "none" | "csrReady" | "ready";
   commonName?: string;
-  algorithm?: "rsa4096" | "ecdsaP384";
+  algorithm?: "rsa4096" | "ecdsaP384" | "rsa2048";
   /** The protection that the platform reports. */
   keySecurity?: KeySecurity;
   /** Epoch milliseconds. Set when the phase is "ready". */

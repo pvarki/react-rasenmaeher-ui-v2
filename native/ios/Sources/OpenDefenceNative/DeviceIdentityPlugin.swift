@@ -137,7 +137,14 @@ extension IdentityStatus {
       "phase": phase == .none ? "none" : phase == .csrReady ? "csrReady" : "ready"
     ]
     if let commonName { result["commonName"] = commonName }
-    if let algorithm { result["algorithm"] = algorithm == .rsa4096 ? "rsa4096" : "ecdsaP384" }
+    if let algorithm {
+      result["algorithm"] =
+        switch algorithm {
+        case .rsa4096: "rsa4096"
+        case .rsa2048: "rsa2048"
+        case .ecdsaP384: "ecdsaP384"
+        }
+    }
     if let keySecurity {
       result["keySecurity"] =
         switch keySecurity {
