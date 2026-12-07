@@ -37,8 +37,9 @@ is hidden while the deployment window is open.
 - With a probe, the window loads the probe page first. It shows the
   deployment only when the probe reply has the expected values.
 - Links outside the deployment open in the default browser or app.
-- When the user closes the window, the main window shows again and gets a
-  "closed" event.
+- The window menu has one item, "← Deployments", with the label that the web
+  UI gives. The item and the window close button both show the main window
+  again and send a "closed" event with the reason "deployments".
 
 ## Limits
 
