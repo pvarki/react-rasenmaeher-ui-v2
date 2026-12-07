@@ -1043,7 +1043,6 @@
     "deployments": {
       "title": "Deployments",
       "add": "Add a deployment",
-      "ready": "Callsign: {{callsign}}",
       "notComplete": "The enrollment is not complete.",
       "continue": "Continue the enrollment",
       "checking": "Checking the deployment identity",
@@ -1063,8 +1062,8 @@
     },
     "signIn": {
       "title": "Sign in with your certificate?",
-      "description": "{{host}} asks to sign in to {{deployment}} with the callsign {{callsign}}. Continue only if you started this sign-in.",
-      "confirm": "Sign in",
+      "description": "{{host}} asks to sign in to {{deployment}}. Select your callsign. Continue only if you started this sign-in.",
+      "confirm": "Sign in as {{callsign}}",
       "invalid": "This sign-in link is not for an enrolled deployment.",
       "notEnrolled": "Complete the enrollment for this deployment before you sign in."
     },

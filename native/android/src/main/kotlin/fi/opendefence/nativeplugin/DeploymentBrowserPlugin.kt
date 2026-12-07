@@ -13,6 +13,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.webkit.WebViewFeature
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -80,14 +81,19 @@ class DeploymentBrowserPlugin : Plugin() {
 
     @PluginMethod
     fun parseSignInLink(call: PluginCall) = call.answer {
-        val (deployment, link) = signInTarget(call.required("link"))
-        JSObject().put("id", deployment.id).put("host", link.url.toUri().authority)
+        val (deployments, link) = signInTargets(call.required("link"))
+        val ids = JSArray()
+        deployments.forEach { ids.put(it.id) }
+        JSObject().put("ids", ids).put("host", link.url.toUri().authority)
     }
 
     @PluginMethod
     fun signIn(call: PluginCall) = call.attempt {
         // Check the link again. The first check was for the confirmation text only.
-        val (deployment, link) = signInTarget(call.required("link"))
+        val (deployments, link) = signInTargets(call.required("link"))
+        val id = call.required("id")
+        val deployment = deployments.firstOrNull { it.id == id }
+            ?: throw PluginError("InvalidSignInLink", "The link is not for this deployment.")
         show(call, deployment, link.url, null, link)
     }
 
@@ -96,10 +102,11 @@ class DeploymentBrowserPlugin : Plugin() {
         if (browser?.deployment?.id == id) destroy()
     }
 
-    private fun signInTarget(link: String): Pair<Deployment, SignInLink> {
+    /** The entries of the deployment that the link belongs to. A device can have several. */
+    private fun signInTargets(link: String): Pair<List<Deployment>, SignInLink> {
         val deployments = store.catalog.current().deployments
-        val parsed = parseSignInLink(link, deployments.map { it.origin })
-        return deployments.first { it.origin == parsed.origin } to parsed
+        val parsed = parseSignInLink(link, deployments.map { it.origin }.distinct())
+        return deployments.filter { it.origin == parsed.origin } to parsed
     }
 
     private fun show(
@@ -127,6 +134,7 @@ class DeploymentBrowserPlugin : Plugin() {
                 browser = DeploymentBrowser(
                     activity,
                     deployment,
+                    credentials.commonName,
                     BrowserIdentity(key, chain),
                     url,
                     probe,
