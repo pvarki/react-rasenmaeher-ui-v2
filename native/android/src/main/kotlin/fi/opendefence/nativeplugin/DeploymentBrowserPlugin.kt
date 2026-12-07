@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
+import androidx.webkit.WebViewFeature
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -107,6 +108,10 @@ class DeploymentBrowserPlugin : Plugin() {
         probe: Probe?,
         signIn: SignInLink?
     ) {
+        // Each deployment keeps its website data in its own WebView profile.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            throw PluginError("WebViewTooOld", "Update Android System WebView.")
+        }
         val credentials = store.identity(deployment.id).credentials()
         val certificates = CertificateFactory.getInstance("X.509")
         val chain = credentials.certificateChain.map {

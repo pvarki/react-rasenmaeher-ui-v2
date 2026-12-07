@@ -74,7 +74,8 @@ export function useCallsignSetup({ code, codeType }: UseCallsignSetupOptions) {
       } else if (kind === "rejected") {
         handleCommonError(error as EnrollmentError);
       } else {
-        setErrorMessage(t(`native.errors.${kind}`));
+        const tooOld = (error as EnrollmentError).code === "WebViewTooOld";
+        setErrorMessage(t(`native.errors.${tooOld ? "webViewTooOld" : kind}`));
       }
     } finally {
       setIsSubmitting(false);

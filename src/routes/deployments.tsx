@@ -131,7 +131,9 @@ function DeploymentsPage() {
           t(
             code === "IdentityFailed"
               ? "native.deployments.identityFailed"
-              : "native.deployments.keyUnavailable",
+              : code === "WebViewTooOld"
+                ? "native.errors.webViewTooOld"
+                : "native.deployments.keyUnavailable",
           ),
         );
       }
