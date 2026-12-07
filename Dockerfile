@@ -33,6 +33,7 @@ FROM builder_base AS production_build
 COPY ./docker/entrypoint.sh /docker-entrypoint.sh
 WORKDIR /app
 COPY ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml /app/
+COPY ./native/package.json /app/native/package.json
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . /app
 
@@ -77,6 +78,8 @@ WORKDIR /app
 RUN chown node:node /app
 USER node
 COPY --chown=node:node ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml /app/
+# The app plugin package is a workspace member. The install needs its manifest.
+COPY --chown=node:node ./native/package.json /app/native/package.json
 
 RUN pnpm install --ignore-scripts --frozen-lockfile
 
