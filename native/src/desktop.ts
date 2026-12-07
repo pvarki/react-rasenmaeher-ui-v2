@@ -1,6 +1,8 @@
 import { WebPlugin } from "@capacitor/core";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type {
+  BrowserCloseReason,
   DeploymentBrowserPlugin,
   DeviceIdentityPlugin,
   PrivacyCoverPlugin,
@@ -84,19 +86,48 @@ export class DeviceIdentityDesktop
   }
 }
 
-const notYet = () =>
-  Promise.reject(
-    Object.assign(new Error("The desktop app cannot open deployments yet."), {
-      code: "NativeFailure",
-    }),
-  );
-
-/** Phase 2 adds the deployment web view. */
-export class DeploymentBrowserDesktop extends WebPlugin {
-  open = notYet;
-  close = () => Promise.resolve();
-  parseSignInLink = notYet;
-  signIn = notYet;
+/**
+ * Deployment pages open in a second window with the client certificate. The
+ * main window is hidden while it is open.
+ */
+export class DeploymentBrowserDesktop
+  extends WebPlugin
+  implements Omit<DeploymentBrowserPlugin, "addListener">
+{
+  constructor() {
+    super();
+    void listen<{ id: string; reason: BrowserCloseReason }>(
+      "deployment-browser-closed",
+      (event) => this.notifyListeners("closed", event.payload),
+    );
+  }
+  open(options: {
+    id: string;
+    url: string;
+    probe?: { url: string; expect: Record<string, string> };
+    barLabel?: string;
+  }) {
+    return call<void>("browser_open", {
+      id: options.id,
+      url: options.url,
+      probe: options.probe ?? null,
+    });
+  }
+  close() {
+    return call<void>("browser_close");
+  }
+  parseSignInLink(options: { link: string }) {
+    return call<{ ids: string[]; host: string }>(
+      "browser_parse_sign_in_link",
+      options,
+    );
+  }
+  signIn(options: { link: string; id: string; barLabel?: string }) {
+    return call<void>("browser_sign_in", {
+      link: options.link,
+      id: options.id,
+    });
+  }
 }
 
 /** A desktop window has no app switcher preview to cover. */
@@ -106,6 +137,3 @@ export class PrivacyCoverDesktop
 {
   async setColor() {}
 }
-
-export const deploymentBrowser =
-  new DeploymentBrowserDesktop() as unknown as DeploymentBrowserPlugin;

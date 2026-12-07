@@ -14,10 +14,16 @@ serde_json = "1"
 tauri = "2"
 ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
 uuid = { version = "1", features = ["v4"] }
+url = "2"
 x509-parser = "0.18.1"
 
 [target.'cfg(windows)'.dependencies]
+# The versions that Tauri's WebView2 runtime uses.
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security_Cryptography",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
 ] }
