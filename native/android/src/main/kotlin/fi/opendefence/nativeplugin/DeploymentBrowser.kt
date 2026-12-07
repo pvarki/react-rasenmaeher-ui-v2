@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.ClientCertRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -158,7 +159,8 @@ internal class DeploymentBrowser(
             },
             onFailure,
             signIn,
-            onSignInEnd
+            onSignInEnd,
+            onGone = openDeployments
         )
         // WebView uses a zero-height CSS viewport when its height wraps content.
         root.addView(webView, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -201,7 +203,8 @@ internal class DeploymentWebClient(
     private val onConfirmed: () -> Unit,
     private val onFailure: () -> Unit,
     private val signIn: SignInLink?,
-    private val onSignInEnd: (Uri) -> Unit
+    private val onSignInEnd: (Uri) -> Unit,
+    private val onGone: () -> Unit
 ) : WebViewClient() {
     // A sign-in skips the identity probe, so its page is visible at once.
     private var verified = probe == null
@@ -299,6 +302,15 @@ internal class DeploymentWebClient(
     ) {
         // After the identity check, WebView shows its own error page for a failed load.
         if (request.isForMainFrame && !verified) fail()
+    }
+
+    // Without this, Android stops the app when the page process stops.
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        if (!closed) {
+            closed = true
+            onGone()
+        }
+        return true
     }
 
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
