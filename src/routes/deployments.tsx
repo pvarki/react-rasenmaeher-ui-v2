@@ -93,7 +93,9 @@ function DeploymentsPage() {
   useEffect(() => {
     void refresh()
       .then(refreshNames)
-      .then((changed) => changed && refresh());
+      .then((changed) => {
+        if (changed) void refresh();
+      });
   }, [refresh]);
 
   // One operation for one button press.

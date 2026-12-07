@@ -7,7 +7,12 @@ import { isNative, selectedDeployment } from "./native";
  * `exchangeCode` is the code that gives a new administrator the token.
  */
 export type SessionKey =
-  "token" | "callsign" | "approveCode" | "cert_downloaded" | "pending";
+  | "token"
+  | "callsign"
+  | "approveCode"
+  | "cert_downloaded"
+  | "pending"
+  | "exchangeCode";
 
 type Values = Partial<Record<SessionKey, string>>;
 

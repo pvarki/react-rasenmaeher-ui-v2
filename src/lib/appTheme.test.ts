@@ -1,6 +1,9 @@
 import { expect, test, vi } from "vitest";
 
-vi.mock("virtual-theme-config", () => ({ default: { id: "default" } }));
+vi.mock("@/config/themes", () => ({
+  themes: { default: { id: "default" } },
+  setThemeConfig: () => {},
+}));
 vi.mock("@capacitor/core", () => ({
   Capacitor: { isNativePlatform: () => true },
 }));
