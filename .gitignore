@@ -70,3 +70,6 @@ __blobstorage__/
 
 .husky
 .devspace
+
+# Rust core of the app plugin package
+native/target/
