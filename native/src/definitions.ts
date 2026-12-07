@@ -110,6 +110,16 @@ export interface DeploymentBrowserPlugin {
     eventName: "closed",
     listener: (event: { id: string; reason: BrowserCloseReason }) => void,
   ): Promise<PluginListenerHandle>;
+
+  /**
+   * Desktop only: the app received an `odenroll://auth` link. The listener also
+   * gets a link that started the app. Android and iOS send these links with the
+   * `appUrlOpen` event of `@capacitor/app`.
+   */
+  addListener(
+    eventName: "signInLink",
+    listener: (event: { link: string }) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 export interface PrivacyCoverPlugin {
