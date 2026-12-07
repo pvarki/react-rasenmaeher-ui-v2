@@ -34,3 +34,13 @@ dist-ssr
 *.sw?
 
 .tanstack
+
+# The mobile app shells and the Rust core. The web build uses only the
+# TypeScript files of native.
+android
+ios
+native/target
+native/core
+native/android
+native/ios
+native/tests
