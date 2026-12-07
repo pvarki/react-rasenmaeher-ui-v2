@@ -63,6 +63,8 @@ internal val Deployment.label get() = name.ifEmpty { origin.toUri().authority ?:
 internal class DeploymentBrowser(
     activity: AppCompatActivity,
     val deployment: Deployment,
+    /** The name in the certificate. One device can hold an administrator and a user. */
+    callsign: String,
     identity: BrowserIdentity,
     url: String,
     probe: Probe?,
@@ -105,8 +107,8 @@ internal class DeploymentBrowser(
         val color = Color.BLACK or deployment.color.toInt()
         val density = activity.resources.displayMetrics.density
         val bar = TextView(activity).apply {
-            text = deployment.label
-            contentDescription = "$barLabel: ${deployment.label}"
+            text = "${deployment.label} · $callsign"
+            contentDescription = "$barLabel: ${deployment.label}, $callsign"
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END

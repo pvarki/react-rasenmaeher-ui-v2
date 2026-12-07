@@ -1040,7 +1040,6 @@
     "deployments": {
       "title": "Driftmiljöer",
       "add": "Lägg till en driftmiljö",
-      "ready": "Anropssignal: {{callsign}}",
       "notComplete": "Registreringen är inte klar.",
       "continue": "Fortsätt registreringen",
       "checking": "Kontrollerar driftmiljöns identitet",
@@ -1060,8 +1059,8 @@
     },
     "signIn": {
       "title": "Logga in med ditt certifikat?",
-      "description": "{{host}} ber om inloggning i {{deployment}} med anropssignalen {{callsign}}. Fortsätt bara om du startade den här inloggningen.",
-      "confirm": "Logga in",
+      "description": "{{host}} ber om inloggning i {{deployment}}. Välj din anropssignal. Fortsätt bara om du startade den här inloggningen.",
+      "confirm": "Logga in som {{callsign}}",
       "invalid": "Den här inloggningslänken gäller inte en registrerad driftmiljö.",
       "notEnrolled": "Slutför registreringen för den här driftmiljön innan du loggar in."
     },

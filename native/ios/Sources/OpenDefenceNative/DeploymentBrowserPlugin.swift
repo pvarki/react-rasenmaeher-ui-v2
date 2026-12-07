@@ -50,10 +50,10 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
 
   @objc func parseSignInLink(_ call: CAPPluginCall) {
     call.answer {
-      let (deployment, link) = try self.signInTarget(try call.required("link"))
+      let (deployments, link) = try self.signInTargets(try call.required("link"))
       let parts = URLComponents(string: link.url)
       return [
-        "id": deployment.id,
+        "ids": deployments.map(\.id),
         "host": (parts?.host ?? "") + (parts?.port.map { ":\($0)" } ?? ""),
       ]
     }
@@ -62,7 +62,11 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   @objc func signIn(_ call: CAPPluginCall) {
     call.attempt {
       // Check the link again. The first check was for the confirmation text only.
-      let (deployment, link) = try self.signInTarget(try call.required("link"))
+      let (deployments, link) = try self.signInTargets(try call.required("link"))
+      let id = try call.required("id")
+      guard let deployment = deployments.first(where: { $0.id == id }) else {
+        throw EnrollmentError.InvalidSignInLink
+      }
       guard let entry = URL(string: link.url) else {
         throw PluginError(code: "InvalidUrl", message: "The sign-in URL is not valid.")
       }
@@ -75,13 +79,12 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
     if browser?.deployment.id == id { destroy() }
   }
 
-  private func signInTarget(_ link: String) throws -> (Deployment, SignInLink) {
+  /// The entries of the deployment that the link belongs to. A device can have several.
+  private func signInTargets(_ link: String) throws -> ([Deployment], SignInLink) {
     let deployments = try store.catalog.current().deployments
-    let parsed = try EnrollmentCore.parseSignInLink(link: link, origins: deployments.map(\.origin))
-    guard let deployment = deployments.first(where: { $0.origin == parsed.origin }) else {
-      throw EnrollmentError.InvalidSignInLink
-    }
-    return (deployment, parsed)
+    let parsed = try EnrollmentCore.parseSignInLink(
+      link: link, origins: Array(Set(deployments.map(\.origin))))
+    return (deployments.filter { $0.origin == parsed.origin }, parsed)
   }
 
   private func show(

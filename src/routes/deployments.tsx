@@ -209,23 +209,18 @@ function DeploymentsPage() {
                     <div className="min-w-0">
                       <p className="truncate text-lg font-semibold">
                         {deploymentLabel(deployment)}
+                        {status.commonName && ` · ${status.commonName}`}
                       </p>
                       <p className="truncate text-sm text-muted-foreground">
                         {ready
-                          ? t("native.deployments.ready", {
-                              callsign: status.commonName,
-                            })
+                          ? status.keySecurity &&
+                            t(`native.keySecurity.${status.keySecurity}`)
                           : lost
                             ? t("native.deployments.replyLost", {
                                 callsign: sessionValue("callsign"),
                               })
                             : t("native.deployments.notComplete")}
                       </p>
-                      {ready && status.keySecurity && (
-                        <p className="text-xs text-muted-foreground">
-                          {t(`native.keySecurity.${status.keySecurity}`)}
-                        </p>
-                      )}
                     </div>
                     <Button
                       variant="ghost"
