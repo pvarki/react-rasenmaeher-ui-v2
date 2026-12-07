@@ -432,12 +432,13 @@ async fn browser_open(
     id: String,
     url: String,
     probe: Option<browser::Probe>,
+    bar_label: Option<String>,
 ) -> Answer<()> {
     let app = webview.app_handle().clone();
     run(webview, &store, move |store| {
         // The plugin reads the deployment domain from its own saved list.
         let deployment = store.deployment(&id)?;
-        browser::open(&app, store, deployment, url, probe, None)
+        browser::open(&app, store, deployment, url, probe, None, bar_label)
     })
     .await
 }
@@ -476,6 +477,7 @@ async fn browser_sign_in(
     store: StoreState<'_>,
     link: String,
     id: String,
+    bar_label: Option<String>,
 ) -> Answer<()> {
     let app = webview.app_handle().clone();
     run(webview, &store, move |store| {
@@ -487,7 +489,7 @@ async fn browser_sign_in(
             .find(|item| item.id == id)
             .ok_or(EnrollmentError::InvalidSignInLink)?;
         let url = link.url.clone();
-        browser::open(&app, store, deployment, url, None, Some(link))
+        browser::open(&app, store, deployment, url, None, Some(link), bar_label)
     })
     .await
 }
