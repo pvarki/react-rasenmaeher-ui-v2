@@ -1,4 +1,8 @@
-import { WebPlugin } from "@capacitor/core";
+import {
+  WebPlugin,
+  type ListenerCallback,
+  type PluginListenerHandle,
+} from "@capacitor/core";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
@@ -100,7 +104,33 @@ export class DeploymentBrowserDesktop
       "deployment-browser-closed",
       (event) => this.notifyListeners("closed", event.payload),
     );
+    void listen("sign-in-link", () => void this.deliverLinks());
   }
+
+  private pending: string[] = [];
+
+  async addListener(
+    eventName: string,
+    listener: ListenerCallback,
+  ): Promise<PluginListenerHandle> {
+    const handle = await super.addListener(eventName, listener);
+    // A link can arrive before the web UI listens, such as a link that started the app.
+    if (eventName === "signInLink") void this.deliverLinks();
+    return handle;
+  }
+
+  /**
+   * Keep links until a listener exists. React can add a listener and remove it
+   * again at once, so the delivery waits for the listeners to settle.
+   */
+  private async deliverLinks() {
+    this.pending.push(...(await call<string[]>("take_sign_in_links")));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (!this.hasListeners("signInLink")) return;
+    const links = this.pending.splice(0);
+    for (const link of links) this.notifyListeners("signInLink", { link });
+  }
+
   open(options: {
     id: string;
     url: string;
