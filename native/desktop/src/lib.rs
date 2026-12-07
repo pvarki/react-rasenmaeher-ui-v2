@@ -376,6 +376,8 @@ async fn install_chain(
         certstore::install(
             &credentials.certificate_chain,
             &Store::key_name(&deployment.id),
+            keys::Storage::from_reference(&credentials.key_reference)
+                .ok_or(EnrollmentError::KeyUnavailable)?,
             &format!("OpenDefence {label} {}", credentials.common_name),
         )?;
         Ok(status_json(&status))
