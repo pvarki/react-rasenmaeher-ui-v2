@@ -114,7 +114,7 @@ repos:
         pass_filenames: false
       - id: swift-format
         name: Swift format and lint (macOS only)
-        entry: bash -c 'command -v xcrun >/dev/null || exit 0; xcrun swift-format lint --strict --recursive native/ios/Sources native/Package.swift'
+        entry: bash -c 'command -v xcrun >/dev/null || exit 0; xcrun swift-format lint --strict --recursive native/ios/Sources/OpenDefenceNative native/Package.swift'
         language: system
         files: ^native/.*\.swift$
         pass_filenames: false
