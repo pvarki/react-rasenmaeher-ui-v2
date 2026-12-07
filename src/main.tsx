@@ -18,6 +18,8 @@ import { BrowserGuard } from "@/components/BrowserGuard";
 import { isNative } from "@/lib/native";
 import { applyGuidePreferenceFromUrl } from "@/hooks/useGuidePreferences";
 import { startApp } from "@/lib/appStart";
+import { loadDeploymentTheme } from "@/lib/appTheme";
+import { getTheme } from "@/config/themes";
 import { SignInHandoff } from "@/components/SignInHandoff";
 
 const initializeApp = async () => {
@@ -28,8 +30,10 @@ const initializeApp = async () => {
   // choice from the base domain to the mtls host, which is a separate origin with its own localStorage.
   applyGuidePreferenceFromUrl();
 
+  if (isNative) await loadDeploymentTheme();
+
   const themeName = getActiveThemeName();
-  const theme = await loadCompleteTheme(themeName);
+  const theme = isNative ? getTheme() : await loadCompleteTheme(themeName);
 
   applyThemeVariables(theme.variables);
 
