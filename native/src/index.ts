@@ -18,7 +18,10 @@ export const DeviceIdentity = registerPlugin<DeviceIdentityPlugin>(
 );
 export const DeploymentBrowser = registerPlugin<DeploymentBrowserPlugin>(
   "DeploymentBrowser",
-  { desktop: () => import("./desktop").then((m) => m.deploymentBrowser) },
+  {
+    desktop: () =>
+      import("./desktop").then((m) => new m.DeploymentBrowserDesktop()),
+  },
 );
 export const PrivacyCover = registerPlugin<PrivacyCoverPlugin>("PrivacyCover", {
   desktop: () => import("./desktop").then((m) => new m.PrivacyCoverDesktop()),
