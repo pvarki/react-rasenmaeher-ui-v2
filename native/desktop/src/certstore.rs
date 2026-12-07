@@ -85,7 +85,11 @@ fn self_signed(der: &[u8]) -> bool {
 }
 
 /// Add the chain and link the leaf to the CNG key `key_name`.
-pub fn install(chain: &[Vec<u8>], key_name: &str, friendly_name: &str) -> Result<(), EnrollmentError> {
+pub fn install(
+    chain: &[Vec<u8>],
+    key_name: &str,
+    friendly_name: &str,
+) -> Result<(), EnrollmentError> {
     let leaf = chain.first().ok_or(EnrollmentError::InvalidCertificate)?;
     let intermediates = Store::open("CA")?;
     for certificate in chain.iter().skip(1).filter(|der| !self_signed(der)) {
