@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The background of the default web UI theme, behind the system bars. -->
+        <item name="android:windowBackground">#1A1A1A</item>
     </style>
 
 

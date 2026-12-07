@@ -83,10 +83,12 @@ internal class DeploymentBrowser(
         ProfileStore.getInstance().getOrCreateProfile(deployment.id)
         WebViewCompat.setProfile(webView, deployment.id)
 
+        // The system bars keep the icon style of the shell, so use its window colour behind them.
         val background = TypedValue()
-        activity.theme.resolveAttribute(android.R.attr.colorBackground, background, true)
+        activity.theme.resolveAttribute(android.R.attr.windowBackground, background, true)
+        val isColor = background.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(background.data)
+        root.setBackgroundColor(if (isColor) background.data else Color.BLACK)
         // The bundle stays in view until the first deployment page is ready.
         root.alpha = 0f
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
