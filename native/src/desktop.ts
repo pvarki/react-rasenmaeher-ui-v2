@@ -111,6 +111,7 @@ export class DeploymentBrowserDesktop
       id: options.id,
       url: options.url,
       probe: options.probe ?? null,
+      barLabel: options.barLabel ?? null,
     });
   }
   close() {
@@ -126,6 +127,7 @@ export class DeploymentBrowserDesktop
     return call<void>("browser_sign_in", {
       link: options.link,
       id: options.id,
+      barLabel: options.barLabel ?? null,
     });
   }
 }
