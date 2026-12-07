@@ -1,7 +1,7 @@
 # Desktop app
 
 This folder contains the Tauri shell of the OpenDefence desktop app. The app
-supports Windows only.
+supports Windows 11 only.
 
 The shell loads the web UI bundle in one window. The web UI owns the
 enrollment sequence, as in the Android and iOS apps. The plugins of
@@ -89,9 +89,8 @@ The command writes `desktop/target/release/opendefence-desktop.exe`.
 
 - The exe contains the web UI. It links the C runtime and the WebView2
   loader statically. It uses only DLLs that Windows supplies.
-- The exe needs the WebView2 runtime. Windows 11 has it. On Windows 10,
-  install the WebView2 Evergreen runtime.
-- The exe keeps its data in `%LOCALAPPDATA%i.opendefence.enroll.rmapi`, not
+- The exe uses the WebView2 runtime that Windows 11 supplies.
+- The exe keeps its data in `%LOCALAPPDATA%\fi.opendefence.enroll.rmapi`, not
   next to the exe. The keys are in the TPM of the PC, and DPAPI protects the
   state for the Windows user. Thus the data cannot move to another PC.
 - At each start, the exe registers the `odenroll:` link scheme to its current
@@ -102,3 +101,8 @@ To make an installer, run this command:
 ```sh
 pnpm exec tauri build --config desktop/tauri.conf.json
 ```
+
+The command writes
+`desktop/target/release/bundle/nsis/OpenDefence_<version>_x64-setup.exe`.
+The installer installs the app for the current Windows user. It does not
+require administrator rights.
