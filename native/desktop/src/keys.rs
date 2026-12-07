@@ -70,7 +70,16 @@ fn read_buffer(
 fn export(key: &Handle, blob: &str) -> Result<Vec<u8>, EnrollmentError> {
     let blob = wide(blob);
     read_buffer(|output, size, written| unsafe {
-        NCryptExportKey(key.0, 0, blob.as_ptr(), ptr::null(), output, size, written, 0)
+        NCryptExportKey(
+            key.0,
+            0,
+            blob.as_ptr(),
+            ptr::null(),
+            output,
+            size,
+            written,
+            0,
+        )
     })
 }
 
@@ -191,9 +200,7 @@ impl CngKeys {
         let storage = open_provider()?;
         let mut key: NCRYPT_KEY_HANDLE = 0;
         let name = wide(&self.name);
-        ok(unsafe {
-            NCryptOpenKey(storage.0, &mut key, name.as_ptr(), 0, NCRYPT_SILENT_FLAG)
-        })?;
+        ok(unsafe { NCryptOpenKey(storage.0, &mut key, name.as_ptr(), 0, NCRYPT_SILENT_FLAG) })?;
         Ok(Handle(key))
     }
 }
