@@ -12,8 +12,8 @@ fn main() {
             native::manage(app)?;
             WebviewWindowBuilder::new(app, native::MAIN_WINDOW, WebviewUrl::default())
                 .title("OpenDefence")
-                .inner_size(480.0, 860.0)
-                .min_inner_size(360.0, 560.0)
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(800.0, 600.0)
                 .initialization_script(native::INIT_SCRIPT)
                 .build()?;
             Ok(())
