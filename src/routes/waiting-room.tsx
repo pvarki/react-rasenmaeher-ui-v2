@@ -9,6 +9,7 @@ import useHealthCheck from "@/hooks/helpers/useHealthcheck";
 import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
 import { ApprovalStatus } from "@/components/waiting-room/ApprovalStatus";
+import { Button } from "@/components/ui/button";
 import { getMtlsUrl } from "@/components/mtls/platformUtils";
 import { pollMustStop } from "@/lib/enrollment";
 import { isNative } from "@/lib/native";
@@ -94,6 +95,18 @@ function WaitingRoomPage() {
             failing={isError || failureCount > 0}
             className="mx-auto w-full max-w-md"
           />
+
+          {/* App mode: an administrator on this device can approve from its own entry. */}
+          {isNative && (
+            <Button
+              variant="ghost"
+              className="mx-auto"
+              data-testid="waiting-room-deployments"
+              onClick={() => navigate({ to: "/deployments" })}
+            >
+              {t("native.deployments.title")}
+            </Button>
+          )}
         </div>
       </div>
     </div>
