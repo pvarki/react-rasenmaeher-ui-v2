@@ -23,6 +23,8 @@ enrollment sequence, as in the Android and iOS apps. The plugins of
   to `CurrentUser\CA`. The app adds no root certificate.
 - The app keeps its state in files that DPAPI protects.
 - The plugin commands answer the main window only.
+- The title bars have the deployment colour. The main window has the colour
+  of the selected deployment. The title text is black or white, for contrast.
 - The app runs the state commands one at a time. The identity core rejects a
   second call that comes while a call runs.
 
