@@ -1,0 +1,136 @@
+# OpenDefence app
+
+The web UI is also a Capacitor 9 app for Android and iPhone. The app enrolls
+a device with a key that stays on the device. Then it shows the deployment
+pages with the certificate of that key.
+
+The plan and the reasons are in
+[the idiomatic Capacitor plan](https://github.com/pvarki/native_mobile_app_test/blob/main/docs/handoff-idiomatic-capacitor.md).
+
+## Parts
+
+| Part                              | Contents                                                             |
+| --------------------------------- | -------------------------------------------------------------------- |
+| `../capacitor.config.ts`          | The app identifier `fi.opendefence.enroll.rmapi` and the web folder. |
+| `../android`, `../ios`            | The shells from `npx cap add`. Keep the changes in them small.       |
+| `src`                             | The TypeScript interface of the plugins.                             |
+| `android`, `ios`, `Package.swift` | The Kotlin and Swift code of the plugins.                            |
+| `core`                            | The Rust core: certificate rules, link parsers, deployment list.     |
+| `tests/fixture`                   | A local test server with the enrollment API.                         |
+
+This directory is one local plugin package, `@opendefence/native`. It has
+three plugins:
+
+- `DeviceIdentity`: the deployment list, the device key, the CSR, the
+  certificate chain and one protected session value for each deployment.
+- `DeploymentBrowser`: a second web view for the deployment pages. It has the
+  certificate and the website data of one deployment. It has no bridge to the
+  plugins.
+- `PrivacyCover`: keeps the app content out of the app switcher preview.
+
+Keep this package free of imports from the web UI source. A second app will
+use the same package.
+
+## The three modes of the web UI
+
+| Mode         | Where the web UI runs                                | What differs                                                 |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------------ |
+| Browser mode | A browser. The deployment serves the web UI.         | Nothing.                                                     |
+| App mode     | The bundle in the app.                               | The enrollment routes only. The API address is a deployment. |
+| Remote mode  | The deployment browser. The deployment serves pages. | Nothing. The server sees the certificate.                    |
+
+`src/lib/native.ts` of the web UI has the mode check. Do not read the user
+agent or `window.Capacitor` in other files.
+
+## Rules of the plugin interface
+
+1. No method signs data from the caller.
+2. No method returns a private key or a key handle.
+3. The plugin reads the deployment domain from its own saved list.
+4. Each method that starts a long operation takes the deployment `id`.
+5. In a browser, Capacitor rejects each call.
+
+## Build
+
+Install [Rustup](https://rustup.rs/), Node.js 24 and pnpm 11. The Rust
+toolchain file selects Rust 1.98.1. Run the commands from the repository
+root.
+
+```sh
+pnpm install
+pnpm run build
+```
+
+Run `pnpm run build` and `npx cap sync` again after each change in the web
+UI.
+
+### Android
+
+Install Android SDK Platform 37.0, Build Tools 36.0.0 and NDK
+28.2.13676358. Set `ANDROID_HOME`. Set `JAVA_HOME` to a JDK that supports
+Gradle 9. The app needs Android 12 or later, and a current Android System
+WebView.
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+npx cap sync android
+android/gradlew -p android :app:assembleDebug
+```
+
+The Gradle build runs `native/scripts/generate-bindings.sh android`. The
+script builds the Rust core and makes the Kotlin bindings.
+
+### iPhone
+
+Use Xcode 27.2. The app needs iOS 17 or later.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+native/scripts/generate-bindings.sh apple
+npx cap sync ios
+open ios/App/App.xcodeproj
+```
+
+Run the bindings script again after a change in the Rust core. Xcode cannot
+resolve the package before the script makes the Rust library.
+
+## Checks
+
+```sh
+pnpm exec vitest run
+(cd native && cargo test --locked --workspace)
+pnpm exec prek run --all-files
+android/gradlew -p android :opendefence-native:lintDebug
+```
+
+## Local test server
+
+The test server has the enrollment API and an mTLS host. It needs Podman.
+
+```sh
+native/tests/fixture/start.sh
+```
+
+The server listens on host loopback port 18443. Its host names resolve to
+loopback. The script copies the public root to
+`native/.cache/fixture/root.pem`.
+
+- Android: build the debug app after the script. The debug app then trusts
+  the root. Run `adb reverse tcp:18443 tcp:18443`.
+- iPhone Simulator: add the root to the simulator.
+
+  ```sh
+  openssl x509 -in native/.cache/fixture/root.pem -outform DER -out /tmp/root.cer
+  xcrun simctl keychain booted add-root-cert /tmp/root.cer
+  ```
+
+In the app, enter `https://join.127.0.0.1.sslip.io:18443/login?code=FIXTURE`
+and a callsign. The server approves the request after some seconds. A second
+deployment is at `https://join2.127.0.0.1.sslip.io:18443`.
+
+Stop the server after the test.
+
+```sh
+podman stop opendefence-enrollment-fixture
+```
