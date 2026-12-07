@@ -3,17 +3,35 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use opendefence_native_desktop as native;
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{LogicalSize, WebviewUrl, WebviewWindowBuilder};
+
+/// Room for two rows of product cards in the deployment pages.
+const SIZE: LogicalSize<f64> = LogicalSize::new(1440.0, 1000.0);
+/// The part of the screen that the window can use at most.
+const SCREEN_SHARE: f64 = 0.9;
 
 fn main() {
     tauri::Builder::default()
         .invoke_handler(native::handler())
         .setup(|app| {
             native::manage(app)?;
+            // A smaller screen gets a smaller window.
+            let size = app
+                .primary_monitor()?
+                .map(|monitor| {
+                    let screen: LogicalSize<f64> =
+                        monitor.work_area().size.to_logical(monitor.scale_factor());
+                    LogicalSize::new(
+                        SIZE.width.min(screen.width * SCREEN_SHARE),
+                        SIZE.height.min(screen.height * SCREEN_SHARE),
+                    )
+                })
+                .unwrap_or(SIZE);
             WebviewWindowBuilder::new(app, native::MAIN_WINDOW, WebviewUrl::default())
                 .title("OpenDefence")
-                .inner_size(1280.0, 800.0)
+                .inner_size(size.width, size.height)
                 .min_inner_size(800.0, 600.0)
+                .center()
                 .initialization_script(native::INIT_SCRIPT)
                 .build()?;
             Ok(())
