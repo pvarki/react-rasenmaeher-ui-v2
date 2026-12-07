@@ -121,6 +121,8 @@ final class DeviceKeys: KeyProvider {
       switch algorithm {
       case .rsa4096:
         [kSecAttrKeyType as String: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits as String: 4096]
+      case .rsa2048:
+        [kSecAttrKeyType as String: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits as String: 2048]
       case .ecdsaP384:
         [
           kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,

@@ -37,7 +37,7 @@ internal class DeviceKeys(private val alias: String) : KeyProvider {
                     KeyProperties.DIGEST_SHA512
                 )
                 .setIsStrongBoxBacked(protection == KeyProtection.SECURE_ELEMENT)
-            if (algorithm == KeyAlgorithm.RSA4096) {
+            if (algorithm.keyType() == KeyProperties.KEY_ALGORITHM_RSA) {
                 spec.setSignaturePaddings(
                     KeyProperties.SIGNATURE_PADDING_RSA_PKCS1,
                     KeyProperties.SIGNATURE_PADDING_RSA_PSS
@@ -122,12 +122,13 @@ internal class DeviceKeys(private val alias: String) : KeyProvider {
 }
 
 internal fun KeyAlgorithm.keyType(): String = when (this) {
-    KeyAlgorithm.RSA4096 -> KeyProperties.KEY_ALGORITHM_RSA
+    KeyAlgorithm.RSA4096, KeyAlgorithm.RSA2048 -> KeyProperties.KEY_ALGORITHM_RSA
     KeyAlgorithm.ECDSA_P384 -> KeyProperties.KEY_ALGORITHM_EC
 }
 
 internal fun KeyAlgorithm.parameters(): AlgorithmParameterSpec = when (this) {
     KeyAlgorithm.RSA4096 -> RSAKeyGenParameterSpec(4096, RSAKeyGenParameterSpec.F4)
+    KeyAlgorithm.RSA2048 -> RSAKeyGenParameterSpec(2048, RSAKeyGenParameterSpec.F4)
     KeyAlgorithm.ECDSA_P384 -> ECGenParameterSpec("secp384r1")
 }
 
