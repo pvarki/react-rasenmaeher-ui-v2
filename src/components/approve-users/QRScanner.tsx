@@ -16,13 +16,22 @@ import { useTranslation } from "react-i18next";
 import jsQR from "jsqr";
 
 interface QRScannerProps {
-  onScanSuccess: (callsign: string, approvalCode: string) => void;
-  onApprovalCodeScanned: (approvalCode: string) => void;
+  onScanSuccess?: (callsign: string, approvalCode: string) => void;
+  onApprovalCodeScanned?: (approvalCode: string) => void;
+  /** Takes over the scan result. Return true to close the scanner. */
+  onRead?: (data: string) => boolean;
+  trigger?: string;
+  title?: string;
+  description?: string;
 }
 
 export function QRScanner({
   onScanSuccess,
   onApprovalCodeScanned,
+  onRead,
+  trigger,
+  title,
+  description,
 }: QRScannerProps) {
   const { t } = useTranslation();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -48,14 +57,16 @@ export function QRScanner({
     const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
     const code = jsQR(imageData.data, imageData.width, imageData.height);
 
-    if (code) {
+    if (code && onRead) {
+      if (onRead(code.data)) setIsScannerOpen(false);
+    } else if (code) {
       try {
         const url = new URL(code.data);
         const callsignParam = url.searchParams.get("callsign");
         const approvalCodeParam = url.searchParams.get("approvalcode");
 
         if (callsignParam && approvalCodeParam) {
-          onScanSuccess(callsignParam, approvalCodeParam);
+          onScanSuccess?.(callsignParam, approvalCodeParam);
           setIsScannerOpen(false);
           toast.success(t("approveUsers.qrScannedSuccessfully"));
         } else {
@@ -63,12 +74,12 @@ export function QRScanner({
         }
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
       } catch (e) {
-        onApprovalCodeScanned(code.data);
+        onApprovalCodeScanned?.(code.data);
         setIsScannerOpen(false);
         toast.success(t("approveUsers.approvalCodeScanned"));
       }
     }
-  }, [onScanSuccess, onApprovalCodeScanned, t]);
+  }, [onScanSuccess, onApprovalCodeScanned, onRead, t]);
 
   const stopScanning = useCallback(() => {
     if (scanIntervalRef.current) {
@@ -123,7 +134,7 @@ export function QRScanner({
           className="flex-1 rounded-xl bg-transparent h-14 text-base font-semibold cursor-pointer"
         >
           <Camera className="w-4 h-4 mr-2" />
-          {t("approveUsers.scanQRCode")}
+          {trigger ?? t("approveUsers.scanQRCode")}
         </Button>
       </DrawerTrigger>
       <DrawerContent className="h-[90vh] md:h-auto">
@@ -132,11 +143,11 @@ export function QRScanner({
             <DrawerTitle className="text-center">
               <Scan className="mb-2 mx-auto size-10 md:size-12" />
               <p className="text-sm md:text-base">
-                {t("approveUsers.scanApprovalQR")}
+                {title ?? t("approveUsers.scanApprovalQR")}
               </p>
             </DrawerTitle>
             <DrawerDescription className="text-sm md:text-md mt-3">
-              {t("approveUsers.pointCamera")}
+              {description ?? t("approveUsers.pointCamera")}
             </DrawerDescription>
           </DrawerHeader>
 

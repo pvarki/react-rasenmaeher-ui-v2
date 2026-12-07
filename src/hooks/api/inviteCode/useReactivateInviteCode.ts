@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface ReactivateInviteCodeResponse {
@@ -7,7 +8,7 @@ interface ReactivateInviteCodeResponse {
 async function ReactivateInviteCode(inviteCode: string) {
   console.log("Deactivating invite code:", inviteCode);
 
-  const res = await fetch("/api/v1/enrollment/invitecode/activate", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/invitecode/activate"), {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",

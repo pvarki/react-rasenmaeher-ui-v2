@@ -9,6 +9,10 @@ import useHealthCheck from "@/hooks/helpers/useHealthcheck";
 import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
 import { ApprovalStatus } from "@/components/waiting-room/ApprovalStatus";
+import { getMtlsUrl } from "@/components/mtls/platformUtils";
+import { pollMustStop } from "@/lib/enrollment";
+import { isNative } from "@/lib/native";
+import { sessionValue } from "@/lib/session";
 
 export const Route = createFileRoute("/waiting-room")({
   component: WaitingRoomPage,
@@ -19,19 +23,10 @@ function WaitingRoomPage() {
   const { t } = useTranslation();
   const { deployment } = useHealthCheck();
 
-  const callsign = localStorage.getItem("callsign") ?? undefined;
-  const approveCode = localStorage.getItem("approveCode") ?? undefined;
+  const callsign = sessionValue("callsign") ?? undefined;
+  const approveCode = sessionValue("approveCode") ?? undefined;
 
-  const protocol = window.location.protocol;
-  const hostname = window.location.hostname;
-  const port = window.location.port;
-
-  let mtlsHostname = hostname;
-  if (!hostname.startsWith("mtls.")) {
-    mtlsHostname = `mtls.${hostname}`;
-  }
-
-  const approvalUrl = `${protocol}//${mtlsHostname}${port ? `:${port}` : ""}/approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`;
+  const approvalUrl = `${getMtlsUrl()}approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`;
 
   useEffect(() => {
     if (!approveCode || !callsign) {
@@ -46,17 +41,26 @@ function WaitingRoomPage() {
     dataUpdatedAt,
     isError,
     failureCount,
+    error,
   } = useOwnEnrollmentStatus({
     refetchInterval: shouldPoll ? 5000 : false,
   });
+
+  // App mode: the deployment refused the token. More requests do not help.
+  const refused = isNative && pollMustStop(error?.statusCode);
+  useEffect(() => {
+    if (refused) setShouldPoll(false);
+  }, [refused]);
 
   useEffect(() => {
     if (enrolled && shouldPoll) {
       setShouldPoll(false);
       toast.success(t("waitingRoom.approvedToast"));
-      window.location.replace("/mtls-install");
+      // App mode: stay in the bundle. A page load would lose the router state.
+      if (isNative) navigate({ to: "/mtls-install" });
+      else window.location.replace("/mtls-install");
     }
-  }, [enrolled, shouldPoll, t]);
+  }, [enrolled, shouldPoll, t, navigate]);
 
   return (
     <div

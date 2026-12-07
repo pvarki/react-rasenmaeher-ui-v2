@@ -1019,5 +1019,55 @@
   },
   "guides": {
     "disableAutoOpen": "Visa inte guider automatiskt för mig"
+  },
+  "native": {
+    "join": {
+      "title": "Anslut till en driftmiljö",
+      "deployment": "Driftmiljöns URL eller inbjudningslänk:",
+      "scan": "Skanna inbjudans QR-kod",
+      "scanDescription": "Rikta kameran mot inbjudans QR-kod.",
+      "invalid": "Ange en giltig HTTPS-URL för driftmiljön och en kod, eller en hel inbjudningslänk."
+    },
+    "login": {
+      "otherDeployment": "Använd en annan driftmiljö"
+    },
+    "install": {
+      "working": "Hämtar ditt certifikat",
+      "explanation": "Nyckeln stannar på den här enheten. Driftmiljön skickar ett certifikat för den.",
+      "failed": "Certifikatet är inte installerat",
+      "failedDescription": "Driftmiljön gav inget giltigt certifikat för den här enhetens nyckel. Kontakta administratören för din driftmiljö. Ta sedan bort driftmiljön och registrera dig igen."
+    },
+    "deployments": {
+      "title": "Driftmiljöer",
+      "add": "Lägg till en driftmiljö",
+      "ready": "Anropssignal: {{callsign}}",
+      "notComplete": "Registreringen är inte klar.",
+      "continue": "Fortsätt registreringen",
+      "checking": "Kontrollerar driftmiljöns identitet",
+      "replyLost": "Svaret på registreringsbegäran har gått förlorat. Be administratören för din driftmiljö kontrollera anropssignalen {{callsign}}. Ta sedan bort den här driftmiljön och registrera dig igen.",
+      "identityFailed": "Driftmiljön bekräftade inte den här anropssignalen. Försök igen eller kontakta administratören för din driftmiljö.",
+      "keyUnavailable": "Enhetens nyckel är inte tillgänglig. Lås upp enheten och försök igen, eller kontakta administratören för din driftmiljö.",
+      "remove": "Ta bort driftmiljön",
+      "removeTitle": "Ta bort {{deployment}}?",
+      "removeDescription": "Detta raderar enhetsnyckeln, certifikatet och webbplatsdata för den här driftmiljön från den här enheten. Om du vill använda driftmiljön igen måste du registrera dig igen.",
+      "removeFailed": "Appen kunde inte ta bort driftmiljön."
+    },
+    "keySecurity": {
+      "secureEnclave": "Nyckellagring: Secure Enclave",
+      "strongBox": "Nyckellagring: StrongBox-säkerhetschip",
+      "tee": "Nyckellagring: betrodd exekveringsmiljö",
+      "software": "Nyckellagring: programvara"
+    },
+    "signIn": {
+      "title": "Logga in med ditt certifikat?",
+      "description": "{{host}} ber om inloggning i {{deployment}} med anropssignalen {{callsign}}. Fortsätt bara om du startade den här inloggningen.",
+      "confirm": "Logga in",
+      "invalid": "Den här inloggningslänken gäller inte en registrerad driftmiljö.",
+      "notEnrolled": "Slutför registreringen för den här driftmiljön innan du loggar in."
+    },
+    "errors": {
+      "unreachable": "Driftmiljön kan inte nås. Kontrollera anslutningen och försök igen.",
+      "device": "Enheten kunde inte skapa en nyckel för den här registreringen. Lås upp enheten och försök igen."
+    }
   }
 }

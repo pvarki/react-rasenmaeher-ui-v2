@@ -6,6 +6,7 @@ import { LoginHeader } from "@/components/auth/LoginHeader";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 import useHealthCheck from "@/hooks/helpers/useHealthcheck";
+import { getMtlsUrl } from "@/components/mtls/platformUtils";
 
 interface LoginSearch {
   code?: string;
@@ -35,9 +36,7 @@ function LoginPage() {
     }
   }, []);
 
-  const protocol = window.location.protocol;
-  const host = window.location.host;
-  const mtlsUrl = `${protocol}//mtls.${host}/`;
+  const mtlsUrl = getMtlsUrl();
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">

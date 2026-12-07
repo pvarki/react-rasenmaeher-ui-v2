@@ -1019,5 +1019,55 @@
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"
+  },
+  "native": {
+    "join": {
+      "title": "Liity palvelinympäristöön",
+      "deployment": "Palvelinympäristön URL tai kutsulinkki:",
+      "scan": "Skannaa kutsun QR-koodi",
+      "scanDescription": "Osoita kamera kutsun QR-koodiin.",
+      "invalid": "Syötä kelvollinen HTTPS-URL palvelinympäristölle ja koodi tai koko kutsulinkki."
+    },
+    "login": {
+      "otherDeployment": "Käytä toista palvelinympäristöä"
+    },
+    "install": {
+      "working": "Haetaan varmennettasi",
+      "explanation": "Avain pysyy tällä laitteella. Palvelinympäristö lähettää sille varmenteen.",
+      "failed": "Varmennetta ei ole asennettu",
+      "failedDescription": "Palvelinympäristö ei antanut kelvollista varmennetta tämän laitteen avaimelle. Ota yhteyttä palvelinympäristösi ylläpitäjään. Poista sitten palvelinympäristö ja rekisteröidy uudelleen."
+    },
+    "deployments": {
+      "title": "Palvelinympäristöt",
+      "add": "Lisää palvelinympäristö",
+      "ready": "Kutsutunnus: {{callsign}}",
+      "notComplete": "Rekisteröinti ei ole valmis.",
+      "continue": "Jatka rekisteröintiä",
+      "checking": "Tarkistetaan palvelinympäristön identiteetti",
+      "replyLost": "Rekisteröintipyynnön vastaus on kadonnut. Pyydä palvelinympäristösi ylläpitäjää tarkistamaan kutsutunnus {{callsign}}. Poista sitten tämä palvelinympäristö ja rekisteröidy uudelleen.",
+      "identityFailed": "Palvelinympäristö ei vahvistanut tätä kutsutunnusta. Yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
+      "keyUnavailable": "Laitteen avain ei ole käytettävissä. Avaa laitteen lukitus ja yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
+      "remove": "Poista palvelinympäristö",
+      "removeTitle": "Poistetaanko {{deployment}}?",
+      "removeDescription": "Tämä poistaa tämän palvelinympäristön laiteavaimen, varmenteen ja verkkosivudatan tältä laitteelta. Jos haluat käyttää palvelinympäristöä uudelleen, sinun on rekisteröidyttävä uudelleen.",
+      "removeFailed": "Sovellus ei voinut poistaa palvelinympäristöä."
+    },
+    "keySecurity": {
+      "secureEnclave": "Avainten tallennus: Secure Enclave",
+      "strongBox": "Avainten tallennus: StrongBox-turvasiru",
+      "tee": "Avainten tallennus: luotettu suoritusympäristö",
+      "software": "Avainten tallennus: ohjelmisto"
+    },
+    "signIn": {
+      "title": "Kirjaudutaanko varmenteellasi?",
+      "description": "{{host}} pyytää kirjautumaan palvelinympäristöön {{deployment}} kutsutunnuksella {{callsign}}. Jatka vain, jos aloitit tämän kirjautumisen.",
+      "confirm": "Kirjaudu",
+      "invalid": "Tämä kirjautumislinkki ei ole rekisteröityyn palvelinympäristöön.",
+      "notEnrolled": "Viimeistele tämän palvelinympäristön rekisteröinti ennen kirjautumista."
+    },
+    "errors": {
+      "unreachable": "Palvelinympäristöön ei saada yhteyttä. Tarkista yhteytesi ja yritä uudelleen.",
+      "device": "Laite ei voinut luoda avainta tälle rekisteröinnille. Avaa laitteen lukitus ja yritä uudelleen."
+    }
   }
 }
