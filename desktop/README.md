@@ -74,8 +74,28 @@ root.
 
 ```sh
 pnpm install
-pnpm exec tauri dev --config desktop/tauri.conf.json
+pnpm desktop:dev
 ```
+
+## Build the portable app
+
+The portable app is one exe file. It needs no installer and no other files.
+
+```sh
+pnpm desktop:build
+```
+
+The command writes `desktop/target/release/opendefence-desktop.exe`.
+
+- The exe contains the web UI. It links the C runtime and the WebView2
+  loader statically. It uses only DLLs that Windows supplies.
+- The exe needs the WebView2 runtime. Windows 11 has it. On Windows 10,
+  install the WebView2 Evergreen runtime.
+- The exe keeps its data in `%LOCALAPPDATA%i.opendefence.enroll.rmapi`, not
+  next to the exe. The keys are in the TPM of the PC, and DPAPI protects the
+  state for the Windows user. Thus the data cannot move to another PC.
+- At each start, the exe registers the `odenroll:` link scheme to its current
+  path. If you move the exe, start it one time from its new location.
 
 To make an installer, run this command:
 
