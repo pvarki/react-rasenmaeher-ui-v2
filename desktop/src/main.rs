@@ -12,6 +12,11 @@ const SCREEN_SHARE: f64 = 0.9;
 
 fn main() {
     tauri::Builder::default()
+        // A second start of the program, such as for an odenroll: link, goes to
+        // the running app.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            native::receive_links(app, args);
+        }))
         .invoke_handler(native::handler())
         .setup(|app| {
             native::manage(app)?;
@@ -34,6 +39,8 @@ fn main() {
                 .center()
                 .initialization_script(native::INIT_SCRIPT)
                 .build()?;
+            native::register_link_scheme();
+            native::receive_links(app.handle(), std::env::args());
             Ok(())
         })
         .run(tauri::generate_context!())

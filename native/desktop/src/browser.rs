@@ -9,7 +9,11 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
     time::Duration,
 };
 
@@ -21,7 +25,10 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem},
-    webview::{Cookie, NewWindowResponse, PageLoadEvent, PlatformWebview, cookie::SameSite},
+    webview::{
+        Cookie, NewWindowFeatures, NewWindowResponse, PageLoadEvent, PlatformWebview,
+        cookie::SameSite,
+    },
 };
 use webview2_com::{
     ClientCertificateRequestedEventHandler, ExecuteScriptCompletedHandler,
@@ -35,6 +42,10 @@ use crate::{Answer, MAIN_WINDOW, PluginError, Store, wide};
 pub const WINDOW: &str = "deployment";
 /// The event that the main window gets when the user closes the deployment window.
 pub const CLOSED_EVENT: &str = "deployment-browser-closed";
+
+/// The label start of the windows that deployment pages open with `target="_blank"`.
+const POPUP: &str = "deployment-popup-";
+static POPUPS: AtomicUsize = AtomicUsize::new(0);
 
 /// The menu item that returns to the deployment list.
 const DEPLOYMENTS_ITEM: &str = "deployments";
@@ -61,6 +72,9 @@ pub struct Probe {
 struct Flow {
     id: String,
     origin: String,
+    title: String,
+    /// The client certificate, in DER.
+    leaf: Vec<u8>,
     entry: Url,
     probe: Option<(Url, HashMap<String, String>)>,
     sign_in: Option<SignInLink>,
@@ -127,12 +141,15 @@ pub fn open(
     sign_in: Option<SignInLink>,
     bar_label: Option<String>,
 ) -> Answer<()> {
-    let leaf = store
-        .identity(&deployment.id)?
-        .credentials()
-        .ok()
-        .and_then(|credentials| credentials.certificate_chain.into_iter().next())
-        .ok_or(EnrollmentError::KeyUnavailable)?;
+    let leaf = {
+        let _serial = store.serial()?;
+        store
+            .identity(&deployment.id)?
+            .credentials()
+            .ok()
+            .and_then(|credentials| credentials.certificate_chain.into_iter().next())
+            .ok_or(EnrollmentError::KeyUnavailable)?
+    };
     let permits = |url: &str| is_deployment_url(deployment.origin.clone(), url.into());
     if !permits(&entry) || probe.as_ref().is_some_and(|probe| !permits(&probe.url)) {
         return Err(invalid_url());
@@ -160,6 +177,8 @@ pub fn open(
     let flow = Arc::new(Mutex::new(Flow {
         id: deployment.id.clone(),
         origin: deployment.origin.clone(),
+        title: label(&deployment),
+        leaf: leaf.clone(),
         entry,
         verified: probe.is_none(),
         probe,
@@ -225,10 +244,7 @@ pub fn open(
     })
     .on_new_window({
         let (app, flow) = (app.clone(), flow.clone());
-        move |url, _| {
-            new_window(&app, &flow, url);
-            NewWindowResponse::Deny
-        }
+        move |url, features| new_window(&app, &flow, url, features)
     })
     .on_page_load({
         let (app, flow) = (app.clone(), flow.clone());
@@ -341,8 +357,10 @@ fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>) {
     // The window may be inside one of its own callbacks. Destroy it after them.
     let app = app.clone();
     std::thread::spawn(move || {
-        if let Some(window) = app.get_webview_window(WINDOW) {
-            let _ = window.destroy();
+        for (label, window) in app.webview_windows() {
+            if label == WINDOW || label.starts_with(POPUP) {
+                let _ = window.destroy();
+            }
         }
     });
 }
@@ -391,20 +409,59 @@ fn navigation(app: &AppHandle, flow: &Shared, url: &Url) -> bool {
     false
 }
 
-/// `window.open` and `target="_blank"`: deployment pages load in this window.
-fn new_window(app: &AppHandle, flow: &Shared, url: Url) {
-    let navigate = {
-        let Ok(state) = flow.lock() else { return };
+/// `window.open` and `target="_blank"`. A deployment page opens in a new window
+/// with the certificate and the website data of the deployment, and with
+/// `window.opener`. Other pages open in the default browser or app.
+fn new_window(
+    app: &AppHandle,
+    flow: &Shared,
+    url: Url,
+    features: NewWindowFeatures,
+) -> NewWindowResponse<tauri::Wry> {
+    let (title, leaf, origin) = {
+        let Ok(state) = flow.lock() else {
+            return NewWindowResponse::Deny;
+        };
         if state.closed || !state.verified {
-            return;
+            return NewWindowResponse::Deny;
         }
-        state.permits(&url) && state.sign_in.is_none()
+        if !state.permits(&url) || state.sign_in.is_some() {
+            drop(state);
+            open_external(&url);
+            return NewWindowResponse::Deny;
+        }
+        (
+            state.title.clone(),
+            state.leaf.clone(),
+            state.origin.clone(),
+        )
     };
-    if !navigate {
-        open_external(&url);
-    } else if let Some(window) = app.get_webview_window(WINDOW) {
-        let _ = window.navigate(url);
+    let label = format!("{POPUP}{}", POPUPS.fetch_add(1, Ordering::Relaxed));
+    // The popup uses the WebView2 environment of its opener, so it has the same
+    // website data. WebView2 loads the URL itself.
+    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+        .title(title)
+        .window_features(features)
+        .on_navigation({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |url| navigation(&app, &flow, url)
+        })
+        .on_new_window({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |url, features| new_window(&app, &flow, url, features)
+        })
+        .build();
+    let Ok(window) = window else {
+        return NewWindowResponse::Deny;
+    };
+    let certificate = window.with_webview(move |webview| {
+        let _ = unsafe { select_certificate(&webview, leaf, origin) };
+    });
+    if certificate.is_err() {
+        let _ = window.destroy();
+        return NewWindowResponse::Deny;
     }
+    NewWindowResponse::Create { window }
 }
 
 fn page_loaded(app: &AppHandle, flow: &Shared, window: &WebviewWindow, url: Url) {

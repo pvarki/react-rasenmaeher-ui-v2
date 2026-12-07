@@ -20,7 +20,7 @@ use enrollment_core::{
 };
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Emitter, Manager, Webview};
 
 #[cfg(not(windows))]
 compile_error!("The desktop plugins support Windows only.");
@@ -28,6 +28,7 @@ compile_error!("The desktop plugins support Windows only.");
 mod browser;
 mod certstore;
 mod keys;
+mod scheme;
 mod state;
 
 /// Sets the Capacitor platform and the fetch bridge in the bundle only.
@@ -35,6 +36,9 @@ pub const INIT_SCRIPT: &str = include_str!("init.js");
 
 /// The label of the window that loads the bundle.
 pub const MAIN_WINDOW: &str = "main";
+
+/// The main window gets this event when the app receives an `odenroll:` link.
+const LINK_EVENT: &str = "sign-in-link";
 
 pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -70,6 +74,11 @@ pub struct Store {
     /// One website data folder for each deployment.
     web: PathBuf,
     browser: browser::Browser,
+    /// `odenroll:` links that the web UI has not taken yet.
+    links: Mutex<Vec<String>>,
+    /// One plugin call at a time uses the saved state, as on Android and iOS.
+    /// The core rejects a second concurrent call with `Busy`.
+    serial: Mutex<()>,
     catalog: ProfileCatalog,
     identities: Mutex<HashMap<String, Arc<Identity>>>,
     http: ureq::Agent,
@@ -94,6 +103,8 @@ impl Store {
             directory,
             web: root.join("web"),
             browser: browser::Browser::default(),
+            links: Mutex::new(Vec::new()),
+            serial: Mutex::new(()),
             identities: Mutex::new(HashMap::new()),
             http,
         })
@@ -197,6 +208,36 @@ pub fn manage(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Register the `odenroll:` link scheme for the current user. Call this in the
+/// shell setup. A failure leaves the app usable without sign-in links.
+pub fn register_link_scheme() {
+    if let Err(status) = scheme::register() {
+        eprintln!("The app could not register the odenroll: links: error {status}.");
+    }
+}
+
+/// Give the `odenroll:` links in the command line to the web UI, and show the
+/// app. Call this with the arguments of each start of the program.
+pub fn receive_links(app: &AppHandle, args: impl IntoIterator<Item = String>) {
+    let links = scheme::links(args);
+    if !links.is_empty()
+        && let Some(store) = app.try_state::<Arc<Store>>()
+        && let Ok(mut queue) = store.links.lock()
+    {
+        queue.extend(links);
+        let _ = app.emit_to(MAIN_WINDOW, LINK_EVENT, ());
+    }
+    // Bring the visible window to the front: the deployment window, or the main window.
+    let window = app
+        .get_webview_window(browser::WINDOW)
+        .filter(|window| window.is_visible().unwrap_or(false))
+        .or_else(|| app.get_webview_window(MAIN_WINDOW));
+    if let Some(window) = window {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 /// Reject a call from any web view except the bundle window.
 fn guard(webview: &Webview) -> Answer<()> {
     if webview.label() == MAIN_WINDOW {
@@ -209,8 +250,32 @@ fn guard(webview: &Webview) -> Answer<()> {
     }
 }
 
-/// Run the work off the main thread. A key operation can take seconds.
+impl Store {
+    /// Wait until no other plugin call uses the saved state.
+    fn serial(&self) -> Answer<std::sync::MutexGuard<'_, ()>> {
+        self.serial
+            .lock()
+            .map_err(|_| EnrollmentError::NativeFailure.into())
+    }
+}
+
+/// Run the work off the main thread, one call at a time. A key operation can
+/// take seconds.
 async fn run<T: Send + 'static>(
+    webview: Webview,
+    store: &Arc<Store>,
+    work: impl FnOnce(&Store) -> Answer<T> + Send + 'static,
+) -> Answer<T> {
+    run_parallel(webview, store, move |store| {
+        let _serial = store.serial()?;
+        work(store)
+    })
+    .await
+}
+
+/// Run work that waits for the network or the user off the main thread, next to
+/// other calls. Lock `serial` for any part that reads the saved state.
+async fn run_parallel<T: Send + 'static>(
     webview: Webview,
     store: &Arc<Store>,
     work: impl FnOnce(&Store) -> Answer<T> + Send + 'static,
@@ -435,9 +500,9 @@ async fn browser_open(
     bar_label: Option<String>,
 ) -> Answer<()> {
     let app = webview.app_handle().clone();
-    run(webview, &store, move |store| {
+    run_parallel(webview, &store, move |store| {
         // The plugin reads the deployment domain from its own saved list.
-        let deployment = store.deployment(&id)?;
+        let deployment = store.serial().and_then(|_serial| store.deployment(&id))?;
         browser::open(&app, store, deployment, url, probe, None, bar_label)
     })
     .await
@@ -446,7 +511,7 @@ async fn browser_open(
 #[tauri::command(rename_all = "camelCase")]
 async fn browser_close(webview: Webview, store: StoreState<'_>) -> Answer<()> {
     let app = webview.app_handle().clone();
-    run(webview, &store, move |store| {
+    run_parallel(webview, &store, move |store| {
         browser::close(&app, store);
         Ok(())
     })
@@ -480,9 +545,11 @@ async fn browser_sign_in(
     bar_label: Option<String>,
 ) -> Answer<()> {
     let app = webview.app_handle().clone();
-    run(webview, &store, move |store| {
+    run_parallel(webview, &store, move |store| {
         // Check the link again. The first check was for the confirmation text only.
-        let (entries, link) = store.sign_in_targets(link)?;
+        let (entries, link) = store
+            .serial()
+            .and_then(|_serial| store.sign_in_targets(link))?;
         // The user selected the entry. It must belong to the deployment of the link.
         let deployment = entries
             .into_iter()
@@ -490,6 +557,19 @@ async fn browser_sign_in(
             .ok_or(EnrollmentError::InvalidSignInLink)?;
         let url = link.url.clone();
         browser::open(&app, store, deployment, url, None, Some(link), bar_label)
+    })
+    .await
+}
+
+/// The `odenroll:` links that the app received. Each link comes once.
+#[tauri::command(rename_all = "camelCase")]
+async fn take_sign_in_links(webview: Webview, store: StoreState<'_>) -> Answer<Vec<String>> {
+    run(webview, &store, |store| {
+        let mut queue = store
+            .links
+            .lock()
+            .map_err(|_| EnrollmentError::NativeFailure)?;
+        Ok(std::mem::take(&mut *queue))
     })
     .await
 }
@@ -514,7 +594,7 @@ async fn http_request(
     headers: Vec<(String, String)>,
     body: Option<String>,
 ) -> Answer<HttpReply> {
-    run(webview, &store, move |store| {
+    run_parallel(webview, &store, move |store| {
         let invalid = || PluginError::new("InvalidUrl", "The app sends HTTPS requests only.");
         if !url.starts_with("https://") {
             return Err(invalid());
@@ -574,5 +654,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         browser_close,
         browser_parse_sign_in_link,
         browser_sign_in,
+        take_sign_in_links,
     ]
 }
