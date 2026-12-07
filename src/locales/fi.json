@@ -1067,7 +1067,8 @@
     },
     "errors": {
       "unreachable": "Palvelinympäristöön ei saada yhteyttä. Tarkista yhteytesi ja yritä uudelleen.",
-      "device": "Laite ei voinut luoda avainta tälle rekisteröinnille. Avaa laitteen lukitus ja yritä uudelleen."
+      "device": "Laite ei voinut luoda avainta tälle rekisteröinnille. Avaa laitteen lukitus ja yritä uudelleen.",
+      "webViewTooOld": "Päivitä Android System WebView ja yritä uudelleen."
     }
   }
 }

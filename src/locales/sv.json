@@ -1067,7 +1067,8 @@
     },
     "errors": {
       "unreachable": "Driftmiljön kan inte nås. Kontrollera anslutningen och försök igen.",
-      "device": "Enheten kunde inte skapa en nyckel för den här registreringen. Lås upp enheten och försök igen."
+      "device": "Enheten kunde inte skapa en nyckel för den här registreringen. Lås upp enheten och försök igen.",
+      "webViewTooOld": "Uppdatera Android System WebView och försök igen."
     }
   }
 }
