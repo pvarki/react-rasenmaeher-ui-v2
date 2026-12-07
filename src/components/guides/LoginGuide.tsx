@@ -116,7 +116,7 @@ export function LoginGuide({ open, onOpenChange }: LoginGuideProps) {
                     loading="lazy"
                     className={cn(
                       "w-full h-full object-contain",
-                      imageLoading && "hidden",
+                      imageLoading && "absolute inset-0 opacity-0",
                     )}
                     onLoad={() => setImageLoading(false)}
                     onError={() => {

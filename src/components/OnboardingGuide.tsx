@@ -437,7 +437,7 @@ export function OnboardingGuide() {
                   loading="lazy"
                   className={cn(
                     "w-full h-full object-contain [image-rendering:-webkit-optimize-contrast]",
-                    imageLoading && "hidden",
+                    imageLoading && "absolute inset-0 opacity-0",
                   )}
                   onLoad={() => {
                     setImageLoading(false);
