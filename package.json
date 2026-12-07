@@ -14,10 +14,10 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.1",
+    "@capacitor/android": "9.1.0",
     "@capacitor/app": "^9.0.2",
-    "@capacitor/core": "^9.1.1",
-    "@capacitor/ios": "^9.1.1",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/ios": "9.1.0",
     "@module-federation/enhanced": "^0.21.6",
     "@opendefence/native": "workspace:*",
     "@radix-ui/react-alert-dialog": "^1.2.1",
@@ -57,7 +57,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
+    "@capacitor/cli": "9.1.0",
     "@eslint/js": "^9.39.5",
     "@j178/prek": "^0.3.13",
     "@module-federation/vite": "1.7.1",
