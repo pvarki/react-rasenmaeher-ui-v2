@@ -154,11 +154,11 @@ accepts each callsign once.
 To use another deployment, set these variables before `xcodebuild`.
 Xcode passes `TEST_RUNNER_<NAME>` to the tests as `<NAME>`.
 
-| Variable                      | Default                                   |
-| ----------------------------- | ----------------------------------------- |
-| `TEST_RUNNER_DEPLOYMENT_URL`  | `https://join.127.0.0.1.sslip.io:18443`   |
-| `TEST_RUNNER_INVITE_CODE`     | `FIXTURE`                                 |
-| `TEST_RUNNER_MTLS_URL`        | `https://mtls.join.127.0.0.1.sslip.io:18443` |
+| Variable                     | Default                                      |
+| ---------------------------- | -------------------------------------------- |
+| `TEST_RUNNER_DEPLOYMENT_URL` | `https://join.127.0.0.1.sslip.io:18443`      |
+| `TEST_RUNNER_INVITE_CODE`    | `FIXTURE`                                    |
+| `TEST_RUNNER_MTLS_URL`       | `https://mtls.join.127.0.0.1.sslip.io:18443` |
 
 The tests remove all deployments of the app on the device. Do not run them
 on a device that has real enrollments.
