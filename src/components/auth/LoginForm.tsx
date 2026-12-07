@@ -190,7 +190,13 @@ export function LoginForm({ mtlsUrl, initialCode }: LoginFormProps) {
                   {isError && (
                     <div>
                       {(error as ApiError).response?.data?.detail ||
-                        t("login.codeInvalid")}
+                        // App mode: the request failed, for example after
+                        // a typing error in the deployment URL.
+                        t(
+                          isNative
+                            ? "native.errors.unreachable"
+                            : "login.codeInvalid",
+                        )}
                     </div>
                   )}
                 </span>

@@ -94,6 +94,7 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     view.backgroundColor = .systemBackground
     // The bundle stays in view until the first deployment page is ready.
     view.alpha = 0
+    view.accessibilityElementsHidden = true
 
     let color = deployment.uiColor
     var red: CGFloat = 0
@@ -107,6 +108,8 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     var bar = UIButton.Configuration.plain()
     bar.title = deployment.label
+    bar.background.backgroundColor = color
+    bar.background.cornerRadius = 0
     bar.baseForegroundColor = dark ? .black : .white
     bar.titleLineBreakMode = .byTruncatingTail
     bar.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
@@ -117,7 +120,6 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     let button = UIButton(
       configuration: bar, primaryAction: UIAction { [weak self] _ in self?.openDeployments() })
     button.accessibilityLabel = "\(barLabel): \(deployment.label)"
-    button.backgroundColor = color
     // The colour also fills the status bar area above the button.
     let fill = UIView()
     fill.backgroundColor = color
@@ -356,6 +358,8 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     else { return }
     entryCommitted = true
     view.alpha = 1
+    view.accessibilityElementsHidden = false
+    // A screen reader must not read the bundle page under this view.
     view.accessibilityViewIsModal = true
     onReady()
   }
