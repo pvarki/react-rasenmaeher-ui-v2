@@ -24,7 +24,8 @@ enrollment sequence, as in the Android and iOS apps. The plugins of
 - The app keeps its state in files that DPAPI protects.
 - The plugin commands answer the main window only.
 - The title bars have the deployment colour. The main window has the colour
-  of the selected deployment. The title text is black or white, for contrast.
+  of the selected deployment. With no selected deployment, it has the colours
+  of the Windows theme. The title text is black or white, for contrast.
 - The app runs the state commands one at a time. The identity core rejects a
   second call that comes while a call runs.
 

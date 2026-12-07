@@ -562,14 +562,27 @@ async fn browser_sign_in(
     .await
 }
 
-/// Paint the title bar of the main window with the selected deployment colour.
+/// Paint the title bar of the main window with the colour of the selected
+/// deployment. With no selected deployment, the title bar has the colours of
+/// the Windows theme. The app reads the selection itself, so it ignores the
+/// colour that the web UI sends.
 #[tauri::command(rename_all = "camelCase")]
-async fn set_window_color(webview: Webview, color: u32) -> Answer<()> {
-    guard(&webview)?;
-    if let Some(window) = webview.app_handle().get_webview_window(MAIN_WINDOW) {
-        caption::paint(&window, color);
-    }
-    Ok(())
+async fn set_window_color(webview: Webview, store: StoreState<'_>) -> Answer<()> {
+    let Some(window) = webview.app_handle().get_webview_window(MAIN_WINDOW) else {
+        return Ok(());
+    };
+    run(webview, &store, move |store| {
+        let list = store.catalog.current()?;
+        let selected = list
+            .selected
+            .and_then(|id| list.deployments.into_iter().find(|item| item.id == id));
+        match selected {
+            Some(deployment) => caption::paint(&window, deployment.color),
+            None => caption::reset(&window),
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// The `odenroll:` links that the app received. Each link comes once.
