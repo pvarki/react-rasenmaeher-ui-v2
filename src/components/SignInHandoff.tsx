@@ -69,8 +69,13 @@ export function SignInHandoff() {
     const listener = App.addListener("appUrlOpen", ({ url }) => {
       void receive(url);
     });
+    // The desktop app sends its links with the browser plugin.
+    const desktop = DeploymentBrowser.addListener("signInLink", ({ link }) => {
+      void receive(link);
+    });
     return () => {
       void listener.then((handle) => handle.remove());
+      void desktop.then((handle) => handle.remove());
     };
   }, [t]);
 
