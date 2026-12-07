@@ -10,8 +10,11 @@ struct BrowserIdentity {
   let identity: SecIdentity
   let certificates: [SecCertificate]
   let issuerNames: [Data]
+  /// The name in the certificate. One device can hold an administrator and a user.
+  let commonName: String
 
   init(_ credentials: Credentials, keys: DeviceKeys) throws {
+    commonName = credentials.commonName
     certificates = credentials.certificateChain.compactMap {
       SecCertificateCreateWithData(nil, $0 as CFData)
     }
@@ -107,7 +110,7 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     let dark = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179
 
     var bar = UIButton.Configuration.plain()
-    bar.title = deployment.label
+    bar.title = "\(deployment.label) · \(identity.commonName)"
     bar.background.backgroundColor = color
     bar.background.cornerRadius = 0
     bar.baseForegroundColor = dark ? .black : .white
@@ -119,7 +122,7 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     let button = UIButton(
       configuration: bar, primaryAction: UIAction { [weak self] _ in self?.openDeployments() })
-    button.accessibilityLabel = "\(barLabel): \(deployment.label)"
+    button.accessibilityLabel = "\(barLabel): \(deployment.label), \(identity.commonName)"
     // The colour also fills the status bar area above the button.
     let fill = UIView()
     fill.backgroundColor = color

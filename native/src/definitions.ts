@@ -37,7 +37,10 @@ export interface DeviceIdentityPlugin {
   }): Promise<{ origin: string; code: string; guidesOff: boolean }>;
 
   listDeployments(): Promise<{ deployments: Deployment[]; selected?: string }>;
-  /** Add and select the deployment. A known origin selects the saved deployment. */
+  /**
+   * Add an entry and select it. One deployment can have several entries, for
+   * example an administrator and a user.
+   */
   addDeployment(options: { origin: string }): Promise<Deployment>;
   renameDeployment(options: { id: string; name: string }): Promise<void>;
   selectDeployment(options: { id?: string }): Promise<void>;
@@ -89,12 +92,19 @@ export interface DeploymentBrowserPlugin {
   /** Close the browser. This sends no "closed" event. */
   close(): Promise<void>;
 
-  /** Check a handoff link. Return the deployment that it belongs to. */
+  /** Check a handoff link. Return the entries of the deployment that it belongs to. */
   parseSignInLink(options: {
     link: string;
-  }): Promise<{ id: string; host: string }>;
-  /** Call only after the user confirms. The plugin parses the link again. */
-  signIn(options: { link: string; barLabel?: string }): Promise<void>;
+  }): Promise<{ ids: string[]; host: string }>;
+  /**
+   * Call only after the user confirms and selects the entry. The plugin parses
+   * the link again and checks that the entry belongs to its deployment.
+   */
+  signIn(options: {
+    link: string;
+    id: string;
+    barLabel?: string;
+  }): Promise<void>;
 
   addListener(
     eventName: "closed",

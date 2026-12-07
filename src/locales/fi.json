@@ -1040,7 +1040,6 @@
     "deployments": {
       "title": "Palvelinympäristöt",
       "add": "Lisää palvelinympäristö",
-      "ready": "Kutsutunnus: {{callsign}}",
       "notComplete": "Rekisteröinti ei ole valmis.",
       "continue": "Jatka rekisteröintiä",
       "checking": "Tarkistetaan palvelinympäristön identiteetti",
@@ -1060,8 +1059,8 @@
     },
     "signIn": {
       "title": "Kirjaudutaanko varmenteellasi?",
-      "description": "{{host}} pyytää kirjautumaan palvelinympäristöön {{deployment}} kutsutunnuksella {{callsign}}. Jatka vain, jos aloitit tämän kirjautumisen.",
-      "confirm": "Kirjaudu",
+      "description": "{{host}} pyytää kirjautumaan palvelinympäristöön {{deployment}}. Valitse kutsutunnuksesi. Jatka vain, jos aloitit tämän kirjautumisen.",
+      "confirm": "Kirjaudu tunnuksella {{callsign}}",
       "invalid": "Tämä kirjautumislinkki ei ole rekisteröityyn palvelinympäristöön.",
       "notEnrolled": "Viimeistele tämän palvelinympäristön rekisteröinti ennen kirjautumista."
     },

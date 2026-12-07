@@ -13,6 +13,8 @@ const device = vi.hoisted(() => {
     sessions: {} as Record<string, string | undefined>,
     csrs: [] as string[],
     failCsr: undefined as string | undefined,
+    phase: "csrReady",
+    added: 0,
   };
   return {
     state,
@@ -22,14 +24,8 @@ const device = vi.hoisted(() => {
         selected: state.selected,
       }),
       addDeployment: async ({ origin }: { origin: string }) => {
-        const saved = state.deployments.find((item) => item.origin === origin);
-        const item = saved ?? {
-          id: `id-${origin}`,
-          origin,
-          name: "",
-          color: 1,
-        };
-        if (!saved) state.deployments.push(item);
+        const item = { id: `id-${++state.added}`, origin, name: "", color: 1 };
+        state.deployments.push(item);
         state.selected = item.id;
         return item;
       },
@@ -48,7 +44,7 @@ const device = vi.hoisted(() => {
       selectDeployment: async ({ id }: { id?: string }) => {
         state.selected = id;
       },
-      status: async () => ({ phase: "csrReady" }),
+      status: async () => ({ phase: state.phase }),
       getSession: async ({ id }: { id: string }) => ({
         value: state.sessions[id],
       }),
@@ -74,7 +70,7 @@ import {
 import { sessionValue } from "./session";
 
 const ORIGIN = "https://join.example.org";
-const ID = `id-${ORIGIN}`;
+const ID = "id-1";
 const invite = {
   code: "INVITE01",
   codeType: "user" as const,
@@ -98,6 +94,8 @@ beforeEach(() => {
     sessions: {},
     csrs: [],
     failCsr: undefined,
+    phase: "csrReady",
+    added: 0,
   });
   setDraftOrigin(ORIGIN);
   replies = { "/ca/public/root_ca.pem": [{ status: 200, body: "ROOT" }] };
@@ -234,7 +232,7 @@ test("an admin code enrollment keeps the exchange code until it has the token", 
   expect(sessionValue("token")).toBeNull();
 });
 
-test("an invite for a saved deployment continues the saved enrollment", async () => {
+test("an invite continues an enrollment that is not complete", async () => {
   const replace = vi.fn();
   vi.stubGlobal("window", { location: { replace } });
   device.state.deployments = [{ id: ID, origin: ORIGIN, name: "", color: 1 }];
@@ -250,6 +248,31 @@ test("an invite for a saved deployment continues the saved enrollment", async ()
   expect(device.state.selected).toBe(ID);
   expect(draftOrigin()).toBeNull();
   expect(replace).toHaveBeenLastCalledWith("/");
+});
+
+test("an invite for an enrolled deployment adds one more identity", async () => {
+  const replace = vi.fn();
+  vi.stubGlobal("window", { location: { replace } });
+  replies[ENROLL] = [
+    { status: 200, body: { jwt: "a.b.c", approvecode: "A1" } },
+    { status: 200, body: { jwt: "d.e.f", approvecode: "A2" } },
+  ];
+  replies["/ca/public/root_ca.pem"].push({ status: 200, body: "ROOT" });
+  await enrollWithDeviceKey(invite);
+  device.state.phase = "ready";
+  await loadNativeState();
+
+  await openInvite({ origin: ORIGIN, code: "INVITE01", guidesOff: false });
+  expect(device.state.selected).toBeUndefined();
+  expect(draftOrigin()).toBe(ORIGIN);
+  expect(replace).toHaveBeenLastCalledWith("/login?code=INVITE01");
+  await loadNativeState();
+
+  device.state.phase = "csrReady";
+  await enrollWithDeviceKey({ ...invite, callsign: "Otter2" });
+  expect(allDeployments().map((item) => item.origin)).toEqual([ORIGIN, ORIGIN]);
+  expect(JSON.parse(device.state.sessions["id-2"]!).callsign).toBe("Otter2");
+  expect(JSON.parse(device.state.sessions[ID]!).callsign).toBe("Otter1");
 });
 
 test("the approval poll stops only when the deployment refuses the token", () => {
