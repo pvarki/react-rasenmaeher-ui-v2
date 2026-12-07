@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface DeleteInviteCodeResponse {
@@ -6,12 +7,15 @@ interface DeleteInviteCodeResponse {
 
 export async function deleteInviteCode(inviteCode: string) {
   console.log("Deleting invite code:", inviteCode);
-  const res = await fetch("/api/v1/enrollment/invitecode/" + inviteCode, {
-    method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
+  const res = await fetch(
+    apiUrl("/api/v1/enrollment/invitecode/" + inviteCode),
+    {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+      },
     },
-  });
+  );
 
   console.log("Delete response:", res);
 

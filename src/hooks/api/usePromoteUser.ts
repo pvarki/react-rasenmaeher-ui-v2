@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface PromoteUserResponse {
@@ -5,8 +6,8 @@ interface PromoteUserResponse {
   detail?: string;
 }
 
-export async function promoteUser({ callsign }: { callsign: string }) {
-  const res = await fetch("/api/v1/enrollment/promote", {
+async function promoteUser({ callsign }: { callsign: string }) {
+  const res = await fetch(apiUrl("/api/v1/enrollment/promote"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

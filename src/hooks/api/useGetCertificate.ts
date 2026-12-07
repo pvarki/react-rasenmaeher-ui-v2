@@ -1,3 +1,5 @@
+import { sessionValue } from "@/lib/session";
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 import { downloadBlob } from "../../lib/downloadBlob";
 
@@ -8,14 +10,14 @@ async function getCertificate({
   callsign: string;
   deployment: string;
 }) {
-  const jwt = localStorage.getItem("token");
+  const jwt = sessionValue("token");
   const certname = callsign + "_" + deployment;
 
   if (!jwt) {
     throw new Error("No JWT found");
   }
 
-  const res = await fetch("/api/v1/enduserpfx/" + callsign, {
+  const res = await fetch(apiUrl("/api/v1/enduserpfx/" + callsign), {
     method: "GET",
     headers: {
       // "Content-Type": "application/json",
