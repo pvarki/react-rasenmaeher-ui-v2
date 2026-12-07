@@ -167,5 +167,7 @@ export class PrivacyCoverDesktop
   extends WebPlugin
   implements PrivacyCoverPlugin
 {
-  async setColor() {}
+  async setColor(options: { color: number }) {
+    await call("set_window_color", options);
+  }
 }

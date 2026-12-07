@@ -75,6 +75,8 @@ struct Flow {
     title: String,
     /// The client certificate, in DER.
     leaf: Vec<u8>,
+    /// The deployment colour, 0xRRGGBB, for the title bars.
+    color: u32,
     entry: Url,
     probe: Option<(Url, HashMap<String, String>)>,
     sign_in: Option<SignInLink>,
@@ -179,6 +181,7 @@ pub fn open(
         origin: deployment.origin.clone(),
         title: label(&deployment),
         leaf: leaf.clone(),
+        color: deployment.color,
         entry,
         verified: probe.is_none(),
         probe,
@@ -256,6 +259,7 @@ pub fn open(
     })
     .build()
     .map_err(native)?;
+    crate::caption::paint(&window, deployment.color);
 
     window.on_window_event({
         let (app, flow) = (app.clone(), flow.clone());
@@ -418,7 +422,7 @@ fn new_window(
     url: Url,
     features: NewWindowFeatures,
 ) -> NewWindowResponse<tauri::Wry> {
-    let (title, leaf, origin) = {
+    let (title, leaf, origin, color) = {
         let Ok(state) = flow.lock() else {
             return NewWindowResponse::Deny;
         };
@@ -434,6 +438,7 @@ fn new_window(
             state.title.clone(),
             state.leaf.clone(),
             state.origin.clone(),
+            state.color,
         )
     };
     let label = format!("{POPUP}{}", POPUPS.fetch_add(1, Ordering::Relaxed));
@@ -454,6 +459,7 @@ fn new_window(
     let Ok(window) = window else {
         return NewWindowResponse::Deny;
     };
+    crate::caption::paint(&window, color);
     let certificate = window.with_webview(move |webview| {
         let _ = unsafe { select_certificate(&webview, leaf, origin) };
     });

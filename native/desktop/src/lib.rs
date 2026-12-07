@@ -26,6 +26,7 @@ use tauri::{AppHandle, Emitter, Manager, Webview};
 compile_error!("The desktop plugins support Windows only.");
 
 mod browser;
+mod caption;
 mod certstore;
 mod keys;
 mod scheme;
@@ -561,6 +562,16 @@ async fn browser_sign_in(
     .await
 }
 
+/// Paint the title bar of the main window with the selected deployment colour.
+#[tauri::command(rename_all = "camelCase")]
+async fn set_window_color(webview: Webview, color: u32) -> Answer<()> {
+    guard(&webview)?;
+    if let Some(window) = webview.app_handle().get_webview_window(MAIN_WINDOW) {
+        caption::paint(&window, color);
+    }
+    Ok(())
+}
+
 /// The `odenroll:` links that the app received. Each link comes once.
 #[tauri::command(rename_all = "camelCase")]
 async fn take_sign_in_links(webview: Webview, store: StoreState<'_>) -> Answer<Vec<String>> {
@@ -655,5 +666,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         browser_parse_sign_in_link,
         browser_sign_in,
         take_sign_in_links,
+        set_window_color,
     ]
 }

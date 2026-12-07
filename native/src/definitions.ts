@@ -124,6 +124,9 @@ export interface DeploymentBrowserPlugin {
 }
 
 export interface PrivacyCoverPlugin {
-  /** Colour of the app switcher preview, 0xRRGGBB. No FLAG_SECURE. */
+  /**
+   * Colour of the app switcher preview, 0xRRGGBB. No FLAG_SECURE. The desktop
+   * app paints the title bar of the main window with it.
+   */
   setColor(options: { color: number }): Promise<void>;
 }
