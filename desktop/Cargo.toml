@@ -1,0 +1,17 @@
+[package]
+name = "opendefence-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The OpenDefence desktop app"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+opendefence-native-desktop = { path = "../native/desktop" }
+tauri = { version = "2", features = [] }
+
+[profile.release]
+lto = true
+codegen-units = 1
