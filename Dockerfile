@@ -81,6 +81,8 @@ WORKDIR /app
 RUN chown node:node /app
 USER node
 COPY --chown=node:node ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml /app/
+# The app plugin package is a workspace member. The install needs its manifest.
+COPY --chown=node:node ./native/package.json /app/native/package.json
 
 RUN pnpm install --ignore-scripts --frozen-lockfile
 
