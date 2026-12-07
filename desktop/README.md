@@ -13,8 +13,12 @@ enrollment sequence, as in the Android and iOS apps. The plugins of
   in app mode, and the plugins load `native/src/desktop.ts`.
 - The start script sends cross-origin HTTPS requests through the app. The
   deployment API sends no CORS headers.
-- The app makes the private key in the Microsoft Software Key Storage
-  Provider. The key cannot be exported.
+- The app makes the private key in the TPM with the Microsoft Platform
+  Crypto Provider. It tries RSA-4096, then P-384, then RSA-2048. A new TPM
+  key must sign a SHA-384 test message, because some TPMs make keys that they
+  cannot use. The app reports a TPM key as "tee".
+- Without a usable TPM, the app makes the key in the Microsoft Software Key
+  Storage Provider. The key cannot be exported.
 - The app adds the client certificate to `CurrentUser\My` and the issuing CA
   to `CurrentUser\CA`. The app adds no root certificate.
 - The app keeps its state in files that DPAPI protects.
@@ -40,8 +44,9 @@ is hidden while the deployment window is open.
 
 - The app does not register the `odenroll:` link scheme. A sign-in link from
   another app cannot reach the desktop app yet.
-- The app does not use the TPM. The TPM on the test PC cannot sign a SHA-384
-  digest and cannot make an RSA-4096 key.
+- The AMD firmware TPM on the test PC cannot make an RSA-4096 key and cannot
+  sign a SHA-384 digest with a P-384 key. On that PC the app uses a TPM
+  RSA-2048 key.
 
 ## Run the app
 

@@ -1,10 +1,11 @@
-//! The device key of one deployment, in the Microsoft Software Key Storage
-//! Provider with export disabled.
+//! The device key of one deployment: in the TPM through the Microsoft Platform
+//! Crypto Provider, or in the Microsoft Software Key Storage Provider with
+//! export disabled.
 //!
-//! The core has no key security value for a TPM yet. A TPM key also needs a
-//! check that the TPM signs a SHA-384 digest: an AMD firmware TPM creates a
-//! P-384 key but rejects a SHA-384 digest. Until then this provider offers
-//! software keys only.
+//! A TPM key counts as a TEE key: firmware TPMs, such as AMD fTPM and Intel
+//! PTT, run in the processor's trusted execution environment. Some TPMs create
+//! a key that they cannot use: an AMD fTPM creates a P-384 key but rejects a
+//! SHA-384 digest. Each new TPM key signs a test message before the core gets it.
 
 use std::{ffi::c_void, ptr};
 
@@ -20,8 +21,35 @@ use windows_sys::Win32::Security::Cryptography::{
 
 use crate::wide;
 
-pub const PROVIDER: &str = "Microsoft Software Key Storage Provider";
-const REFERENCE: &str = "software";
+/// Where a key is. The key reference names it.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Storage {
+    Tpm,
+    Software,
+}
+
+impl Storage {
+    pub fn provider(self) -> &'static str {
+        match self {
+            Self::Tpm => "Microsoft Platform Crypto Provider",
+            Self::Software => "Microsoft Software Key Storage Provider",
+        }
+    }
+
+    fn reference(self) -> &'static str {
+        match self {
+            Self::Tpm => "tpm",
+            Self::Software => "software",
+        }
+    }
+
+    /// The storage that a saved key reference names.
+    pub fn from_reference(reference: &str) -> Option<Self> {
+        [Self::Tpm, Self::Software]
+            .into_iter()
+            .find(|storage| storage.reference() == reference)
+    }
+}
 
 fn ok(status: i32) -> Result<(), EnrollmentError> {
     if status == 0 {
@@ -42,9 +70,9 @@ impl Drop for Handle {
     }
 }
 
-fn open_provider() -> Result<Handle, EnrollmentError> {
+fn open_provider(storage: Storage) -> Result<Handle, EnrollmentError> {
     let mut handle: NCRYPT_PROV_HANDLE = 0;
-    let name = wide(PROVIDER);
+    let name = wide(storage.provider());
     ok(unsafe { NCryptOpenStorageProvider(&mut handle, name.as_ptr(), 0) })?;
     Ok(Handle(handle))
 }
@@ -196,12 +224,48 @@ pub struct CngKeys {
 }
 
 impl CngKeys {
-    fn open(&self) -> Result<Handle, EnrollmentError> {
-        let storage = open_provider()?;
+    fn open(&self, storage: Storage) -> Result<Handle, EnrollmentError> {
+        let provider = open_provider(storage)?;
         let mut key: NCRYPT_KEY_HANDLE = 0;
         let name = wide(&self.name);
-        ok(unsafe { NCryptOpenKey(storage.0, &mut key, name.as_ptr(), 0, NCRYPT_SILENT_FLAG) })?;
+        ok(unsafe { NCryptOpenKey(provider.0, &mut key, name.as_ptr(), 0, NCRYPT_SILENT_FLAG) })?;
         Ok(Handle(key))
+    }
+
+    fn create_in(
+        &self,
+        storage: Storage,
+        algorithm: KeyAlgorithm,
+    ) -> Result<Handle, EnrollmentError> {
+        let provider = open_provider(storage)?;
+        let (algorithm_id, length) = match algorithm {
+            KeyAlgorithm::Rsa4096 => ("RSA", Some(4096)),
+            KeyAlgorithm::Rsa2048 => ("RSA", Some(2048)),
+            KeyAlgorithm::EcdsaP384 => ("ECDSA_P384", None),
+        };
+        let mut handle: NCRYPT_KEY_HANDLE = 0;
+        let (algorithm_id, name) = (wide(algorithm_id), wide(&self.name));
+        ok(unsafe {
+            NCryptCreatePersistedKey(
+                provider.0,
+                &mut handle,
+                algorithm_id.as_ptr(),
+                name.as_ptr(),
+                0,
+                0,
+            )
+        })?;
+        let key = Handle(handle);
+        if let Some(bits) = length {
+            set_u32(&key, "Length", bits)?;
+        }
+        // Export policy 0: the provider refuses to export the private key. A TPM
+        // never exports a private key.
+        if storage == Storage::Software {
+            set_u32(&key, "Export Policy", 0)?;
+        }
+        ok(unsafe { NCryptFinalizeKey(key.0, NCRYPT_SILENT_FLAG) })?;
+        Ok(key)
     }
 }
 
@@ -211,55 +275,48 @@ impl KeyProvider for CngKeys {
         algorithm: KeyAlgorithm,
         protection: KeyProtection,
     ) -> Result<DeviceKey, EnrollmentError> {
-        if protection != KeyProtection::Software {
-            return Err(EnrollmentError::HardwareUnavailable);
-        }
-        self.remove()?;
-        let storage = open_provider()?;
-        let (algorithm_id, length) = match algorithm {
-            KeyAlgorithm::Rsa4096 => ("RSA", Some(4096)),
+        let (storage, security) = match protection {
+            KeyProtection::Tee => (Storage::Tpm, KeySecurity::Tee),
             // The core asks for RSA-2048 only with hardware protection.
-            KeyAlgorithm::Rsa2048 => return Err(EnrollmentError::HardwareUnavailable),
-            KeyAlgorithm::EcdsaP384 => ("ECDSA_P384", None),
+            KeyProtection::Software if algorithm != KeyAlgorithm::Rsa2048 => {
+                (Storage::Software, KeySecurity::Software)
+            }
+            _ => return Err(EnrollmentError::HardwareUnavailable),
         };
-        let mut handle: NCRYPT_KEY_HANDLE = 0;
-        let (algorithm_id, name) = (wide(algorithm_id), wide(&self.name));
-        ok(unsafe {
-            NCryptCreatePersistedKey(
-                storage.0,
-                &mut handle,
-                algorithm_id.as_ptr(),
-                name.as_ptr(),
-                0,
-                0,
-            )
-        })?;
-        let key = Handle(handle);
-        length
-            .map_or(Ok(()), |bits| set_u32(&key, "Length", bits))
-            // Export policy 0: the provider refuses to export the private key.
-            .and_then(|()| set_u32(&key, "Export Policy", 0))
-            .and_then(|()| ok(unsafe { NCryptFinalizeKey(key.0, NCRYPT_SILENT_FLAG) }))?;
+        self.remove()?;
+        let created = self.create_in(storage, algorithm).and_then(|key| {
+            // The core signs its CSR with SHA-384. A TPM that cannot do that is no use.
+            sign(&key, b"test")?;
+            Ok(key)
+        });
+        let key = match (created, storage) {
+            (Ok(key), _) => key,
+            (Err(_), Storage::Tpm) => {
+                self.remove()?;
+                return Err(EnrollmentError::HardwareUnavailable);
+            }
+            (Err(error), Storage::Software) => return Err(error),
+        };
         Ok(DeviceKey {
-            reference: REFERENCE.into(),
+            reference: storage.reference().into(),
             algorithm,
             public_key: public_key(&key, algorithm)?,
-            security: KeySecurity::Software,
+            security,
         })
     }
 
     fn sign_csr(&self, reference: String, message: Vec<u8>) -> Result<Vec<u8>, EnrollmentError> {
-        if reference != REFERENCE {
-            return Err(EnrollmentError::KeyUnavailable);
-        }
-        sign(&self.open()?, &message)
+        let storage = Storage::from_reference(&reference).ok_or(EnrollmentError::KeyUnavailable)?;
+        sign(&self.open(storage)?, &message)
     }
 
     fn remove(&self) -> Result<(), EnrollmentError> {
-        if let Ok(key) = self.open() {
-            ok(unsafe { NCryptDeleteKey(key.0, 0) })?;
-            // NCryptDeleteKey frees the handle.
-            std::mem::forget(key);
+        for storage in [Storage::Tpm, Storage::Software] {
+            if let Ok(key) = self.open(storage) {
+                ok(unsafe { NCryptDeleteKey(key.0, 0) })?;
+                // NCryptDeleteKey frees the handle.
+                std::mem::forget(key);
+            }
         }
         Ok(())
     }
