@@ -12,17 +12,17 @@ importers:
   .:
     dependencies:
       '@capacitor/android':
-        specifier: ^9.1.1
-        version: 9.1.1(@capacitor/core@9.1.1)
+        specifier: 9.1.0
+        version: 9.1.0(@capacitor/core@9.1.0)
       '@capacitor/app':
         specifier: ^9.0.2
-        version: 9.0.2(@capacitor/core@9.1.1)
+        version: 9.0.2(@capacitor/core@9.1.0)
       '@capacitor/core':
-        specifier: ^9.1.1
-        version: 9.1.1
+        specifier: 9.1.0
+        version: 9.1.0
       '@capacitor/ios':
-        specifier: ^9.1.1
-        version: 9.1.1(@capacitor/core@9.1.1)
+        specifier: 9.1.0
+        version: 9.1.0(@capacitor/core@9.1.0)
       '@hookform/resolvers':
         specifier: ^5.9.2
         version: 5.9.2(ajv@8.20.0)(react-hook-form@7.91.0(@types/react@18.2.79)(react@18.3.1))(yup@1.7.1)(zod@4.6.7)
@@ -226,8 +226,8 @@ importers:
         version: 5.0.16(@types/react@18.2.79)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1))
     devDependencies:
       '@capacitor/cli':
-        specifier: ^9.1.1
-        version: 9.1.1
+        specifier: 9.1.0
+        version: 9.1.0
       '@eslint/js':
         specifier: ^9.39.5
         version: 9.39.5
@@ -289,8 +289,8 @@ importers:
   native:
     dependencies:
       '@capacitor/core':
-        specifier: '>=9.1.1'
-        version: 9.1.1
+        specifier: '>=9.1.0'
+        version: 9.1.0
 
 packages:
 
@@ -381,8 +381,8 @@ packages:
     resolution: {integrity: sha512-WCsemW40Cpc6gouC1SrY6PBaZ+oLRlEVY9XBvZBI7il/HyUrb2nJ505wE1MHEFyDZNnrWDEuy4jL50WVHfTTSQ==}
     engines: {node: '>=6.9.0'}
 
-  '@capacitor/android@9.1.1':
-    resolution: {integrity: sha512-q98zm3KK97K9fpHewx4Tw4KW4G09/lS6cyYKepAHMfJ9vhgHDQ2nWJ2AjDxwH34zM4q110YuCvwNkO9Jw9J/OQ==}
+  '@capacitor/android@9.1.0':
+    resolution: {integrity: sha512-aP5oOStCT8VkeZBvKRnQ9Ovv7hRX/1HhV1Any3B/0msJ2e2IEVP2O60wLy5jExCKKHIrovh3HnNhZpOgKFbNrQ==}
     peerDependencies:
       '@capacitor/core': ^9.1.0
 
@@ -391,16 +391,16 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/cli@9.1.1':
-    resolution: {integrity: sha512-htpcn5//sO5sW3OjlGOVFm3OcKob4esJoAKtK54wNV2II7W/q/EUDRiCxDpZEUfaIFk/IaAebAR+9voqsZTPgA==}
+  '@capacitor/cli@9.1.0':
+    resolution: {integrity: sha512-LDF8k3b3TMteE8NWwZSk+smQhMOf/sVV3AprVMvZoWKyvB4251Ktv1XidkJZkG+WDq2X1QruaxFhOOHZPiHcBQ==}
     engines: {node: '>=24.0.0'}
     hasBin: true
 
-  '@capacitor/core@9.1.1':
-    resolution: {integrity: sha512-0gHa12oHr3CPG7MzzPY9psCKDJlcyCNNRE3PEJ7ZaiH+TZs9lZM8kve9p/sJM2YPGLSnOzCNUoCoJH2+JtZqzQ==}
+  '@capacitor/core@9.1.0':
+    resolution: {integrity: sha512-vX7+XBqmgvg3y2ouMonbKV22lix8+L0kVMKzKL/Hb/UZ+iM9Nsku3UuTc/acin2G2StFMD9Q38qWkFhCfn67cw==}
 
-  '@capacitor/ios@9.1.1':
-    resolution: {integrity: sha512-fg4ylRnk52MsxcHdwZrXqw8+TT1oULDXX+eowHIwu68aUahBuz+Wgj1WzM/T+SHc0k6gEsKMNBNLnyeZQ+F2xg==}
+  '@capacitor/ios@9.1.0':
+    resolution: {integrity: sha512-FQOCG0GtZwruzYdzopJcuR9tGXsTArd9Iv6FT5gjt1HOPYLj1Xj2r9XpfWdmxL1uAefVBzADgx4UdEbqsERAZw==}
     peerDependencies:
       '@capacitor/core': ^9.1.0
 
@@ -5083,15 +5083,15 @@ snapshots:
       '@babel/helper-string-parser': 7.29.11
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@capacitor/android@9.1.1(@capacitor/core@9.1.1)':
+  '@capacitor/android@9.1.0(@capacitor/core@9.1.0)':
     dependencies:
-      '@capacitor/core': 9.1.1
+      '@capacitor/core': 9.1.0
 
-  '@capacitor/app@9.0.2(@capacitor/core@9.1.1)':
+  '@capacitor/app@9.0.2(@capacitor/core@9.1.0)':
     dependencies:
-      '@capacitor/core': 9.1.1
+      '@capacitor/core': 9.1.0
 
-  '@capacitor/cli@9.1.1':
+  '@capacitor/cli@9.1.0':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
       '@ionic/utils-subprocess': 3.0.1
@@ -5115,13 +5115,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@9.1.1':
+  '@capacitor/core@9.1.0':
     dependencies:
       tslib: 2.8.1
 
-  '@capacitor/ios@9.1.1(@capacitor/core@9.1.1)':
+  '@capacitor/ios@9.1.0(@capacitor/core@9.1.0)':
     dependencies:
-      '@capacitor/core': 9.1.1
+      '@capacitor/core': 9.1.0
 
   '@date-fns/tz@1.5.0': {}
 
