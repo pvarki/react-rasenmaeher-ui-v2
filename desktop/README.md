@@ -23,6 +23,18 @@ enrollment sequence, as in the Android and iOS apps. The plugins of
   to `CurrentUser\CA`. The app adds no root certificate.
 - The app keeps its state in files that DPAPI protects.
 - The plugin commands answer the main window only.
+- The app runs the state commands one at a time. The identity core rejects a
+  second call that comes while a call runs.
+
+## Sign-in links
+
+- At each start, the app registers the `odenroll:` link scheme for the
+  current user. It writes the keys under `HKCU\Software\Classes\odenroll` and
+  registers the app in `RegisteredApplications`.
+- Only one copy of the app runs. A second start sends its link to the running
+  app and stops.
+- The app keeps each link until the web UI listens for `signInLink` events.
+  The web UI then asks the user to confirm the deployment and the callsign.
 
 ## Deployment window
 
@@ -37,14 +49,17 @@ is hidden while the deployment window is open.
 - With a probe, the window loads the probe page first. It shows the
   deployment only when the probe reply has the expected values.
 - Links outside the deployment open in the default browser or app.
+- A deployment link that opens a new window, such as a `target="_blank"`
+  link, opens in a new window with the same certificate and website data.
+  The "← Deployments" item closes these windows too.
 - The window menu has one item, "← Deployments", with the label that the web
   UI gives. The item and the window close button both show the main window
   again and send a "closed" event with the reason "deployments".
 
 ## Limits
 
-- The app does not register the `odenroll:` link scheme. A sign-in link from
-  another app cannot reach the desktop app yet.
+- The tests used links from PowerShell (`Start-Process`). Links from Edge,
+  Chrome and Firefox are not tested.
 - The AMD firmware TPM on the test PC cannot make an RSA-4096 key and cannot
   sign a SHA-384 digest with a P-384 key. On that PC the app uses a TPM
   RSA-2048 key.
