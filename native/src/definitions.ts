@@ -1,0 +1,108 @@
+import type { PluginListenerHandle } from "@capacitor/core";
+
+export interface Deployment {
+  id: string;
+  /** The https origin from the invite. */
+  origin: string;
+  /** Empty until the web UI sets it. */
+  name: string;
+  /** 0xRRGGBB. The plugin sets it. */
+  color: number;
+}
+
+export type KeySecurity = "secureEnclave" | "strongBox" | "tee" | "software";
+
+export interface IdentityStatus {
+  phase: "none" | "csrReady" | "ready";
+  commonName?: string;
+  algorithm?: "rsa4096" | "ecdsaP384";
+  /** The protection that the platform reports. */
+  keySecurity?: KeySecurity;
+  /** Epoch milliseconds. Set when the phase is "ready". */
+  notAfter?: number;
+}
+
+/**
+ * A failed call rejects with one of these values in `code`:
+ * InvalidInvite, InvalidCommonName, HardwareUnavailable, KeyUnavailable,
+ * InvalidCertificate, NativeFailure, Busy, ActiveEnrollment,
+ * StorageUnavailable, InvalidSignInLink, UnknownDeployment, WebViewTooOld,
+ * InvalidUrl, IdentityFailed.
+ */
+export interface DeviceIdentityPlugin {
+  /** A link in either field, or a URL and a code. */
+  parseInvite(options: {
+    deployment: string;
+    code: string;
+  }): Promise<{ origin: string; code: string; guidesOff: boolean }>;
+
+  listDeployments(): Promise<{ deployments: Deployment[]; selected?: string }>;
+  /** Add and select the deployment. A known origin selects the saved deployment. */
+  addDeployment(options: { origin: string }): Promise<Deployment>;
+  renameDeployment(options: { id: string; name: string }): Promise<void>;
+  selectDeployment(options: { id?: string }): Promise<void>;
+  /** Remove the key, the saved state and the website data. */
+  removeDeployment(options: { id: string }): Promise<void>;
+
+  /**
+   * Same id and common name: return the saved CSR and keep the key.
+   * New common name: make a new key and a new CSR.
+   * Phase "ready": reject. Remove the deployment first.
+   */
+  prepareCsr(options: {
+    id: string;
+    commonName: string;
+    rootPem: string;
+  }): Promise<IdentityStatus & { csrPem: string }>;
+
+  /** Check the chain against the saved root and the saved public key. */
+  installChain(options: {
+    id: string;
+    chainPem: string;
+  }): Promise<IdentityStatus>;
+
+  status(options: { id: string }): Promise<IdentityStatus>;
+
+  /** One protected text value for each deployment. The web UI owns the format. */
+  getSession(options: { id: string }): Promise<{ value?: string }>;
+  setSession(options: { id: string; value?: string }): Promise<void>;
+}
+
+/** "deployments": the user selected the bar or went back from the first page. */
+export type BrowserCloseReason = "deployments" | "signInEnd";
+
+export interface DeploymentBrowserPlugin {
+  /**
+   * The URL must be inside the deployment domain.
+   * With a probe, load the probe URL first and compare the JSON reply.
+   * The call resolves when the first deployment page is visible. It rejects
+   * with IdentityFailed when the probe reply does not match, and with
+   * KeyUnavailable when the device key or the certificate is not usable.
+   */
+  open(options: {
+    id: string;
+    url: string;
+    probe?: { url: string; expect: Record<string, string> };
+    /** The name of the bar action for a screen reader. */
+    barLabel?: string;
+  }): Promise<void>;
+  /** Close the browser. This sends no "closed" event. */
+  close(): Promise<void>;
+
+  /** Check a handoff link. Return the deployment that it belongs to. */
+  parseSignInLink(options: {
+    link: string;
+  }): Promise<{ id: string; host: string }>;
+  /** Call only after the user confirms. The plugin parses the link again. */
+  signIn(options: { link: string; barLabel?: string }): Promise<void>;
+
+  addListener(
+    eventName: "closed",
+    listener: (event: { id: string; reason: BrowserCloseReason }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export interface PrivacyCoverPlugin {
+  /** Colour of the app switcher preview, 0xRRGGBB. No FLAG_SECURE. */
+  setColor(options: { color: number }): Promise<void>;
+}
