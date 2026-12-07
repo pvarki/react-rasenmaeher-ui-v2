@@ -49,7 +49,8 @@ function ProductPage() {
     isLoading: productsLoading,
     error: productsError,
   } = useGetProductDescriptions(currentLanguage);
-  const { data: instructionsData } = useGetProductInstructions(shortname);
+  const { data: instructionsData, isLoading: instructionsLoading } =
+    useGetProductInstructions(shortname);
 
   const product = products.find((p) => p.shortname === shortname);
 
@@ -78,7 +79,11 @@ function ProductPage() {
     }
   }, [product, navigate, productsLoading, products]);
 
-  if (productsLoading) {
+  // Do not mount the remote with empty data before the instructions arrive.
+  if (
+    productsLoading ||
+    (product?.component?.type === "component" && instructionsLoading)
+  ) {
     return <ProductLoading message={t("product.loadingProducts")} />;
   }
 
