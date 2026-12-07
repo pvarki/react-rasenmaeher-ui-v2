@@ -34,9 +34,12 @@ import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 import { HelpCircle } from "lucide-react";
 import { MtlsGuide } from "@/components/guides";
 import { Button } from "@/components/ui/button";
+import { NativeInstallFlow } from "@/components/mtls/NativeInstallFlow";
+import { isNative } from "@/lib/native";
 
 export const Route = createFileRoute("/mtls-install")({
-  component: MtlsInstallPage,
+  // App mode: the device key gets a certificate. No PFX file, no guides.
+  component: isNative ? NativeInstallFlow : MtlsInstallPage,
 });
 
 // Platforms we walk through the install one screen at a time.

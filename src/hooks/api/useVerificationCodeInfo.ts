@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseQueryOptions, useQuery } from "react-query";
 
 interface GetVerificationCodeInfoResponse {
@@ -12,7 +13,9 @@ async function getVerificationCodeInfo(code: string) {
     verification_code: code,
   });
   const res = await fetch(
-    "/api/v1/enrollment/show-verification-code-info?" + query.toString(),
+    apiUrl(
+      "/api/v1/enrollment/show-verification-code-info?" + query.toString(),
+    ),
     {
       method: "GET",
       headers: {

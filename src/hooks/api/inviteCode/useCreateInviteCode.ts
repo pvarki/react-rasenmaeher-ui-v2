@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface CreateInviteCodeResponse {
@@ -5,7 +6,7 @@ interface CreateInviteCodeResponse {
 }
 
 async function createInviteCode() {
-  const res = await fetch("/api/v1/enrollment/invitecode/create", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/invitecode/create"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

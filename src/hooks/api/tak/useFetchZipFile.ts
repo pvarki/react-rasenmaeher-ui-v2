@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface FileData {
@@ -15,7 +16,7 @@ interface FilesResponse {
 async function fetchZipFile(
   os: string,
 ): Promise<{ blob: Blob; filename: string }> {
-  const res = await fetch("/api/v1/instructions/user", {
+  const res = await fetch(apiUrl("/api/v1/instructions/user"), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",

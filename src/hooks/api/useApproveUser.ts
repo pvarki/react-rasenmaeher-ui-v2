@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface ApproveUserResponse {
@@ -12,7 +13,7 @@ async function approveUser({
   callsign: string;
   approvalCode: string;
 }) {
-  const res = await fetch("/api/v1/enrollment/accept", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/accept"), {
     // Correct endpoint as per API spec
     method: "POST",
     headers: {

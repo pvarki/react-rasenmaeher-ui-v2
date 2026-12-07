@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseQueryOptions, useQuery } from "react-query";
 import { EnrollmentState } from "./model/enrollmentState";
 
@@ -12,7 +13,7 @@ interface EnrollmentListResponse {
 }
 
 async function getEnrolledUsers() {
-  const res = await fetch("/api/v1/enrollment/list", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/list"), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",

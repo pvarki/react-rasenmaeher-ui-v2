@@ -1019,5 +1019,55 @@
   },
   "guides": {
     "disableAutoOpen": "Do not show me guides automatically"
+  },
+  "native": {
+    "join": {
+      "title": "Join a deployment",
+      "deployment": "Deployment URL or invite link:",
+      "scan": "Scan invite QR",
+      "scanDescription": "Point the camera at the QR code of the invite.",
+      "invalid": "Enter a valid HTTPS deployment URL and a code, or a full invite link."
+    },
+    "login": {
+      "otherDeployment": "Use a different deployment"
+    },
+    "install": {
+      "working": "Getting your certificate",
+      "explanation": "The key stays on this device. The deployment sends a certificate for it.",
+      "failed": "The certificate is not installed",
+      "failedDescription": "The deployment did not give a valid certificate for the key of this device. Contact your deployment operator. Then remove the deployment and enroll again."
+    },
+    "deployments": {
+      "title": "Deployments",
+      "add": "Add a deployment",
+      "ready": "Callsign: {{callsign}}",
+      "notComplete": "The enrollment is not complete.",
+      "continue": "Continue the enrollment",
+      "checking": "Checking the deployment identity",
+      "replyLost": "The reply to the enrollment request is lost. Ask your deployment operator to check the callsign {{callsign}}. Then remove this deployment and enroll again.",
+      "identityFailed": "The deployment did not confirm this callsign. Try again or contact your deployment operator.",
+      "keyUnavailable": "The device key is not available. Unlock the device and try again, or contact your deployment operator.",
+      "remove": "Remove the deployment",
+      "removeTitle": "Remove {{deployment}}?",
+      "removeDescription": "This deletes the device key, the certificate and the website data of this deployment from this device. To use the deployment again, you must enroll again.",
+      "removeFailed": "The app could not remove the deployment."
+    },
+    "keySecurity": {
+      "secureEnclave": "Key storage: Secure Enclave",
+      "strongBox": "Key storage: StrongBox security chip",
+      "tee": "Key storage: trusted execution environment",
+      "software": "Key storage: software"
+    },
+    "signIn": {
+      "title": "Sign in with your certificate?",
+      "description": "{{host}} asks to sign in to {{deployment}} with the callsign {{callsign}}. Continue only if you started this sign-in.",
+      "confirm": "Sign in",
+      "invalid": "This sign-in link is not for an enrolled deployment.",
+      "notEnrolled": "Complete the enrollment for this deployment before you sign in."
+    },
+    "errors": {
+      "unreachable": "The deployment is not reachable. Check your connection and try again.",
+      "device": "The device could not make a key for this enrollment. Unlock the device and try again."
+    }
   }
 }

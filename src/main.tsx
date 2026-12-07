@@ -15,9 +15,15 @@ import {
 import { setRuntimeLocalization } from "@/config/localization";
 import { UserTypeFetcher } from "./hooks/auth/userTypeFetcher";
 import { BrowserGuard } from "@/components/BrowserGuard";
+import { isNative } from "@/lib/native";
 import { applyGuidePreferenceFromUrl } from "@/hooks/useGuidePreferences";
+import { startApp } from "@/lib/appStart";
+import { SignInHandoff } from "@/components/SignInHandoff";
 
 const initializeApp = async () => {
+  // App mode: the saved deployment decides the API address and the first route.
+  if (isNative) await startApp();
+
   // Before anything renders, and on every origin: the invite link carries the
   // choice from the base domain to the mtls host, which is a separate origin with its own localStorage.
   applyGuidePreferenceFromUrl();
@@ -42,12 +48,14 @@ const initializeApp = async () => {
   }
 
   // Manifest is now served statically via Vite plugin
-  const manifestLink = document.createElement("link");
-  manifestLink.rel = "manifest";
-  manifestLink.href = "/manifest.json";
-  document.head.appendChild(manifestLink);
+  if (!isNative) {
+    const manifestLink = document.createElement("link");
+    manifestLink.rel = "manifest";
+    manifestLink.href = "/manifest.json";
+    document.head.appendChild(manifestLink);
+  }
 
-  if ("serviceWorker" in navigator) {
+  if (!isNative && "serviceWorker" in navigator) {
     try {
       await navigator.serviceWorker.register("/sw.js");
     } catch {
@@ -64,6 +72,7 @@ const initializeApp = async () => {
           <BrowserGuard>
             <UserTypeFetcher>
               <App />
+              {isNative && <SignInHandoff />}
               <Toaster position="top-center" richColors />
             </UserTypeFetcher>
           </BrowserGuard>

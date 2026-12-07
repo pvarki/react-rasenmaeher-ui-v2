@@ -2,6 +2,7 @@
 
 import {
   createRootRoute,
+  Navigate,
   Outlet,
   useLocation,
   useNavigate,
@@ -17,6 +18,9 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsTablet } from "@/hooks/use-tablet";
+import { APP_ROUTES, startRoute } from "@/lib/appStart";
+import { isNative } from "@/lib/native";
+import { sessionValue } from "@/lib/session";
 
 export const Route = createRootRoute({
   component: RootLayoutWrapper,
@@ -58,7 +62,7 @@ function RootLayout() {
       !isMtlsDomain &&
       location.pathname === "/"
     ) {
-      const certDownloaded = localStorage.getItem("cert_downloaded") === "true";
+      const certDownloaded = sessionValue("cert_downloaded") === "true";
 
       if (!certDownloaded) {
         navigate({ to: "/mtls-install" });
@@ -109,6 +113,16 @@ function RootLayout() {
       }
     }
   }, [userType, userTypeLoading, isValidUser, location.pathname, navigate, t]);
+
+  // App mode: the bundle shows the enrollment routes only. The deployment
+  // serves each other page in the deployment browser.
+  if (isNative) {
+    return APP_ROUTES.includes(location.pathname) ? (
+      <Outlet />
+    ) : (
+      <Navigate to={startRoute()} replace />
+    );
+  }
 
   if (isAuthPage) {
     return <Outlet />;
