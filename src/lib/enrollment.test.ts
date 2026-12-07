@@ -45,6 +45,9 @@ const device = vi.hoisted(() => {
         state.csrs.push(csrPem);
         return { phase: "csrReady", csrPem };
       },
+      selectDeployment: async ({ id }: { id?: string }) => {
+        state.selected = id;
+      },
       status: async () => ({ phase: "csrReady" }),
       getSession: async ({ id }: { id: string }) => ({
         value: state.sessions[id],
@@ -61,8 +64,13 @@ vi.mock("@capacitor/core", () => ({
 }));
 vi.mock("@opendefence/native", () => ({ DeviceIdentity: device.plugin }));
 
-import { enrollWithDeviceKey, pollMustStop } from "./enrollment";
-import { allDeployments, draftOrigin, setDraftOrigin } from "./native";
+import { enrollWithDeviceKey, openInvite, pollMustStop } from "./enrollment";
+import {
+  allDeployments,
+  draftOrigin,
+  loadNativeState,
+  setDraftOrigin,
+} from "./native";
 import { sessionValue } from "./session";
 
 const ORIGIN = "https://join.example.org";
@@ -224,6 +232,24 @@ test("an admin code enrollment keeps the exchange code until it has the token", 
   });
   expect(sessionValue("exchangeCode")).toBe("NEXT0001");
   expect(sessionValue("token")).toBeNull();
+});
+
+test("an invite for a saved deployment continues the saved enrollment", async () => {
+  const replace = vi.fn();
+  vi.stubGlobal("window", { location: { replace } });
+  device.state.deployments = [{ id: ID, origin: ORIGIN, name: "", color: 1 }];
+  await loadNativeState();
+  setDraftOrigin(null);
+  const other = "https://other.example.org";
+  await openInvite({ origin: other, code: "INVITE02", guidesOff: true });
+  expect(device.state.selected).toBeUndefined();
+  expect(draftOrigin()).toBe(other);
+  expect(replace).toHaveBeenLastCalledWith("/login?code=INVITE02&guides=off");
+
+  await openInvite({ origin: ORIGIN, code: "INVITE01", guidesOff: false });
+  expect(device.state.selected).toBe(ID);
+  expect(draftOrigin()).toBeNull();
+  expect(replace).toHaveBeenLastCalledWith("/");
 });
 
 test("the approval poll stops only when the deployment refuses the token", () => {
