@@ -167,7 +167,9 @@ export class PrivacyCoverDesktop
   extends WebPlugin
   implements PrivacyCoverPlugin
 {
-  async setColor(options: { color: number }) {
-    await call("set_window_color", options);
+  // The app reads the selected deployment itself. With no selection, the
+  // title bar has the colours of the Windows theme.
+  async setColor() {
+    await call("set_window_color");
   }
 }
