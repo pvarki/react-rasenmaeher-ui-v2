@@ -1,0 +1,477 @@
+import EnrollmentCore
+import Security
+import UIKit
+import WebKit
+
+private let localSchemes: Set = ["about", "blob", "data", "file", "javascript"]
+
+/// The device certificate of a deployment, ready to answer a client certificate request.
+struct BrowserIdentity {
+  let identity: SecIdentity
+  let certificates: [SecCertificate]
+  let issuerNames: [Data]
+
+  init(_ credentials: Credentials, keys: DeviceKeys) throws {
+    certificates = credentials.certificateChain.compactMap {
+      SecCertificateCreateWithData(nil, $0 as CFData)
+    }
+    let rawIssuers = try clientCertificateIssuerNames(chain: credentials.certificateChain)
+    guard let leaf = certificates.first, certificates.count == credentials.certificateChain.count,
+      let identity = SecIdentityCreate(
+        nil, leaf, try keys.privateKey(reference: credentials.keyReference))
+    else {
+      throw EnrollmentError.KeyUnavailable
+    }
+    self.identity = identity
+    // TLS can advertise the original DER names. Apple normalization can change their bytes.
+    issuerNames =
+      rawIssuers
+      + certificates.compactMap { SecCertificateCopyNormalizedIssuerSequence($0) as Data? }
+  }
+}
+
+/// A page that shows which identity the server sees, and the values that it must show.
+struct Probe {
+  let url: URL
+  let expect: [String: String]
+}
+
+/// A view controller for the pages of one deployment, with a bar that returns to the deployment
+/// list. It has the device certificate and the website data of the deployment. It has no bridge
+/// to the plugins.
+@MainActor
+final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDelegate,
+  WKDownloadDelegate
+{
+  let deployment: Deployment
+  private let identity: BrowserIdentity
+  private let entry: URL
+  private let probe: Probe?
+  private let signIn: SignInLink?
+  private let barLabel: String
+  private let onReady: () -> Void
+  private let onFailure: () -> Void
+  private let onSignInEnd: (URL) -> Void
+  private let openDeployments: () -> Void
+  private let webView: WKWebView
+  private var verified: Bool
+  private var entryCommitted = false
+  private var closed = false
+  private var downloads: [ObjectIdentifier: URL] = [:]
+
+  init(
+    deployment: Deployment, dataStore: WKWebsiteDataStore, identity: BrowserIdentity, entry: URL,
+    probe: Probe?, signIn: SignInLink?, barLabel: String, onReady: @escaping () -> Void,
+    onFailure: @escaping () -> Void, onSignInEnd: @escaping (URL) -> Void,
+    openDeployments: @escaping () -> Void
+  ) {
+    self.deployment = deployment
+    self.identity = identity
+    self.entry = entry
+    self.probe = probe
+    self.signIn = signIn
+    self.barLabel = barLabel
+    self.onReady = onReady
+    self.onFailure = onFailure
+    self.onSignInEnd = onSignInEnd
+    self.openDeployments = openDeployments
+    // A sign-in skips the identity probe, so its page is visible at once.
+    verified = probe == nil
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = dataStore
+    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // shortcut: Use Safari's token until RMAPI recognizes the app user agent.
+    let applicationName = configuration.applicationNameForUserAgent ?? "Mobile/15E148"
+    configuration.applicationNameForUserAgent = "\(applicationName) Safari/604.1"
+    webView = WKWebView(frame: .zero, configuration: configuration)
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .systemBackground
+    // The bundle stays in view until the first deployment page is ready.
+    view.alpha = 0
+
+    let color = deployment.uiColor
+    var red: CGFloat = 0
+    var green: CGFloat = 0
+    var blue: CGFloat = 0
+    color.getRed(&red, green: &green, blue: &blue, alpha: nil)
+    let linear = [red, green, blue].map {
+      $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4)
+    }
+    let dark = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179
+
+    var bar = UIButton.Configuration.plain()
+    bar.title = deployment.label
+    bar.baseForegroundColor = dark ? .black : .white
+    bar.titleLineBreakMode = .byTruncatingTail
+    bar.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+      var attributes = $0
+      attributes.font = .systemFont(ofSize: 12)
+      return attributes
+    }
+    let button = UIButton(
+      configuration: bar, primaryAction: UIAction { [weak self] _ in self?.openDeployments() })
+    button.accessibilityLabel = "\(barLabel): \(deployment.label)"
+    button.backgroundColor = color
+    // The colour also fills the status bar area above the button.
+    let fill = UIView()
+    fill.backgroundColor = color
+    for item in [fill, button, webView] { item.translatesAutoresizingMaskIntoConstraints = false }
+    view.addSubview(fill)
+    view.addSubview(button)
+    view.addSubview(webView)
+    let guide = view.safeAreaLayoutGuide
+    NSLayoutConstraint.activate([
+      fill.topAnchor.constraint(equalTo: view.topAnchor),
+      fill.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      fill.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      fill.bottomAnchor.constraint(equalTo: button.topAnchor),
+      button.topAnchor.constraint(equalTo: guide.topAnchor),
+      button.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      button.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      button.heightAnchor.constraint(equalToConstant: 28),
+      webView.topAnchor.constraint(equalTo: button.bottomAnchor),
+      webView.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+      webView.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+      webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+    ])
+    webView.navigationDelegate = self
+    webView.uiDelegate = self
+    webView.allowsLinkPreview = false
+    start()
+  }
+
+  private func start() {
+    let first =
+      probe.map { URLRequest(url: $0.url, cachePolicy: .reloadIgnoringLocalCacheData) }
+      ?? URLRequest(url: entry)
+    // This browser always has the certificate, so the deployment must not show its handoff page.
+    guard let host = URL(string: deployment.origin)?.host,
+      let skip = HTTPCookie(properties: [
+        .name: "od_skip_handoff", .value: "1", .domain: ".\(host)", .path: "/", .secure: "TRUE",
+      ])
+    else {
+      webView.load(first)
+      return
+    }
+    webView.configuration.websiteDataStore.httpCookieStore.setCookie(skip) { [webView] in
+      webView.load(first)
+    }
+  }
+
+  override func accessibilityPerformEscape() -> Bool {
+    openDeployments()
+    return true
+  }
+
+  func destroy() {
+    closed = true
+    webView.stopLoading()
+    webView.navigationDelegate = nil
+    webView.uiDelegate = nil
+    willMove(toParent: nil)
+    view.removeFromSuperview()
+    removeFromParent()
+  }
+
+  func webView(
+    _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+    decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+  ) {
+    guard let url = action.request.url else {
+      decisionHandler(.cancel)
+      return
+    }
+    if let signIn {
+      let mainFrame = action.targetFrame?.isMainFrame != false
+      let leaves = url.absoluteString.hasPrefix(signIn.redirectUri) || !permits(url)
+      // Stop at the client's redirect URI or where the sign-in leaves the deployment.
+      if mainFrame, leaves, !closed {
+        closed = true
+        onSignInEnd(url)
+      }
+      decisionHandler(leaves ? .cancel : .allow)
+      return
+    }
+    // The deployment page saves a file through a blob: link with the download attribute.
+    let blobOrigin =
+      url.scheme == "blob" ? URL(string: String(url.absoluteString.dropFirst(5))) : nil
+    if verified, action.shouldPerformDownload, permits(blobOrigin ?? url) {
+      decisionHandler(.download)
+      return
+    }
+    if !closed, permits(url), action.targetFrame != nil, verified || url == probe?.url {
+      decisionHandler(.allow)
+      return
+    }
+    // A new-window link to a deployment host, such as an admin tool, opens here with the certificate.
+    if verified, permits(url), action.targetFrame == nil {
+      webView.load(action.request)
+      decisionHandler(.cancel)
+      return
+    }
+    // Open web links and app links such as tak:// in the app that handles them.
+    if verified, action.navigationType == .linkActivated, !permits(url),
+      action.targetFrame?.isMainFrame != false,
+      let scheme = url.scheme?.lowercased(), !localSchemes.contains(scheme)
+    {
+      UIApplication.shared.open(url)
+    }
+    if !verified, action.targetFrame?.isMainFrame == true { fail() }
+    decisionHandler(.cancel)
+  }
+
+  func webView(
+    _ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+    decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
+  ) {
+    let response = navigationResponse.response
+    guard let url = response.url, permits(url) else {
+      if !verified { fail() }
+      decisionHandler(.cancel)
+      return
+    }
+    if !verified, navigationResponse.isForMainFrame,
+      url != probe?.url || (response as? HTTPURLResponse)?.statusCode != 200
+        || response.mimeType != "application/json"
+    {
+      fail()
+      decisionHandler(.cancel)
+      return
+    }
+    let disposition = (response as? HTTPURLResponse)?.value(
+      forHTTPHeaderField: "Content-Disposition")
+    if verified, navigationResponse.isForMainFrame,
+      !navigationResponse.canShowMIMEType
+        || disposition?.lowercased().hasPrefix("attachment") == true
+    {
+      decisionHandler(.download)
+      return
+    }
+    decisionHandler(.allow)
+  }
+
+  func webView(
+    _ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload
+  ) {
+    download.delegate = self
+  }
+
+  func webView(
+    _ webView: WKWebView, navigationResponse: WKNavigationResponse,
+    didBecome download: WKDownload
+  ) {
+    download.delegate = self
+  }
+
+  func download(
+    _ download: WKDownload, decideDestinationUsing response: URLResponse,
+    suggestedFilename: String,
+    completionHandler: @escaping @MainActor @Sendable (URL?) -> Void
+  ) {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString, isDirectory: true)
+    let name = (suggestedFilename as NSString).lastPathComponent
+    guard
+      (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true))
+        != nil
+    else {
+      completionHandler(nil)
+      return
+    }
+    let file = folder.appendingPathComponent(name.isEmpty ? "download" : name)
+    downloads[ObjectIdentifier(download)] = file
+    completionHandler(file)
+  }
+
+  func download(
+    _ download: WKDownload, didReceive challenge: URLAuthenticationChallenge,
+    completionHandler:
+      @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+  ) {
+    let answer = clientCertificate(for: challenge)
+    completionHandler(answer.0, answer.1)
+  }
+
+  func downloadDidFinish(_ download: WKDownload) {
+    guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)),
+      let webView = download.webView, let top = topController(webView)
+    else { return }
+    // iOS has no download folder for the app. The share sheet saves the file or opens it in an app.
+    let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+    sheet.popoverPresentationController?.sourceView = webView
+    sheet.popoverPresentationController?.sourceRect = CGRect(
+      x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0)
+    top.present(sheet, animated: true)
+  }
+
+  func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+    downloads[ObjectIdentifier(download)] = nil
+  }
+
+  func webView(
+    _ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+    completionHandler:
+      @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+  ) {
+    let answer = clientCertificate(for: challenge)
+    completionHandler(answer.0, answer.1)
+  }
+
+  private func clientCertificate(for challenge: URLAuthenticationChallenge) -> (
+    URLSession.AuthChallengeDisposition, URLCredential?
+  ) {
+    let space = challenge.protectionSpace
+    guard space.authenticationMethod == NSURLAuthenticationMethodClientCertificate else {
+      return (.performDefaultHandling, nil)
+    }
+
+    let hostAllowed = isDeploymentUrl(
+      origin: deployment.origin, url: "https://\(space.host):\(space.port)")
+    guard !closed, space.protocol == "https", hostAllowed,
+      !space.isProxy(), challenge.previousFailureCount == 0,
+      space.distinguishedNames?.isEmpty != false
+        || space.distinguishedNames?.contains(where: identity.issuerNames.contains) == true
+    else {
+      return (.rejectProtectionSpace, nil)
+    }
+    let intermediates = Array(identity.certificates.dropFirst())
+    return (
+      .useCredential,
+      URLCredential(
+        identity: identity.identity, certificates: intermediates.isEmpty ? nil : intermediates,
+        persistence: .forSession
+      )
+    )
+  }
+
+  func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    guard !closed, verified, !entryCommitted, webView.url != probe?.url,
+      let url = webView.url, permits(url)
+    else { return }
+    entryCommitted = true
+    view.alpha = 1
+    view.accessibilityViewIsModal = true
+    onReady()
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    guard !closed, !verified, let probe, webView.url == probe.url else { return }
+    webView.evaluateJavaScript("document.body?.innerText.slice(0, 4097)") { result, error in
+      guard !self.closed, error == nil, webView.url == probe.url, let text = result as? String,
+        confirmProbe(expect: probe.expect, body: Data(text.utf8))
+      else {
+        self.fail()
+        return
+      }
+      self.verified = true
+      webView.load(URLRequest(url: self.entry))
+    }
+  }
+
+  // After the identity check, a failed load leaves the current page. The user can try again.
+  func webView(
+    _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error
+  ) {
+    if !verified { fail() }
+  }
+
+  func webView(
+    _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+    withError error: any Error
+  ) {
+    if !verified, (error as? URLError)?.code != .cancelled { fail() }
+  }
+
+  // window.open() comes here without a policy check. Treat it like a link: deployment pages open here.
+  func webView(
+    _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+    for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+  ) -> WKWebView? {
+    guard verified, let url = action.request.url, signIn == nil else { return nil }
+    if permits(url) {
+      webView.load(action.request)
+    } else if let scheme = url.scheme?.lowercased(), !localSchemes.contains(scheme) {
+      UIApplication.shared.open(url)
+    }
+    return nil
+  }
+
+  // Pages such as the TAK Server banner need alert(), confirm() and prompt(). Without these, WebKit cancels them.
+  func webView(
+    _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping @MainActor @Sendable () -> Void
+  ) {
+    panel(webView, message, cancel: false) { _ in completionHandler() }
+  }
+
+  func webView(
+    _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+  ) {
+    panel(webView, message, cancel: true, done: completionHandler)
+  }
+
+  func webView(
+    _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+    defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping @MainActor @Sendable (String?) -> Void
+  ) {
+    guard let top = topController(webView) else { return completionHandler(nil) }
+    let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+    alert.addTextField { $0.text = defaultText }
+    alert.addAction(
+      UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+    alert.addAction(
+      UIAlertAction(title: "OK", style: .default) { _ in
+        completionHandler(alert.textFields?.first?.text ?? "")
+      })
+    top.present(alert, animated: true)
+  }
+
+  private func panel(
+    _ webView: WKWebView, _ message: String, cancel: Bool, done: @escaping (Bool) -> Void
+  ) {
+    guard let top = topController(webView) else { return done(false) }
+    let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    if cancel {
+      alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in done(false) })
+    }
+    alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in done(true) })
+    top.present(alert, animated: true)
+  }
+
+  private func topController(_ webView: WKWebView) -> UIViewController? {
+    var top = webView.window?.rootViewController
+    while let next = top?.presentedViewController { top = next }
+    return top
+  }
+
+  private func fail() {
+    if closed { return }
+    closed = true
+    onFailure()
+  }
+
+  private func permits(_ url: URL) -> Bool {
+    isDeploymentUrl(origin: deployment.origin, url: url.absoluteString)
+  }
+}
+
+/// Delete the website data of a deployment. Call it with no open browser for that deployment.
+@MainActor
+func clearDeploymentData(_ id: String) async {
+  guard let uuid = UUID(uuidString: id) else { return }
+  // A store that a web view still holds cannot be deleted, but it can be emptied.
+  let store = WKWebsiteDataStore(forIdentifier: uuid)
+  await store.removeData(
+    ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+  try? await WKWebsiteDataStore.remove(forIdentifier: uuid)
+}
