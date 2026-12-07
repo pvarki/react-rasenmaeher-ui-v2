@@ -1,0 +1,460 @@
+//! The plugins of `@opendefence/native` for the Tauri desktop shell.
+//!
+//! The shell loads the web UI bundle in the `main` window with
+//! [`INIT_SCRIPT`]. The script names the Capacitor platform "desktop", so the
+//! bundle runs in app mode, and it sends cross-origin requests through
+//! [`http_request`], as `CapacitorHttp` does on Android and iOS. The commands
+//! answer the `main` window only: a deployment page gets no bridge.
+
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use enrollment_core::{
+    Deployment, EnrollmentError, Identity, IdentityPhase, IdentityStatus, KeyAlgorithm,
+    KeySecurity, ProfileCatalog, parse_enrollment_input,
+};
+use serde::Serialize;
+use serde_json::{Value, json};
+use tauri::{Manager, Webview};
+
+#[cfg(not(windows))]
+compile_error!("The desktop plugins support Windows only.");
+
+mod certstore;
+mod keys;
+mod state;
+
+/// Sets the Capacitor platform and the fetch bridge in the bundle only.
+pub const INIT_SCRIPT: &str = include_str!("init.js");
+
+/// The label of the window that loads the bundle.
+pub const MAIN_WINDOW: &str = "main";
+
+pub(crate) fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// A rejected call. The web UI reads `code`, as from a Capacitor plugin.
+#[derive(Debug, Serialize)]
+pub struct PluginError {
+    code: String,
+    message: String,
+}
+
+impl PluginError {
+    fn new(code: &str, message: &str) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<EnrollmentError> for PluginError {
+    fn from(error: EnrollmentError) -> Self {
+        Self::new(&format!("{error:?}"), &error.to_string())
+    }
+}
+
+type Answer<T> = Result<T, PluginError>;
+
+/// The saved state of the app, as `Store.kt` keeps it on Android.
+pub struct Store {
+    directory: PathBuf,
+    catalog: ProfileCatalog,
+    identities: Mutex<HashMap<String, Arc<Identity>>>,
+    http: ureq::Agent,
+}
+
+impl Store {
+    fn new(directory: PathBuf) -> Answer<Self> {
+        std::fs::create_dir_all(&directory)
+            .map_err(|_| PluginError::from(EnrollmentError::StorageUnavailable))?;
+        let tls = ureq::tls::TlsConfig::builder()
+            .provider(ureq::tls::TlsProvider::NativeTls)
+            .build();
+        let http = ureq::Agent::config_builder()
+            .tls_config(tls)
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(60)))
+            .build()
+            .new_agent();
+        Ok(Self {
+            catalog: ProfileCatalog::new(Box::new(Self::file(&directory, "deployments"))),
+            directory,
+            identities: Mutex::new(HashMap::new()),
+            http,
+        })
+    }
+
+    fn file(directory: &std::path::Path, name: &str) -> state::ProtectedFile {
+        state::ProtectedFile(directory.join(format!("{name}.bin")))
+    }
+
+    /// The plugins use only an id from the saved list for a key or a file name.
+    fn deployment(&self, id: &str) -> Answer<Deployment> {
+        self.catalog
+            .current()?
+            .deployments
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| PluginError::new("UnknownDeployment", "The app does not know this deployment."))
+    }
+
+    fn key_name(id: &str) -> String {
+        format!("opendefence-client-{id}")
+    }
+
+    fn identity(&self, id: &str) -> Answer<Arc<Identity>> {
+        let id = self.deployment(id)?.id;
+        let mut identities = self
+            .identities
+            .lock()
+            .map_err(|_| PluginError::from(EnrollmentError::NativeFailure))?;
+        Ok(identities
+            .entry(id.clone())
+            .or_insert_with(|| {
+                Arc::new(Identity::new(
+                    Box::new(Self::file(&self.directory, &format!("identity-{id}"))),
+                    Box::new(keys::CngKeys {
+                        name: Self::key_name(&id),
+                    }),
+                ))
+            })
+            .clone())
+    }
+
+    fn session(&self, id: &str) -> Answer<state::ProtectedFile> {
+        let id = self.deployment(id)?.id;
+        Ok(Self::file(&self.directory, &format!("session-{id}")))
+    }
+
+    fn remove(&self, id: &str) -> Answer<()> {
+        use enrollment_core::StateStorage;
+        let identity = self.identity(id)?;
+        if let Ok(credentials) = identity.credentials()
+            && let Some(leaf) = credentials.certificate_chain.first()
+        {
+            certstore::remove(leaf);
+        }
+        identity.remove()?;
+        self.session(id)?.remove()?;
+        self.catalog.remove(id.into())?;
+        if let Ok(mut identities) = self.identities.lock() {
+            identities.remove(id);
+        }
+        Ok(())
+    }
+}
+
+/// Create the store in the local app data folder. Call this in the shell setup.
+pub fn manage(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let directory = app.path().app_local_data_dir()?.join("state");
+    let store = Store::new(directory).map_err(|error| error.message)?;
+    app.manage(Arc::new(store));
+    Ok(())
+}
+
+/// Reject a call from any web view except the bundle window.
+fn guard(webview: &Webview) -> Answer<()> {
+    if webview.label() == MAIN_WINDOW {
+        Ok(())
+    } else {
+        Err(PluginError::new("NativeFailure", "This page cannot use the app plugins."))
+    }
+}
+
+/// Run the work off the main thread. A key operation can take seconds.
+async fn run<T: Send + 'static>(
+    webview: Webview,
+    store: &Arc<Store>,
+    work: impl FnOnce(&Store) -> Answer<T> + Send + 'static,
+) -> Answer<T> {
+    guard(&webview)?;
+    let store = store.clone();
+    tauri::async_runtime::spawn_blocking(move || work(&store))
+        .await
+        .map_err(|_| PluginError::from(EnrollmentError::NativeFailure))?
+}
+
+type StoreState<'a> = tauri::State<'a, Arc<Store>>;
+
+fn status_json(status: &IdentityStatus) -> Value {
+    let mut value = json!({
+        "phase": match status.phase {
+            IdentityPhase::None => "none",
+            IdentityPhase::CsrReady => "csrReady",
+            IdentityPhase::Ready => "ready",
+        }
+    });
+    if let Some(name) = &status.common_name {
+        value["commonName"] = json!(name);
+    }
+    if let Some(algorithm) = status.algorithm {
+        value["algorithm"] = json!(match algorithm {
+            KeyAlgorithm::Rsa4096 => "rsa4096",
+            KeyAlgorithm::Rsa2048 => "rsa2048",
+            KeyAlgorithm::EcdsaP384 => "ecdsaP384",
+        });
+    }
+    if let Some(security) = status.key_security {
+        value["keySecurity"] = json!(match security {
+            KeySecurity::SecureEnclave => "secureEnclave",
+            KeySecurity::StrongBox => "strongBox",
+            KeySecurity::Tee => "tee",
+            // The core rejects a key with unknown storage before it saves a status.
+            KeySecurity::Software | KeySecurity::Unverified => "software",
+        });
+    }
+    if let Some(not_after) = status.not_after {
+        value["notAfter"] = json!(not_after);
+    }
+    value
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn parse_invite(
+    webview: Webview,
+    store: StoreState<'_>,
+    deployment: String,
+    code: String,
+) -> Answer<Value> {
+    run(webview, &store, move |_| {
+        let invite = parse_enrollment_input(deployment, code)?;
+        Ok(json!({
+            "origin": invite.bootstrap_origin,
+            "code": invite.code,
+            "guidesOff": invite.guides_off,
+        }))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn list_deployments(webview: Webview, store: StoreState<'_>) -> Answer<Value> {
+    run(webview, &store, |store| {
+        let list = store.catalog.current()?;
+        let mut value = json!({ "deployments": list.deployments });
+        if let Some(selected) = list.selected {
+            value["selected"] = json!(selected);
+        }
+        Ok(value)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn add_deployment(
+    webview: Webview,
+    store: StoreState<'_>,
+    origin: String,
+) -> Answer<Deployment> {
+    run(webview, &store, move |store| {
+        let list = store
+            .catalog
+            .add(origin, uuid::Uuid::new_v4().to_string())?;
+        list.deployments
+            .into_iter()
+            .find(|item| Some(&item.id) == list.selected.as_ref())
+            .ok_or_else(|| EnrollmentError::NativeFailure.into())
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn rename_deployment(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: String,
+    name: String,
+) -> Answer<()> {
+    run(webview, &store, move |store| {
+        store.catalog.rename(id, name)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn select_deployment(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: Option<String>,
+) -> Answer<()> {
+    run(webview, &store, move |store| {
+        store.catalog.select(id)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn remove_deployment(webview: Webview, store: StoreState<'_>, id: String) -> Answer<()> {
+    run(webview, &store, move |store| store.remove(&id)).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn prepare_csr(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: String,
+    common_name: String,
+    root_pem: String,
+) -> Answer<Value> {
+    run(webview, &store, move |store| {
+        let prepared = store.identity(&id)?.prepare_csr(common_name, root_pem)?;
+        let mut value = status_json(&prepared.status);
+        value["csrPem"] = json!(prepared.csr_pem);
+        Ok(value)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn install_chain(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: String,
+    chain_pem: String,
+) -> Answer<Value> {
+    run(webview, &store, move |store| {
+        let deployment = store.deployment(&id)?;
+        let identity = store.identity(&id)?;
+        let status = identity.install_chain(chain_pem)?;
+        let credentials = identity.credentials()?;
+        let label = if deployment.name.is_empty() {
+            deployment.origin.trim_start_matches("https://").to_owned()
+        } else {
+            deployment.name
+        };
+        certstore::install(
+            &credentials.certificate_chain,
+            &Store::key_name(&deployment.id),
+            &format!("OpenDefence {label} {}", credentials.common_name),
+        )?;
+        Ok(status_json(&status))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn status(webview: Webview, store: StoreState<'_>, id: String) -> Answer<Value> {
+    run(webview, &store, move |store| {
+        Ok(status_json(&store.identity(&id)?.status()?))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn get_session(webview: Webview, store: StoreState<'_>, id: String) -> Answer<Value> {
+    use enrollment_core::StateStorage;
+    run(webview, &store, move |store| {
+        let value = store
+            .session(&id)?
+            .read()?
+            .map(|data| String::from_utf8_lossy(&data).into_owned());
+        Ok(value.map_or_else(|| json!({}), |value| json!({ "value": value })))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn set_session(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: String,
+    value: Option<String>,
+) -> Answer<()> {
+    use enrollment_core::StateStorage;
+    run(webview, &store, move |store| {
+        let session = store.session(&id)?;
+        match value {
+            Some(value) => session.write(value.into_bytes())?,
+            None => session.remove()?,
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[derive(Serialize)]
+struct HttpReply {
+    status: u16,
+    headers: Vec<(String, String)>,
+    /// Base64.
+    body: String,
+}
+
+const HTTP_BODY_LIMIT: u64 = 16 * 1024 * 1024;
+
+/// One HTTPS request for the fetch bridge, with the system trust store.
+#[tauri::command(rename_all = "camelCase")]
+async fn http_request(
+    webview: Webview,
+    store: StoreState<'_>,
+    url: String,
+    method: String,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+) -> Answer<HttpReply> {
+    run(webview, &store, move |store| {
+        let invalid = || PluginError::new("InvalidUrl", "The app sends HTTPS requests only.");
+        if !url.starts_with("https://") {
+            return Err(invalid());
+        }
+        let body = body
+            .map(|body| STANDARD.decode(body))
+            .transpose()
+            .map_err(|_| invalid())?;
+        let method = ureq::http::Method::from_bytes(method.as_bytes()).map_err(|_| invalid())?;
+        let mut request = ureq::http::Request::builder().method(method).uri(&url);
+        for (name, value) in &headers {
+            request = request.header(name, value);
+        }
+        let request = request.body(body.unwrap_or_default()).map_err(|_| invalid())?;
+        let mut response = store
+            .http
+            .run(request)
+            .map_err(|_| PluginError::new("NetworkError", "The request failed."))?;
+        let headers = response
+            .headers()
+            .iter()
+            .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_owned())))
+            .collect();
+        let body = response
+            .body_mut()
+            .with_config()
+            .limit(HTTP_BODY_LIMIT)
+            .read_to_vec()
+            .map_err(|_| PluginError::new("NetworkError", "The reply was too large or broken."))?;
+        Ok(HttpReply {
+            status: response.status().as_u16(),
+            headers,
+            body: STANDARD.encode(body),
+        })
+    })
+    .await
+}
+
+/// The commands of the plugins. Pass this to `tauri::Builder::invoke_handler`.
+pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        parse_invite,
+        list_deployments,
+        add_deployment,
+        rename_deployment,
+        select_deployment,
+        remove_deployment,
+        prepare_csr,
+        install_chain,
+        status,
+        get_session,
+        set_session,
+        http_request,
+    ]
+}
