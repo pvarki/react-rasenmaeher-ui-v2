@@ -1,3 +1,5 @@
 [workspace]
 members = ["core"]
+# The desktop plugin builds in the Tauri shell workspace, see ../desktop.
+exclude = ["desktop"]
 resolver = "3"

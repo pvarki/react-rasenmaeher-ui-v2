@@ -1,0 +1,23 @@
+[package]
+name = "opendefence-native-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The DeviceIdentity, DeploymentBrowser and PrivacyCover plugins for the desktop shell"
+
+[dependencies]
+enrollment-core = { path = "../core" }
+base64 = "0.22"
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2"
+ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
+uuid = { version = "1", features = ["v4"] }
+x509-parser = "0.18.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security_Cryptography",
+] }
