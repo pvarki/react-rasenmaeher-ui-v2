@@ -16,5 +16,8 @@
     "android": {
       "src": "android"
     }
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
   }
 }
