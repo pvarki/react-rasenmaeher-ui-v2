@@ -16,15 +16,16 @@ use std::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use enrollment_core::{
     Deployment, EnrollmentError, Identity, IdentityPhase, IdentityStatus, KeyAlgorithm,
-    KeySecurity, ProfileCatalog, parse_enrollment_input,
+    KeySecurity, ProfileCatalog, SignInLink, parse_enrollment_input, parse_sign_in_link,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{Manager, Webview};
+use tauri::{AppHandle, Manager, Webview};
 
 #[cfg(not(windows))]
 compile_error!("The desktop plugins support Windows only.");
 
+mod browser;
 mod certstore;
 mod keys;
 mod state;
@@ -66,13 +67,17 @@ type Answer<T> = Result<T, PluginError>;
 /// The saved state of the app, as `Store.kt` keeps it on Android.
 pub struct Store {
     directory: PathBuf,
+    /// One website data folder for each deployment.
+    web: PathBuf,
+    browser: browser::Browser,
     catalog: ProfileCatalog,
     identities: Mutex<HashMap<String, Arc<Identity>>>,
     http: ureq::Agent,
 }
 
 impl Store {
-    fn new(directory: PathBuf) -> Answer<Self> {
+    fn new(root: PathBuf) -> Answer<Self> {
+        let directory = root.join("state");
         std::fs::create_dir_all(&directory)
             .map_err(|_| PluginError::from(EnrollmentError::StorageUnavailable))?;
         let tls = ureq::tls::TlsConfig::builder()
@@ -87,6 +92,8 @@ impl Store {
         Ok(Self {
             catalog: ProfileCatalog::new(Box::new(Self::file(&directory, "deployments"))),
             directory,
+            web: root.join("web"),
+            browser: browser::Browser::default(),
             identities: Mutex::new(HashMap::new()),
             http,
         })
@@ -103,7 +110,12 @@ impl Store {
             .deployments
             .into_iter()
             .find(|item| item.id == id)
-            .ok_or_else(|| PluginError::new("UnknownDeployment", "The app does not know this deployment."))
+            .ok_or_else(|| {
+                PluginError::new(
+                    "UnknownDeployment",
+                    "The app does not know this deployment.",
+                )
+            })
     }
 
     fn key_name(id: &str) -> String {
@@ -134,7 +146,23 @@ impl Store {
         Ok(Self::file(&self.directory, &format!("session-{id}")))
     }
 
-    fn remove(&self, id: &str) -> Answer<()> {
+    /// The entries of the deployment that a sign-in link belongs to. A device
+    /// can have several.
+    fn sign_in_targets(&self, link: String) -> Answer<(Vec<Deployment>, SignInLink)> {
+        let deployments = self.catalog.current()?.deployments;
+        let mut origins: Vec<String> = deployments.iter().map(|item| item.origin.clone()).collect();
+        origins.sort();
+        origins.dedup();
+        let link = parse_sign_in_link(link, origins)?;
+        let entries = deployments
+            .into_iter()
+            .filter(|item| item.origin == link.origin)
+            .collect();
+        Ok((entries, link))
+    }
+
+    fn remove(&self, app: &AppHandle, id: &str) -> Answer<()> {
+        browser::close_for(app, self, id);
         use enrollment_core::StateStorage;
         let identity = self.identity(id)?;
         if let Ok(credentials) = identity.credentials()
@@ -148,14 +176,23 @@ impl Store {
         if let Ok(mut identities) = self.identities.lock() {
             identities.remove(id);
         }
+        // WebView2 may still hold the files for a moment after the window closes.
+        let web = browser::data_directory(self, id);
+        std::thread::spawn(move || {
+            for _ in 0..20 {
+                if !web.exists() || std::fs::remove_dir_all(&web).is_ok() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        });
         Ok(())
     }
 }
 
 /// Create the store in the local app data folder. Call this in the shell setup.
 pub fn manage(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let directory = app.path().app_local_data_dir()?.join("state");
-    let store = Store::new(directory).map_err(|error| error.message)?;
+    let store = Store::new(app.path().app_local_data_dir()?).map_err(|error| error.message)?;
     app.manage(Arc::new(store));
     Ok(())
 }
@@ -165,7 +202,10 @@ fn guard(webview: &Webview) -> Answer<()> {
     if webview.label() == MAIN_WINDOW {
         Ok(())
     } else {
-        Err(PluginError::new("NativeFailure", "This page cannot use the app plugins."))
+        Err(PluginError::new(
+            "NativeFailure",
+            "This page cannot use the app plugins.",
+        ))
     }
 }
 
@@ -295,7 +335,8 @@ async fn select_deployment(
 
 #[tauri::command(rename_all = "camelCase")]
 async fn remove_deployment(webview: Webview, store: StoreState<'_>, id: String) -> Answer<()> {
-    run(webview, &store, move |store| store.remove(&id)).await
+    let app = webview.app_handle().clone();
+    run(webview, &store, move |store| store.remove(&app, &id)).await
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -382,6 +423,73 @@ async fn set_session(
     .await
 }
 
+#[tauri::command(rename_all = "camelCase")]
+async fn browser_open(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: String,
+    url: String,
+    probe: Option<browser::Probe>,
+) -> Answer<()> {
+    let app = webview.app_handle().clone();
+    run(webview, &store, move |store| {
+        // The plugin reads the deployment domain from its own saved list.
+        let deployment = store.deployment(&id)?;
+        browser::open(&app, store, deployment, url, probe, None)
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn browser_close(webview: Webview, store: StoreState<'_>) -> Answer<()> {
+    let app = webview.app_handle().clone();
+    run(webview, &store, move |store| {
+        browser::close(&app, store);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn browser_parse_sign_in_link(
+    webview: Webview,
+    store: StoreState<'_>,
+    link: String,
+) -> Answer<Value> {
+    run(webview, &store, move |store| {
+        let (entries, link) = store.sign_in_targets(link)?;
+        let host = url::Url::parse(&link.url)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned))
+            .unwrap_or_default();
+        let ids: Vec<String> = entries.into_iter().map(|item| item.id).collect();
+        Ok(json!({ "ids": ids, "host": host }))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn browser_sign_in(
+    webview: Webview,
+    store: StoreState<'_>,
+    link: String,
+    id: String,
+) -> Answer<()> {
+    let app = webview.app_handle().clone();
+    run(webview, &store, move |store| {
+        // Check the link again. The first check was for the confirmation text only.
+        let (entries, link) = store.sign_in_targets(link)?;
+        // The user selected the entry. It must belong to the deployment of the link.
+        let deployment = entries
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or(EnrollmentError::InvalidSignInLink)?;
+        let url = link.url.clone();
+        browser::open(&app, store, deployment, url, None, Some(link))
+    })
+    .await
+}
+
 #[derive(Serialize)]
 struct HttpReply {
     status: u16,
@@ -416,7 +524,9 @@ async fn http_request(
         for (name, value) in &headers {
             request = request.header(name, value);
         }
-        let request = request.body(body.unwrap_or_default()).map_err(|_| invalid())?;
+        let request = request
+            .body(body.unwrap_or_default())
+            .map_err(|_| invalid())?;
         let mut response = store
             .http
             .run(request)
@@ -456,5 +566,9 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         get_session,
         set_session,
         http_request,
+        browser_open,
+        browser_close,
+        browser_parse_sign_in_link,
+        browser_sign_in,
     ]
 }

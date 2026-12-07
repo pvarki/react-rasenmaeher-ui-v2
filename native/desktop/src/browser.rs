@@ -1,0 +1,528 @@
+//! `DeploymentBrowser`: deployment pages in a second window.
+//!
+//! The window has the client certificate of the deployment and its own website
+//! data folder. It has no bridge to the plugins: the commands answer the main
+//! window only. While the deployment window is open, the main window is hidden.
+
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex, mpsc},
+    time::Duration,
+};
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use enrollment_core::{Deployment, EnrollmentError, SignInLink, confirm_probe, is_deployment_url};
+use serde::Deserialize;
+use serde_json::json;
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+    webview::{Cookie, NewWindowResponse, PageLoadEvent, PlatformWebview, cookie::SameSite},
+};
+use webview2_com::{
+    ClientCertificateRequestedEventHandler, ExecuteScriptCompletedHandler,
+    Microsoft::Web::WebView2::Win32::ICoreWebView2_5, take_pwstr,
+};
+use windows_core::{HSTRING, Interface, PWSTR};
+
+use crate::{Answer, MAIN_WINDOW, PluginError, Store, wide};
+
+/// The label of the deployment window.
+pub const WINDOW: &str = "deployment";
+/// The event that the main window gets when the user closes the deployment window.
+pub const CLOSED_EVENT: &str = "deployment-browser-closed";
+
+/// Schemes that never leave the app.
+const LOCAL_SCHEMES: [&str; 8] = [
+    "about",
+    "blob",
+    "content",
+    "data",
+    "file",
+    "intent",
+    "javascript",
+    "vbscript",
+];
+
+/// A page that shows which identity the server sees, and the values that it must show.
+#[derive(Deserialize)]
+pub struct Probe {
+    url: String,
+    expect: HashMap<String, String>,
+}
+
+struct Flow {
+    id: String,
+    origin: String,
+    entry: Url,
+    probe: Option<(Url, HashMap<String, String>)>,
+    sign_in: Option<SignInLink>,
+    /// The server confirmed the identity, or no probe was necessary.
+    verified: bool,
+    shown: bool,
+    /// The plugin closes the window. The window sends no "closed" event.
+    closed: bool,
+    ready: Option<mpsc::Sender<Answer<()>>>,
+}
+
+impl Flow {
+    fn permits(&self, url: &Url) -> bool {
+        is_deployment_url(self.origin.clone(), url.to_string())
+    }
+
+    fn finish(&mut self, answer: Answer<()>) {
+        if let Some(ready) = self.ready.take() {
+            let _ = ready.send(answer);
+        }
+    }
+}
+
+type Shared = Arc<Mutex<Flow>>;
+
+/// The open deployment window, if there is one.
+#[derive(Default)]
+pub struct Browser(Mutex<Option<Shared>>);
+
+fn identity_failed() -> PluginError {
+    PluginError::new(
+        "IdentityFailed",
+        "The deployment did not confirm the identity of this device.",
+    )
+}
+
+fn invalid_url() -> PluginError {
+    PluginError::new("InvalidUrl", "The URL is not inside the deployment domain.")
+}
+
+fn label(deployment: &Deployment) -> String {
+    if deployment.name.is_empty() {
+        Url::parse(&deployment.origin)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned))
+            .unwrap_or_else(|| deployment.origin.clone())
+    } else {
+        deployment.name.clone()
+    }
+}
+
+/// The website data folder of a deployment.
+pub fn data_directory(store: &Store, id: &str) -> PathBuf {
+    store.web.join(id)
+}
+
+/// Open the deployment window. Return when the first deployment page is visible.
+pub fn open(
+    app: &AppHandle,
+    store: &Store,
+    deployment: Deployment,
+    entry: String,
+    probe: Option<Probe>,
+    sign_in: Option<SignInLink>,
+) -> Answer<()> {
+    let leaf = store
+        .identity(&deployment.id)?
+        .credentials()
+        .ok()
+        .and_then(|credentials| credentials.certificate_chain.into_iter().next())
+        .ok_or(EnrollmentError::KeyUnavailable)?;
+    let permits = |url: &str| is_deployment_url(deployment.origin.clone(), url.into());
+    if !permits(&entry) || probe.as_ref().is_some_and(|probe| !permits(&probe.url)) {
+        return Err(invalid_url());
+    }
+    let entry = Url::parse(&entry).map_err(|_| invalid_url())?;
+    let probe = probe
+        .map(|probe| Ok((Url::parse(&probe.url)?, probe.expect)))
+        .transpose()
+        .map_err(|_: url::ParseError| invalid_url())?;
+    let first = probe.as_ref().map_or(&entry, |(url, _)| url).clone();
+    let domain = Url::parse(&deployment.origin)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .ok_or_else(invalid_url)?;
+
+    close(app, store);
+    // The old window closes on the event loop. The new window needs its label.
+    for _ in 0..50 {
+        if app.get_webview_window(WINDOW).is_none() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let (ready, answer) = mpsc::channel();
+    let flow = Arc::new(Mutex::new(Flow {
+        id: deployment.id.clone(),
+        origin: deployment.origin.clone(),
+        entry,
+        verified: probe.is_none(),
+        probe,
+        sign_in,
+        shown: false,
+        closed: false,
+        ready: Some(ready),
+    }));
+    *store
+        .browser
+        .0
+        .lock()
+        .map_err(|_| EnrollmentError::NativeFailure)? = Some(flow.clone());
+
+    let native = |_| PluginError::from(EnrollmentError::NativeFailure);
+    let main = app
+        .get_webview_window(MAIN_WINDOW)
+        .ok_or(EnrollmentError::NativeFailure)?;
+    let scale = main.scale_factor().map_err(native)?;
+    let size: LogicalSize<f64> = main.inner_size().map_err(native)?.to_logical(scale);
+    let position: LogicalPosition<f64> = main.outer_position().map_err(native)?.to_logical(scale);
+    let maximized = main.is_maximized().unwrap_or(false);
+
+    let window = WebviewWindowBuilder::new(
+        app,
+        WINDOW,
+        WebviewUrl::External(
+            "about:blank"
+                .parse()
+                .map_err(|_| EnrollmentError::NativeFailure)?,
+        ),
+    )
+    .title(label(&deployment))
+    .inner_size(size.width, size.height)
+    .position(position.x, position.y)
+    .min_inner_size(800.0, 600.0)
+    .maximized(maximized)
+    .visible(false)
+    .data_directory(data_directory(store, &deployment.id))
+    .on_navigation({
+        let (app, flow) = (app.clone(), flow.clone());
+        move |url| navigation(&app, &flow, url)
+    })
+    .on_new_window({
+        let (app, flow) = (app.clone(), flow.clone());
+        move |url, _| {
+            new_window(&app, &flow, url);
+            NewWindowResponse::Deny
+        }
+    })
+    .on_page_load({
+        let (app, flow) = (app.clone(), flow.clone());
+        move |window, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                page_loaded(&app, &flow, &window, payload.url().clone());
+            }
+        }
+    })
+    .build()
+    .map_err(native)?;
+
+    window.on_window_event({
+        let (app, flow) = (app.clone(), flow.clone());
+        move |event| {
+            if let WindowEvent::Destroyed = event {
+                destroyed(&app, &flow);
+            }
+        }
+    });
+    window
+        .with_webview({
+            let origin = deployment.origin.clone();
+            move |webview| {
+                // Without the handler, WebView2 asks the user to pick a certificate.
+                let _ = unsafe { select_certificate(&webview, leaf, origin) };
+            }
+        })
+        .map_err(native)?;
+    // This browser always has the certificate, so the deployment must not show its
+    // sign-in handoff page here.
+    window
+        .set_cookie(
+            Cookie::build(("od_skip_handoff", "1"))
+                .domain(domain)
+                .path("/")
+                .secure(true)
+                .same_site(SameSite::Lax)
+                .build(),
+        )
+        .map_err(native)?;
+    window.navigate(first).map_err(native)?;
+
+    match answer.recv_timeout(Duration::from_secs(120)) {
+        Ok(answer) => answer,
+        Err(_) => {
+            close(app, store);
+            Err(PluginError::new(
+                "NetworkError",
+                "The deployment did not answer.",
+            ))
+        }
+    }
+}
+
+/// Close the deployment window. This sends no "closed" event.
+pub fn close(app: &AppHandle, store: &Store) {
+    let flow = store
+        .browser
+        .0
+        .lock()
+        .ok()
+        .and_then(|mut current| current.take());
+    if let Some(flow) = flow {
+        shut(app, &flow, None);
+    }
+}
+
+/// Close the window if it shows this deployment.
+pub fn close_for(app: &AppHandle, store: &Store, id: &str) {
+    let open = store.browser.0.lock().ok().and_then(|current| {
+        current
+            .as_ref()
+            .and_then(|flow| Some(flow.lock().ok()?.id == id))
+    });
+    if open == Some(true) {
+        close(app, store);
+    }
+}
+
+/// Mark the flow closed, show the main window and destroy the deployment window.
+/// With a reason, tell the web UI.
+fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>) {
+    let id = {
+        let Ok(mut flow) = flow.lock() else { return };
+        if flow.closed {
+            return;
+        }
+        flow.closed = true;
+        flow.finish(Err(identity_failed()));
+        flow.id.clone()
+    };
+    if let Some(store) = app.try_state::<Arc<Store>>()
+        && let Ok(mut current) = store.browser.0.lock()
+        && current.as_ref().is_some_and(|open| Arc::ptr_eq(open, flow))
+    {
+        *current = None;
+    }
+    if let Some(main) = app.get_webview_window(MAIN_WINDOW) {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(reason) = reason {
+        let _ = app.emit_to(
+            MAIN_WINDOW,
+            CLOSED_EVENT,
+            json!({ "id": id, "reason": reason }),
+        );
+    }
+    // The window may be inside one of its own callbacks. Destroy it after them.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Some(window) = app.get_webview_window(WINDOW) {
+            let _ = window.destroy();
+        }
+    });
+}
+
+fn fail(app: &AppHandle, flow: &Shared) {
+    shut(app, flow, None);
+}
+
+/// The user closed the window: open the deployment list.
+fn destroyed(app: &AppHandle, flow: &Shared) {
+    shut(app, flow, Some("deployments"));
+}
+
+fn navigation(app: &AppHandle, flow: &Shared, url: &Url) -> bool {
+    if url.as_str() == "about:blank" {
+        return true;
+    }
+    let Ok(state) = flow.lock() else {
+        return false;
+    };
+    if state.closed {
+        return false;
+    }
+    if let Some(link) = &state.sign_in {
+        // Stop at the client's redirect URI or where the sign-in leaves the deployment.
+        let leaves = url.as_str().starts_with(&link.redirect_uri) || !state.permits(url);
+        if leaves {
+            drop(state);
+            open_external(url);
+            shut(app, flow, Some("signInEnd"));
+        }
+        return !leaves;
+    }
+    let probe = state.probe.as_ref().is_some_and(|(probe, _)| probe == url);
+    if state.permits(url) && (state.verified || probe) {
+        return true;
+    }
+    if state.verified {
+        // Web links and app links such as tak:// open in the default app.
+        drop(state);
+        open_external(url);
+    } else {
+        drop(state);
+        fail(app, flow);
+    }
+    false
+}
+
+/// `window.open` and `target="_blank"`: deployment pages load in this window.
+fn new_window(app: &AppHandle, flow: &Shared, url: Url) {
+    let navigate = {
+        let Ok(state) = flow.lock() else { return };
+        if state.closed || !state.verified {
+            return;
+        }
+        state.permits(&url) && state.sign_in.is_none()
+    };
+    if !navigate {
+        open_external(&url);
+    } else if let Some(window) = app.get_webview_window(WINDOW) {
+        let _ = window.navigate(url);
+    }
+}
+
+fn page_loaded(app: &AppHandle, flow: &Shared, window: &WebviewWindow, url: Url) {
+    let Ok(mut state) = flow.lock() else { return };
+    if state.closed {
+        return;
+    }
+    if !state.verified {
+        let Some((probe, expect)) = state.probe.clone() else {
+            return;
+        };
+        if probe != url {
+            return;
+        }
+        drop(state);
+        read_probe(app, flow, window, expect);
+        return;
+    }
+    let probe = state.probe.as_ref().is_some_and(|(probe, _)| *probe == url);
+    if !state.shown && !probe && state.permits(&url) {
+        state.shown = true;
+        state.finish(Ok(()));
+        drop(state);
+        let _ = window.show();
+        let _ = window.set_focus();
+        if let Some(main) = app.get_webview_window(MAIN_WINDOW) {
+            let _ = main.hide();
+        }
+    }
+}
+
+/// Read the probe page text and compare it with the expected values.
+fn read_probe(
+    app: &AppHandle,
+    flow: &Shared,
+    window: &WebviewWindow,
+    expect: HashMap<String, String>,
+) {
+    let failed = (app.clone(), flow.clone());
+    let (app, flow, window) = (app.clone(), flow.clone(), window.clone());
+    let read = window.clone().with_webview(move |webview| {
+        let handler = ExecuteScriptCompletedHandler::create(Box::new({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |status, result| {
+                let text = status
+                    .ok()
+                    .and_then(|()| serde_json::from_str::<String>(&result).ok());
+                let entry = match flow.lock() {
+                    Ok(mut state) if !state.closed => match text {
+                        Some(text) if confirm_probe(expect.clone(), text.as_bytes().to_vec()) => {
+                            state.verified = true;
+                            Some(state.entry.clone())
+                        }
+                        _ => None,
+                    },
+                    _ => return Ok(()),
+                };
+                match entry {
+                    Some(entry) => {
+                        let _ = window.navigate(entry);
+                    }
+                    None => fail(&app, &flow),
+                }
+                Ok(())
+            }
+        }));
+        let started = unsafe {
+            webview.controller().CoreWebView2().and_then(|core| {
+                core.ExecuteScript(
+                    &HSTRING::from("document.body?.innerText.slice(0, 4097) ?? ''"),
+                    &handler,
+                )
+            })
+        };
+        if started.is_err() {
+            fail(&app, &flow);
+        }
+    });
+    if read.is_err() {
+        fail(&failed.0, &failed.1);
+    }
+}
+
+/// Give the deployment certificate to the deployment hosts, and no certificate to
+/// other hosts.
+unsafe fn select_certificate(
+    webview: &PlatformWebview,
+    leaf: Vec<u8>,
+    origin: String,
+) -> windows_core::Result<()> {
+    let core: ICoreWebView2_5 = unsafe { webview.controller().CoreWebView2()? }.cast()?;
+    let handler = ClientCertificateRequestedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        unsafe {
+            let mut host = PWSTR::null();
+            args.Host(&mut host)?;
+            let host = take_pwstr(host);
+            let mut port = 0;
+            args.Port(&mut port)?;
+            // Services such as CryptPad have their own mTLS hosts and need the certificate too.
+            if is_deployment_url(origin.clone(), format!("https://{host}:{port}/")) {
+                let certificates = args.MutuallyTrustedCertificates()?;
+                let mut count = 0;
+                certificates.Count(&mut count)?;
+                for index in 0..count {
+                    let certificate = certificates.GetValueAtIndex(index)?;
+                    let mut pem = PWSTR::null();
+                    certificate.ToPemEncoding(&mut pem)?;
+                    if pem_der(&take_pwstr(pem)).as_deref() == Some(leaf.as_slice()) {
+                        args.SetSelectedCertificate(&certificate)?;
+                        break;
+                    }
+                }
+            }
+            // With no selected certificate, the request continues without one.
+            args.SetHandled(true)
+        }
+    }));
+    let mut token = 0;
+    unsafe { core.add_ClientCertificateRequested(&handler, &mut token) }
+}
+
+fn pem_der(pem: &str) -> Option<Vec<u8>> {
+    let body: String = pem
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect();
+    STANDARD.decode(body.trim()).ok()
+}
+
+/// Open a link outside the app with the default handler.
+fn open_external(url: &Url) {
+    if LOCAL_SCHEMES.contains(&url.scheme()) || url.scheme().starts_with("ms-") {
+        return;
+    }
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let (verb, target) = (wide("open"), wide(url.as_str()));
+    unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
