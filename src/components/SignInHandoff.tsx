@@ -18,8 +18,9 @@ import { deploymentLabel } from "@/lib/native";
 interface Request {
   link: string;
   deployment: string;
-  callsign: string;
   host: string;
+  /** The enrolled entries of the deployment. A device can have several. */
+  identities: { id: string; callsign: string }[];
 }
 
 /**
@@ -34,22 +35,30 @@ export function SignInHandoff() {
   useEffect(() => {
     const receive = async (link: string) => {
       try {
-        const { id, host } = await DeploymentBrowser.parseSignInLink({ link });
+        const { ids, host } = await DeploymentBrowser.parseSignInLink({ link });
         await DeploymentBrowser.close();
-        const [{ deployments }, status] = await Promise.all([
-          DeviceIdentity.listDeployments(),
-          DeviceIdentity.status({ id }),
-        ]);
-        const deployment = deployments.find((item) => item.id === id);
-        if (!deployment || status.phase !== "ready" || !status.commonName) {
+        const { deployments } = await DeviceIdentity.listDeployments();
+        const deployment = deployments.find((item) => ids.includes(item.id));
+        const statuses = await Promise.all(
+          ids.map(async (id) => ({
+            id,
+            status: await DeviceIdentity.status({ id }),
+          })),
+        );
+        const identities = statuses.flatMap(({ id, status }) =>
+          status.phase === "ready" && status.commonName
+            ? [{ id, callsign: status.commonName }]
+            : [],
+        );
+        if (!deployment || identities.length === 0) {
           toast.error(t("native.signIn.notEnrolled"));
           return;
         }
         setRequest({
           link,
           deployment: deploymentLabel(deployment),
-          callsign: status.commonName,
           host,
+          identities,
         });
       } catch {
         toast.error(t("native.signIn.invalid"));
@@ -64,11 +73,12 @@ export function SignInHandoff() {
     };
   }, [t]);
 
-  const confirm = () => {
+  const confirm = (id: string) => {
     if (!request) return;
     setRequest(undefined);
     DeploymentBrowser.signIn({
       link: request.link,
+      id,
       barLabel: t("native.deployments.title"),
     }).catch(() => toast.error(t("native.signIn.invalid")));
   };
@@ -82,14 +92,19 @@ export function SignInHandoff() {
         <AlertDialogHeader>
           <AlertDialogTitle>{t("native.signIn.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("native.signIn.description", { ...request })}
+            {t("native.signIn.description", {
+              host: request?.host,
+              deployment: request?.deployment,
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={confirm}>
-            {t("native.signIn.confirm")}
-          </AlertDialogAction>
+          {request?.identities.map(({ id, callsign }) => (
+            <AlertDialogAction key={id} onClick={() => confirm(id)}>
+              {t("native.signIn.confirm", { callsign })}
+            </AlertDialogAction>
+          ))}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

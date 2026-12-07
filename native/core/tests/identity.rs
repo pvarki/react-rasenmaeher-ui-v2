@@ -17,7 +17,7 @@ const FIRST: &str = "a9c0ffa8-e45c-4b36-9304-dd912ff2d396";
 const SECOND: &str = "b9c0ffa8-e45c-4b36-9304-dd912ff2d396";
 
 #[test]
-fn catalog_selects_the_saved_deployment_for_a_known_origin() {
+fn catalog_keeps_several_entries_for_one_deployment() {
     let store = Store::default();
     let catalog = ProfileCatalog::new(Box::new(store.clone()));
     catalog.add(ORIGIN.into(), FIRST.into()).unwrap();
@@ -25,14 +25,18 @@ fn catalog_selects_the_saved_deployment_for_a_known_origin() {
         .add("https://OTHER.example.org/".into(), SECOND.into())
         .unwrap();
     assert_eq!(two.selected.as_deref(), Some(SECOND));
-    assert_eq!(two.deployments[0].color, 0xCC6677);
-    assert_eq!(two.deployments[1].color, 0x332288);
-    // The same origin with a new id does not make a second deployment.
+    assert_eq!(two.deployments[0].color, 0xAA4499);
+    assert_eq!(two.deployments[1].color, 0x999933);
+    // The same origin with a new id is a second identity, with its own colour.
+    let third = "c9c0ffa8-e45c-4b36-9304-dd912ff2d396";
     let again = ProfileCatalog::new(Box::new(store))
-        .add(ORIGIN.into(), "c9c0ffa8-e45c-4b36-9304-dd912ff2d396".into())
+        .add(ORIGIN.into(), third.into())
         .unwrap();
-    assert_eq!(again.selected.as_deref(), Some(FIRST));
-    assert_eq!(again.deployments.len(), 2);
+    assert_eq!(again.selected.as_deref(), Some(third));
+    assert_eq!(again.deployments.len(), 3);
+    assert_eq!(again.deployments[2].color, 0x44AA99);
+    assert!(catalog.add(ORIGIN.into(), third.into()).is_err());
+    catalog.remove(third.into()).unwrap();
     let named = catalog
         .rename(SECOND.into(), "lively-otter".into())
         .unwrap();

@@ -3,6 +3,7 @@ import { apiUrl } from "./api";
 import {
   allDeployments,
   deploymentOrigin,
+  identityStatus,
   loadNativeState,
   restartAt,
   selectedDeployment,
@@ -76,7 +77,15 @@ async function enroll({ code, codeType, callsign }: Request) {
     (reply) => reply.text(),
   );
 
-  const { id } = await DeviceIdentity.addDeployment({ origin });
+  // Continue the selected entry when it is an enrollment of this deployment
+  // that is not complete. Otherwise add an entry: one deployment can have
+  // several, for example an administrator and a user.
+  await loadNativeState();
+  const current = selectedDeployment();
+  const id =
+    current?.origin === origin && identityStatus().phase !== "ready"
+      ? current.id
+      : (await DeviceIdentity.addDeployment({ origin })).id;
   await loadNativeState();
   // The session in memory must be the session of this deployment.
   await loadSession();
@@ -272,16 +281,19 @@ export async function installCertificate(): Promise<boolean> {
 }
 
 /**
- * Go to the deployment of an invite. One deployment has one enrollment, so
- * an invite for a saved deployment continues the saved enrollment.
+ * Go to the deployment of an invite. An enrollment of that deployment that
+ * is not complete continues. A complete enrollment stays, and the invite
+ * starts one more identity for the same deployment.
  */
 export async function openInvite(invite: {
   origin: string;
   code: string;
   guidesOff: boolean;
 }): Promise<void> {
-  const saved = allDeployments().find((item) => item.origin === invite.origin);
-  if (saved) {
+  for (const saved of allDeployments()) {
+    if (saved.origin !== invite.origin) continue;
+    const { phase } = await DeviceIdentity.status({ id: saved.id });
+    if (phase === "ready") continue;
     await DeviceIdentity.selectDeployment({ id: saved.id });
     setDraftOrigin(null);
     restartAt("/");

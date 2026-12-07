@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{EnrollmentError, StateStorage, invite::deployment_origin};
 
-/// Paul Tol's muted colour scheme, as RGB values.
+/// Paul Tol's muted colour scheme in reverse order, as RGB values.
 const MUTED: [u32; 9] = [
-    0xCC6677, 0x332288, 0xDDCC77, 0x117733, 0x88CCEE, 0x882255, 0x44AA99, 0x999933, 0xAA4499,
+    0xAA4499, 0x999933, 0x44AA99, 0x882255, 0x88CCEE, 0x117733, 0xDDCC77, 0x332288, 0xCC6677,
 ];
 
 #[derive(Clone, Deserialize, Serialize, uniffi::Record)]
@@ -51,17 +51,14 @@ impl ProfileCatalog {
         self.load()
     }
 
+    /// Add an entry and select it. One deployment can have several entries: a
+    /// device can hold an administrator and a user of the same deployment.
     pub fn add(&self, origin: String, id: String) -> Result<DeploymentList, EnrollmentError> {
         let origin = deployment_origin(&origin)?;
         if !is_profile_id(&id) {
             return Err(EnrollmentError::StorageUnavailable);
         }
         self.update(|list| {
-            // A second request for the same deployment selects the saved one.
-            if let Some(saved) = list.deployments.iter().find(|item| item.origin == origin) {
-                list.selected = Some(saved.id.clone());
-                return Ok(());
-            }
             if list.deployments.iter().any(|item| item.id == id) {
                 return Err(EnrollmentError::StorageUnavailable);
             }
@@ -124,12 +121,10 @@ impl ProfileCatalog {
             }
         }
         let mut ids = std::collections::HashSet::new();
-        let mut origins = std::collections::HashSet::new();
         for item in &list.deployments {
             if !is_profile_id(&item.id)
                 || deployment_origin(&item.origin).as_ref().ok() != Some(&item.origin)
                 || !ids.insert(item.id.as_str())
-                || !origins.insert(item.origin.as_str())
             {
                 return Err(EnrollmentError::StorageUnavailable);
             }
