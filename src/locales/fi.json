@@ -1047,7 +1047,7 @@
       "delete": "Poista paikan {{slot}} avain",
       "deleteTitle": "Poistetaanko paikan {{slot}} avain?",
       "deleteDescription": "Mikään tämän laitteen palvelinympäristö ei käytä tätä avainta. Jos jokin palvelinympäristö käyttää sitä vielä muualla, sillä ei voi enää kirjautua. Tätä ei voi perua.",
-      "overwrite": "Tämä turva-avain ei osaa poistaa avaimia, joten sovellus kirjoittaa vanhan avaimen päälle uuden. Paikka vapautuu sen jälkeen.",
+      "overwrite": "Sovellus kirjoittaa vanhan avaimen päälle uuden, joten vanha avain häviää ja paikka vapautuu.",
       "confirmDelete": "Poista",
       "deleted": "Avain poistettiin.",
       "deleteFailed": "Sovellus ei voinut poistaa avainta. Tarkista PIN ja yritä uudelleen."
