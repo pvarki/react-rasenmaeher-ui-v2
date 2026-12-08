@@ -6,9 +6,10 @@
 //! through its PKCS#11 URI, so p11-kit must list ykcs11: the app adds a module
 //! file for the user.
 //!
-//! Key generation needs the PIV management key. The prototype knows the
-//! default key only. Each signature needs the PIV PIN of the user, which the
-//! app asks for and does not keep.
+//! Key generation needs the PIV management key: the default key, or a key that
+//! the card keeps behind the PIN, as Yubico Authenticator sets it up. ykcs11
+//! reads that key itself when the SO logs in with the PIN. Signatures need the
+//! PIN. The app asks for it, and keeps it only while the card session is open.
 
 use std::{
     fs,
@@ -33,7 +34,7 @@ const MODULE: &str = "libykcs11.so.2";
 /// The ykcs11 ids of the retired key slots 82 to 95.
 const RETIRED: std::ops::RangeInclusive<u8> = 5..=24;
 /// The default PIV management key, the SO PIN of ykcs11.
-// shortcut: the default management key only, ask for the key or read a PIN-protected key before a release.
+// shortcut: a custom management key without PIN protection is not supported, ask for it if users need that.
 const MANAGEMENT_KEY: &str = "010203040506070801020304050607080102030405060708";
 
 static CONTEXT: OnceLock<Option<Pkcs11>> = OnceLock::new();
@@ -83,6 +84,9 @@ pub struct Card {
     session: Session,
     serial: String,
     user: bool,
+    /// The PIN the user gave in this session. A refused PIN is dropped, so the
+    /// app never tries it again: the card locks after a few wrong tries.
+    pin: Option<String>,
 }
 
 /// Run work with the card. A failure closes the session, so the next call
@@ -123,6 +127,7 @@ impl Card {
             session,
             serial,
             user: false,
+            pin: None,
         })
     }
 
@@ -142,7 +147,20 @@ impl Card {
         }
     }
 
-    /// Run work as the SO, with the management key.
+    /// Log in with the PIN, asking the user for it if this session has none.
+    fn login_with_pin(&mut self, kind: UserType) -> Result<(), EnrollmentError> {
+        let pin = match self.pin.take() {
+            Some(pin) => pin,
+            None => pin::ask("Enter the PIN of your security key.")
+                .ok_or(EnrollmentError::KeyUnavailable)?,
+        };
+        self.login(kind, &pin)?;
+        self.pin = Some(pin);
+        Ok(())
+    }
+
+    /// Run work as the SO: with the default management key, or else with the
+    /// PIN, which unlocks the management key that the card keeps.
     fn as_officer<T>(
         &mut self,
         work: impl FnOnce(&Session) -> Result<T, EnrollmentError>,
@@ -151,8 +169,9 @@ impl Card {
             let _ = self.session.logout();
             self.user = false;
         }
-        self.login(UserType::So, MANAGEMENT_KEY)
-            .map_err(unavailable)?;
+        if self.login(UserType::So, MANAGEMENT_KEY).is_err() {
+            self.login_with_pin(UserType::So).map_err(unavailable)?;
+        }
         let result = work(&self.session);
         let _ = self.session.logout();
         result
@@ -194,9 +213,7 @@ impl Card {
     pub fn sign(&mut self, slot: &Slot, message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
         self.check(slot)?;
         if !self.user {
-            let pin = pin::ask("Enter the PIN of your security key to sign in to the deployment.")
-                .ok_or(EnrollmentError::KeyUnavailable)?;
-            self.login(UserType::User, &pin)?;
+            self.login_with_pin(UserType::User)?;
             self.user = true;
         }
         p11::sign(&self.session, &[slot.id], message)
