@@ -14,6 +14,11 @@ serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 
+# The test door of debug builds draws a window into a picture.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", features = ["exception"] }
+objc2-foundation = "0.3"
+
 [profile.release]
 lto = true
 codegen-units = 1
