@@ -7,6 +7,7 @@ use enrollment_core::{EnrollmentError, is_deployment_url};
 use webkit2gtk::{
     AuthenticationRequest, AuthenticationRequestExt, AuthenticationScheme, CookieManagerExt,
     Credential, CredentialPersistence, WebView, WebViewExt, WebsiteDataManagerExt,
+    WebsiteDataManagerExtManual, WebsiteDataTypes,
     gio::{self, prelude::*},
     glib::{self, translate::ToGlibPtr},
 };
@@ -87,6 +88,19 @@ pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: S
 /// Set the cookie that tells the deployment to show no sign-in handoff page, for
 /// all hosts of the domain. Tauri's cookie call drops the dot at the start of
 /// the domain, so the cookie would reach one host only.
+/// Delete the cookies, storage and caches of the deployment, so its sites and
+/// Keycloak forget the sign-in. The windows of one deployment share this data.
+pub fn clear_session(webview: &WebView) {
+    if let Some(manager) = webview.website_data_manager() {
+        manager.clear(
+            WebsiteDataTypes::ALL,
+            glib::TimeSpan(0),
+            None::<&gio::Cancellable>,
+            |_| {},
+        );
+    }
+}
+
 pub fn skip_handoff(webview: &WebView, domain: &str, done: mpsc::Sender<()>) {
     let Some(cookies) = webview
         .website_data_manager()

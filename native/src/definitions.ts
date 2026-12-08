@@ -25,6 +25,8 @@ export interface IdentityStatus {
   keySecurity?: KeySecurity;
   /** Epoch milliseconds. Set when the phase is "ready". */
   notAfter?: number;
+  /** Desktop only: the security key that holds the device key is not plugged in. */
+  keyMissing?: boolean;
 }
 
 /**
