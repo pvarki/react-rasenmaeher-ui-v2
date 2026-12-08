@@ -10,7 +10,6 @@
 //! Enclave on macOS does not: the keys cannot leave the TPM of this computer.
 
 use std::{
-    fmt::Write as _,
     fs,
     io::Write as _,
     os::unix::fs::OpenOptionsExt,
@@ -19,21 +18,20 @@ use std::{
 };
 
 use cryptoki::{
-    context::{CInitializeArgs, Pkcs11},
+    context::Pkcs11,
     error::{Error, RvError},
     mechanism::{
         Mechanism, MechanismType,
         rsa::{PkcsMgfType, PkcsOaepParams, PkcsOaepSource},
     },
-    object::{Attribute, AttributeType, ObjectClass, ObjectHandle},
+    object::{Attribute, AttributeType, ObjectClass},
     session::{Session, UserType},
     slot::Slot,
     types::AuthPin,
 };
 use enrollment_core::{EnrollmentError, KeyAlgorithm};
-use ring::rand::{SecureRandom, SystemRandom};
 
-use crate::der::{der, der_integer};
+use crate::p11::{self, hex, random, unavailable};
 
 /// The tpm2-pkcs11 library. p11-kit also gives it to the WebKit network process.
 const MODULE: &str = "libtpm2_pkcs11.so.1";
@@ -41,14 +39,6 @@ const MODULE: &str = "libtpm2_pkcs11.so.1";
 const PIN_FILE: &str = "token.pin";
 /// The key that protects the state files.
 pub const STATE_KEY: &str = "opendefence-state";
-/// The DER OID of the P-384 curve.
-const P384: [u8; 7] = [0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22];
-/// The DigestInfo prefix of a SHA-384 digest, for RSA PKCS#1 v1.5 signatures.
-const SHA384_INFO: [u8; 19] = [
-    0x30, 0x41, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02, 0x05,
-    0x00, 0x04, 0x30,
-];
-
 static CONTEXT: OnceLock<Option<Pkcs11>> = OnceLock::new();
 static DIRECTORY: OnceLock<PathBuf> = OnceLock::new();
 /// One logged-in session for the whole app. Each new session loads the keys into
@@ -78,32 +68,9 @@ pub fn configure(directory: &Path) {
     let _ = DIRECTORY.set(directory.to_owned());
 }
 
-fn unavailable<T>(_: T) -> EnrollmentError {
-    EnrollmentError::HardwareUnavailable
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        let _ = write!(text, "{byte:02x}");
-        text
-    })
-}
-
-fn random(length: usize) -> Result<Vec<u8>, EnrollmentError> {
-    let mut bytes = vec![0; length];
-    SystemRandom::new()
-        .fill(&mut bytes)
-        .map_err(|_| EnrollmentError::NativeFailure)?;
-    Ok(bytes)
-}
-
 fn context() -> Result<&'static Pkcs11, EnrollmentError> {
     CONTEXT
-        .get_or_init(|| {
-            let context = Pkcs11::new(MODULE).ok()?;
-            context.initialize(CInitializeArgs::OsThreads).ok()?;
-            Some(context)
-        })
+        .get_or_init(|| p11::load(MODULE))
         .as_ref()
         .ok_or(EnrollmentError::HardwareUnavailable)
 }
@@ -187,34 +154,12 @@ impl Token {
         })
     }
 
-    /// The objects that have all these attributes. tpm2-pkcs11 1.9 can return
-    /// objects that do not match the template, so each one is checked again.
-    fn matching(&self, template: &[Attribute]) -> Result<Vec<ObjectHandle>, EnrollmentError> {
-        let types: Vec<AttributeType> = template.iter().map(Attribute::attribute_type).collect();
-        let objects = self
-            .session
-            .find_objects(template)
-            .map_err(|_| EnrollmentError::KeyUnavailable)?;
-        Ok(objects
-            .into_iter()
-            .filter(|object| {
-                self.session
-                    .get_attributes(*object, &types)
-                    .is_ok_and(|values| template.iter().all(|wanted| values.contains(wanted)))
-            })
-            .collect())
-    }
-
-    fn find(&self, class: ObjectClass, attribute: Attribute) -> Option<ObjectHandle> {
-        self.matching(&[Attribute::Class(class), attribute])
-            .ok()?
-            .into_iter()
-            .next()
-    }
-
-    fn private_key(&self, id: &[u8]) -> Result<ObjectHandle, EnrollmentError> {
-        self.find(ObjectClass::PRIVATE_KEY, Attribute::Id(id.to_vec()))
-            .ok_or(EnrollmentError::KeyUnavailable)
+    fn find(
+        &self,
+        class: ObjectClass,
+        attribute: Attribute,
+    ) -> Option<cryptoki::object::ObjectHandle> {
+        p11::find(&self.session, class, attribute)
     }
 
     /// Make a key pair with this label. Return its id.
@@ -230,39 +175,12 @@ impl Token {
             Attribute::Label(label.as_bytes().to_vec()),
             Attribute::Id(id.clone()),
         ];
-        let (mechanism, mut public) = match algorithm {
-            KeyAlgorithm::EcdsaP384 => (
-                Mechanism::EccKeyPairGen,
-                vec![Attribute::EcParams(P384.to_vec())],
-            ),
-            KeyAlgorithm::Rsa4096 | KeyAlgorithm::Rsa2048 => (
-                Mechanism::RsaPkcsKeyPairGen,
-                vec![
-                    Attribute::ModulusBits(
-                        if algorithm == KeyAlgorithm::Rsa4096 {
-                            4096
-                        } else {
-                            2048
-                        }
-                        .into(),
-                    ),
-                    Attribute::PublicExponent(vec![1, 0, 1]),
-                ],
-            ),
+        let usage = if decrypt {
+            Attribute::Decrypt(true)
+        } else {
+            Attribute::Sign(true)
         };
-        public.extend(common.clone());
-        // tpm2-pkcs11 sets the other usage attributes from the TPM key type.
-        let mut private = vec![
-            Attribute::Private(true),
-            Attribute::Sensitive(true),
-            Attribute::Extractable(false),
-            if decrypt {
-                Attribute::Decrypt(true)
-            } else {
-                Attribute::Sign(true)
-            },
-        ];
-        private.extend(common);
+        let (mechanism, public, private) = p11::key_pair(algorithm, &common, usage);
         let (_, key) = self
             .session
             .generate_key_pair(&mechanism, &public, &private)
@@ -286,67 +204,12 @@ impl Token {
 
     /// A PKCS#1 RSAPublicKey or an uncompressed EC point.
     pub fn public_key(&self, id: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
-        let key = self
-            .find(ObjectClass::PUBLIC_KEY, Attribute::Id(id.to_vec()))
-            .ok_or(EnrollmentError::KeyUnavailable)?;
-        let attributes = self
-            .session
-            .get_attributes(
-                key,
-                &[
-                    AttributeType::EcPoint,
-                    AttributeType::Modulus,
-                    AttributeType::PublicExponent,
-                ],
-            )
-            .map_err(|_| EnrollmentError::KeyUnavailable)?;
-        let (mut point, mut modulus, mut exponent) = (None, None, None);
-        for attribute in attributes {
-            match attribute {
-                Attribute::EcPoint(value) => point = Some(value),
-                Attribute::Modulus(value) => modulus = Some(value),
-                Attribute::PublicExponent(value) => exponent = Some(value),
-                _ => {}
-            }
-        }
-        if let (Some(n), Some(e)) = (modulus, exponent) {
-            return Ok(der(0x30, &[der_integer(&n), der_integer(&e)].concat()));
-        }
-        // CKA_EC_POINT is the 97-byte P-384 point in a DER OCTET STRING: 04 61 04 X Y.
-        let point = point.ok_or(EnrollmentError::KeyUnavailable)?;
-        match point.as_slice() {
-            [0x04, 0x61, rest @ ..] if rest.len() == 97 => Ok(rest.to_vec()),
-            _ => Err(EnrollmentError::KeyUnavailable),
-        }
+        p11::public_key(&self.session, id)
     }
 
-    /// Sign with SHA-384. Return an ASN.1 DER ECDSA signature or an RSA PKCS#1
-    /// v1.5 signature.
+    /// Sign with SHA-384.
     pub fn sign(&self, id: &[u8], message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
-        let key = self.private_key(id)?;
-        let digest = ring::digest::digest(&ring::digest::SHA384, message);
-        let rsa = self
-            .session
-            .get_attributes(key, &[AttributeType::KeyType])
-            .ok()
-            .and_then(|attributes| attributes.into_iter().next())
-            .is_some_and(|attribute| {
-                matches!(attribute, Attribute::KeyType(kind) if kind == cryptoki::object::KeyType::RSA)
-            });
-        if rsa {
-            let info = [&SHA384_INFO[..], digest.as_ref()].concat();
-            return self
-                .session
-                .sign(&Mechanism::RsaPkcs, key, &info)
-                .map_err(|_| EnrollmentError::KeyUnavailable);
-        }
-        let signature = self
-            .session
-            .sign(&Mechanism::Ecdsa, key, digest.as_ref())
-            .map_err(|_| EnrollmentError::KeyUnavailable)?;
-        // PKCS#11 returns r || s.
-        let (r, s) = signature.split_at(signature.len() / 2);
-        Ok(der(0x30, &[der_integer(r), der_integer(s)].concat()))
+        p11::sign(&self.session, id, message)
     }
 
     fn oaep() -> Mechanism<'static> {
@@ -385,7 +248,10 @@ impl Token {
 
     /// Remove every object with this label.
     pub fn remove(&self, label: &str) -> Result<(), EnrollmentError> {
-        for object in self.matching(&[Attribute::Label(label.as_bytes().to_vec())])? {
+        for object in p11::matching(
+            &self.session,
+            &[Attribute::Label(label.as_bytes().to_vec())],
+        )? {
             self.session
                 .destroy_object(object)
                 .map_err(|_| EnrollmentError::KeyUnavailable)?;
@@ -395,10 +261,7 @@ impl Token {
 
     /// The PKCS#11 URI of a private key, for the WebKit network process.
     pub fn key_uri(&self, id: &[u8]) -> String {
-        let id: String = id.iter().fold(String::new(), |mut text, byte| {
-            let _ = write!(text, "%{byte:02x}");
-            text
-        });
+        let id = p11::uri_id(id);
         format!(
             "pkcs11:token={};id={id};type=private?pin-value={}",
             self.label, self.pin
