@@ -1,4 +1,5 @@
-//! The client certificate of a deployment for the web views of its windows.
+//! The parts of a deployment window that need WebKit itself: the client
+//! certificate and the cookie for all hosts of the deployment.
 //!
 //! WKWebView asks its navigation delegate for a client certificate. The
 //! delegate of the web view library has no answer, so this module adds one to
@@ -10,10 +11,10 @@ use std::{
     cell::RefCell,
     collections::HashMap,
     ffi::{CStr, c_void},
-    sync::Once,
+    sync::{Once, mpsc},
 };
 
-use block2::Block;
+use block2::{Block, RcBlock};
 use enrollment_core::{EnrollmentError, is_deployment_url};
 use objc2::{
     ffi::class_addMethod,
@@ -23,7 +24,9 @@ use objc2::{
     sel,
 };
 use objc2_foundation::{
-    NSURLAuthenticationChallenge, NSURLAuthenticationMethodClientCertificate, NSURLCredential,
+    NSDictionary, NSHTTPCookie, NSHTTPCookieDomain, NSHTTPCookieName, NSHTTPCookiePath,
+    NSHTTPCookieSecure, NSHTTPCookieValue, NSString, NSURLAuthenticationChallenge,
+    NSURLAuthenticationMethodClientCertificate, NSURLCredential, ns_string,
 };
 
 use super::{enclave, keys};
@@ -142,4 +145,55 @@ unsafe fn attach_identity(
         let _: () = msg_send![webview, setNavigationDelegate: &*delegate];
     }
     Ok(())
+}
+
+/// Set the cookie that stops the sign-in handoff page, for the deployment
+/// domain and its subdomains. `done` gets a message when WebKit has the cookie.
+/// The cookie call of the web view library removes the dot at the start of a
+/// domain, and WebKit then gives the cookie to one host only.
+///
+/// # Safety
+/// `webview` must be a live `WKWebView`. Call this on the main thread.
+pub unsafe fn skip_handoff(webview: *mut c_void, domain: &str, done: mpsc::Sender<()>) {
+    let domain = NSString::from_str(&format!(".{domain}"));
+    let values: [&AnyObject; 5] = [
+        ns_string!("od_skip_handoff"),
+        ns_string!("1"),
+        &domain,
+        ns_string!("/"),
+        ns_string!("TRUE"),
+    ];
+    // SAFETY: the statics are constants of the Foundation framework.
+    let properties = unsafe {
+        NSDictionary::<NSString, AnyObject>::from_slices(
+            &[
+                NSHTTPCookieName,
+                NSHTTPCookieValue,
+                NSHTTPCookieDomain,
+                NSHTTPCookiePath,
+                NSHTTPCookieSecure,
+            ],
+            &values,
+        )
+    };
+    // SAFETY: the properties have the types that the cookie expects.
+    let Some(cookie) = (unsafe { NSHTTPCookie::cookieWithProperties(&properties) }) else {
+        return;
+    };
+    let finished = RcBlock::new(move || {
+        let _ = done.send(());
+    });
+    let set = objc2::exception::catch(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: the caller gives a live WKWebView, and the selectors exist.
+        unsafe {
+            let webview = &*webview.cast::<AnyObject>();
+            let configuration: Retained<AnyObject> = msg_send![webview, configuration];
+            let store: Retained<AnyObject> = msg_send![&*configuration, websiteDataStore];
+            let cookies: Retained<AnyObject> = msg_send![&*store, httpCookieStore];
+            let _: () = msg_send![&*cookies, setCookie: &*cookie, completionHandler: &*finished];
+        }
+    }));
+    if let Err(exception) = set {
+        eprintln!("The web view did not take the cookie: {exception:?}");
+    }
 }
