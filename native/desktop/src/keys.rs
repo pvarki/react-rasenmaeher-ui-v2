@@ -269,6 +269,11 @@ impl CngKeys {
     }
 }
 
+/// The keys of one deployment.
+pub fn provider(name: String) -> Box<dyn KeyProvider> {
+    Box::new(CngKeys { name })
+}
+
 impl KeyProvider for CngKeys {
     fn create(
         &self,

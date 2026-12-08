@@ -1,13 +1,16 @@
 # Desktop app
 
 This folder contains the Tauri shell of the OpenDefence desktop app. The app
-supports Windows 11 only.
+supports Windows 11 and macOS 14 or later.
 
 The shell loads the web UI bundle in one window. The web UI owns the
 enrollment sequence, as in the Android and iOS apps. The plugins of
 `@opendefence/native` are in `../native/desktop`.
 
 ## How the app works
+
+This section and the next two sections describe the app on Windows. The
+section "macOS" gives the differences on a Mac.
 
 - The start script sets the Capacitor platform to `desktop`. The web UI runs
   in app mode, and the plugins load `native/src/desktop.ts`.
@@ -59,6 +62,42 @@ is hidden while the deployment window is open.
   UI gives. The item and the window close button both show the main window
   again and send a "closed" event with the reason "deployments".
 
+## macOS
+
+The app has the same windows and the same sequence on a Mac. These items are
+different:
+
+- The app makes the private key in the Secure Enclave. The key is a P-384
+  key, because the Secure Enclave makes no RSA key. The app reports the key as
+  "secureEnclave". A Mac without a Secure Enclave gets no key, and the
+  enrollment fails.
+- The app adds nothing to a keychain. The Secure Enclave gives each key as a
+  blob that only this Mac can use. The app keeps the blob and the certificate
+  in its state, and it gives the certificate to the deployment window itself.
+  Thus Safari and other browsers do not get the certificate. They use the
+  sign-in links.
+- A second key in the Secure Enclave encrypts the state files. Only this Mac
+  can read the files.
+- The app keeps its data in
+  `~/Library/Application Support/fi.opendefence.enroll.rmapi`. WebKit keeps
+  the website data of each deployment in a data store of its own.
+- The `Info.plist` of the app bundle registers the `odenroll:` link scheme.
+  Thus sign-in links work only with the app bundle, not with `pnpm
+desktop:dev`. macOS sends each link to the running app.
+- The item "← Deployments" is in a menu of its own in the menu bar. Its
+  shortcut is Shift-Command-D. The close button of the deployment window also
+  shows the main window again.
+- The deployment windows tell the server that they are Safari. The
+  deployment web UI accepts only the browsers that it knows.
+- The title bars have the deployment colour, as on Windows.
+
+Limits on macOS:
+
+- The key blob uses an attribute name that Apple does not document. A signed
+  app with a provisioning profile can keep the keys in the data protection
+  keychain. The app has no such profile yet.
+- The app is not signed for distribution and not notarized.
+
 ## Limits
 
 - The tests used links from PowerShell (`Start-Process`). Links from Edge,
@@ -76,6 +115,33 @@ root.
 pnpm install
 pnpm desktop:dev
 ```
+
+## Build the app for macOS
+
+```sh
+pnpm desktop:build:mac
+```
+
+The command writes
+`desktop/target/release/bundle/macos/OpenDefence.app`. Add `--debug` for a
+debug build in `desktop/target/debug`.
+
+## Test door of debug builds
+
+macOS has no WebDriver for the web views of an app. A debug build can open a
+test door for scripts. Release builds do not contain the door.
+
+Start the app with `OPENDEFENCE_E2E_PORT=<port>`. The app then listens on
+`127.0.0.1:<port>`. Each line that a script sends is one JSON request, and the
+app answers with one JSON line.
+
+- `{"window": "main", "js": "document.title"}` gives the value of the
+  JavaScript expression in the window. The window labels are `main`,
+  `deployment` and `deployment-popup-<number>`.
+- `{"window": "deployment", "close": true}` closes the window, as the close
+  button does.
+- `{}` gives the label, the title, the address and the visibility of each
+  window.
 
 ## Build the portable app
 
