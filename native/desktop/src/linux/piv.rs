@@ -20,7 +20,7 @@ use std::{
 use cryptoki::{
     context::Pkcs11,
     error::{Error, RvError},
-    object::{Attribute, ObjectClass},
+    object::{Attribute, CertificateType, ObjectClass},
     session::{Session, UserType},
     types::AuthPin,
 };
@@ -56,6 +56,28 @@ fn context() -> Result<&'static Pkcs11, EnrollmentError> {
 pub struct Slot {
     pub serial: String,
     pub id: u8,
+}
+
+/// The PIV name of a retired slot, such as "82", from its ykcs11 id.
+pub fn slot_name(id: u8) -> String {
+    format!("{:x}", 0x82 + id - RETIRED.start())
+}
+
+/// The ykcs11 id of a retired slot from its PIV name.
+pub fn slot_id(name: &str) -> Option<u8> {
+    let number = u8::from_str_radix(name, 16).ok()?.checked_sub(0x82)?;
+    let id = RETIRED.start().checked_add(number)?;
+    RETIRED.contains(&id).then_some(id)
+}
+
+/// Whether a card is plugged in. This does not read the token info, which
+/// would log the PIN out of the card.
+pub fn card_present() -> bool {
+    context().is_ok_and(|context| {
+        context
+            .get_slots_with_token()
+            .is_ok_and(|slots| !slots.is_empty())
+    })
 }
 
 impl Slot {
@@ -195,10 +217,64 @@ impl Card {
         self.deletes
     }
 
+    pub fn serial(&self) -> &str {
+        &self.serial
+    }
+
+    fn has(&self, class: ObjectClass, id: u8) -> bool {
+        p11::find(&self.session, class, Attribute::Id(vec![id])).is_some()
+    }
+
+    /// A slot is free without a certificate, and without a key unless the card
+    /// cannot delete keys: there a key without a certificate is one that the
+    /// app overwrote to clear the slot.
     fn free(&self, id: u8) -> bool {
-        [ObjectClass::PRIVATE_KEY, ObjectClass::CERTIFICATE]
-            .into_iter()
-            .all(|class| p11::find(&self.session, class, Attribute::Id(vec![id])).is_none())
+        !self.has(ObjectClass::CERTIFICATE, id)
+            && (!self.deletes || !self.has(ObjectClass::PRIVATE_KEY, id))
+    }
+
+    /// The retired slots in use, with the certificate of each, if it has one.
+    pub fn used(&self) -> Vec<(u8, Option<Vec<u8>>)> {
+        RETIRED
+            .filter(|id| !self.free(*id))
+            .map(|id| {
+                let certificate = p11::find(
+                    &self.session,
+                    ObjectClass::CERTIFICATE,
+                    Attribute::Id(vec![id]),
+                )
+                .and_then(|object| {
+                    self.session
+                        .get_attributes(object, &[cryptoki::object::AttributeType::Value])
+                        .ok()?
+                        .into_iter()
+                        .find_map(|attribute| match attribute {
+                            Attribute::Value(der) => Some(der),
+                            _ => None,
+                        })
+                });
+                (id, certificate)
+            })
+            .collect()
+    }
+
+    /// Keep the device certificate in the slot of its key, so the slot shows
+    /// which deployment and callsign the key belongs to.
+    pub fn store_certificate(&mut self, slot: &Slot, der: &[u8]) -> Result<(), EnrollmentError> {
+        self.check(slot)?;
+        self.as_officer(|session| {
+            destroy(session, ObjectClass::CERTIFICATE, slot.id)?;
+            session
+                .create_object(&[
+                    Attribute::Class(ObjectClass::CERTIFICATE),
+                    Attribute::CertificateType(CertificateType::X_509),
+                    Attribute::Token(true),
+                    Attribute::Id(vec![slot.id]),
+                    Attribute::Value(der.to_vec()),
+                ])
+                .map(|_| ())
+                .map_err(|_| EnrollmentError::KeyUnavailable)
+        })
     }
 
     fn login(&mut self, kind: UserType, pin: &str) -> Result<(), EnrollmentError> {
@@ -294,22 +370,43 @@ impl Card {
         self.pin.clone().ok_or(EnrollmentError::KeyUnavailable)
     }
 
-    /// Remove the key and the certificate of the slot. A card before firmware
-    /// 5.7 cannot delete a key: the slot then stays in use.
+    /// Remove the key and the certificate of the slot.
     pub fn remove(&mut self, slot: &Slot) -> Result<(), EnrollmentError> {
         self.check(slot)?;
+        self.clear(slot.id)
+    }
+
+    /// Clear a retired slot. A card before firmware 5.7 cannot delete a key, so
+    /// the app writes a new key over it, and the old key is gone.
+    pub fn clear(&mut self, id: u8) -> Result<(), EnrollmentError> {
+        if !RETIRED.contains(&id) {
+            return Err(EnrollmentError::KeyUnavailable);
+        }
+        let deletes = self.deletes;
         self.as_officer(|session| {
-            for class in [ObjectClass::PRIVATE_KEY, ObjectClass::CERTIFICATE] {
-                for object in p11::matching(
-                    session,
-                    &[Attribute::Class(class), Attribute::Id(vec![slot.id])],
-                )? {
-                    let _ = session.destroy_object(object);
-                }
+            if deletes {
+                destroy(session, ObjectClass::PRIVATE_KEY, id)?;
+            } else {
+                let common = [Attribute::Token(true), Attribute::Id(vec![id])];
+                let (mechanism, public, private) =
+                    p11::key_pair(KeyAlgorithm::EcdsaP384, &common, Attribute::Sign(true));
+                session
+                    .generate_key_pair(&mechanism, &public, &private)
+                    .map_err(|_| EnrollmentError::KeyUnavailable)?;
             }
-            Ok(())
+            // Key generation also writes a certificate.
+            destroy(session, ObjectClass::CERTIFICATE, id)
         })
     }
+}
+
+fn destroy(session: &Session, class: ObjectClass, id: u8) -> Result<(), EnrollmentError> {
+    for object in p11::matching(session, &[Attribute::Class(class), Attribute::Id(vec![id])])? {
+        session
+            .destroy_object(object)
+            .map_err(|_| EnrollmentError::KeyUnavailable)?;
+    }
+    Ok(())
 }
 
 /// Add ykcs11 to the p11-kit modules of the user, so the WebKit network process
@@ -356,5 +453,11 @@ mod tests {
         assert_eq!(Slot::parse("12345678:1"), None);
         assert_eq!(Slot::parse("12345678:25"), None);
         assert_eq!(Slot::parse("1234;5678:7"), None);
+        assert_eq!(super::slot_name(5), "82");
+        assert_eq!(super::slot_name(24), "95");
+        assert_eq!(super::slot_id("82"), Some(5));
+        assert_eq!(super::slot_id("95"), Some(24));
+        assert_eq!(super::slot_id("9a"), None);
+        assert_eq!(super::slot_id("81"), None);
     }
 }
