@@ -254,7 +254,8 @@ pub fn open(
         closed: false,
         ready: Some(ready),
     }));
-    // A removed security key ends the session: close the windows and forget the PIN.
+    // A removed security key ends the session: forget the PIN, delete the web
+    // session of the deployment and close its windows.
     #[cfg(target_os = "linux")]
     if let Some(slot) = crate::keys::piv_slot(&key_reference) {
         let (app, flow) = (app.clone(), flow.clone());
@@ -262,6 +263,13 @@ pub fn open(
             while flow.lock().is_ok_and(|flow| !flow.closed) {
                 if !crate::piv::present(&slot) {
                     crate::piv::forget();
+                    for (label, window) in app.webview_windows() {
+                        if label == WINDOW || label.starts_with(POPUP) {
+                            let _ = window.with_webview(|webview| {
+                                crate::webview::clear_session(&webview.inner())
+                            });
+                        }
+                    }
                     shut(&app, &flow, Some("keyRemoved"));
                     break;
                 }
