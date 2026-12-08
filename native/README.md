@@ -149,7 +149,7 @@ xcodebuild test -project ios/App/App.xcodeproj -scheme App \
 
 Each test removes all deployments through the app before it starts and
 after it ends. A test enrolls with a new callsign, because the test server
-accepts each callsign once.
+accepts each callsign once. Two tests enroll two callsigns on one deployment.
 
 To use another deployment, set these variables before `xcodebuild`.
 Xcode passes `TEST_RUNNER_<NAME>` to the tests as `<NAME>`.
@@ -162,3 +162,18 @@ Xcode passes `TEST_RUNNER_<NAME>` to the tests as `<NAME>`.
 
 The tests remove all deployments of the app on the device. Do not run them
 on a device that has real enrollments.
+
+To run on an iPhone, sign the test runner with your team and unlock the
+phone. Turn on "Enable UI Automation" in Settings > Developer.
+
+```sh
+xcodebuild test -project ios/App/App.xcodeproj -scheme App \
+  -destination 'id=<device id>' DEVELOPMENT_TEAM=<team id> \
+  -allowProvisioningUpdates
+```
+
+A real deployment needs an administrator to approve each new callsign. The
+tests print the line `E2E-APPROVAL <callsign> <code>` to the `xcodebuild`
+output. Save the output with `tee <log file>`. A script can read the lines
+from the file and approve each callsign with the REST administrator
+certificate of the deployment.
