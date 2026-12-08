@@ -222,6 +222,17 @@ impl Card {
         p11::sign(&self.session, &[slot.id], message)
     }
 
+    /// The PIN of this session, checked on the card. Asks the user if there is
+    /// none. WebKit gets only a PIN that the card took, so each new TLS
+    /// connection does not ask again or use up a PIN try.
+    pub fn checked_pin(&mut self) -> Result<String, EnrollmentError> {
+        if !self.user {
+            self.login_with_pin(UserType::User)?;
+            self.user = true;
+        }
+        self.pin.clone().ok_or(EnrollmentError::KeyUnavailable)
+    }
+
     /// Remove the key and the certificate of the slot. A card before firmware
     /// 5.7 cannot delete a key: the slot then stays in use.
     pub fn remove(&mut self, slot: &Slot) -> Result<(), EnrollmentError> {
