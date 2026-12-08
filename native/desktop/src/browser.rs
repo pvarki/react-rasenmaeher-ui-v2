@@ -555,9 +555,16 @@ fn new_window(
     let label = format!("{POPUP}{}", POPUPS.fetch_add(1, Ordering::Relaxed));
     // The popup uses the WebView2 environment of its opener, so it has the same
     // website data. WebView2 loads the URL itself.
-    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
-        .title(title)
-        .window_features(features);
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url)).title(title);
+    // A link with no size (`target="_blank"`) gets the size of the deployment window.
+    let size = app.get_webview_window(WINDOW).and_then(|opener| {
+        let scale = opener.scale_factor().ok()?;
+        Some(opener.inner_size().ok()?.to_logical::<f64>(scale))
+    });
+    if let Some(size) = size {
+        builder = builder.inner_size(size.width, size.height);
+    }
+    let builder = builder.window_features(features);
     #[cfg(target_os = "macos")]
     let builder = builder.user_agent(USER_AGENT);
     let window = builder
