@@ -30,6 +30,8 @@ mod browser;
 mod caption;
 #[cfg(windows)]
 mod certstore;
+#[cfg(windows)]
+mod der;
 #[cfg(target_os = "macos")]
 #[path = "mac/enclave.rs"]
 mod enclave;
