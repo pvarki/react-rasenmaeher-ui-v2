@@ -14,7 +14,7 @@ use ring::{
     signature::{ECDSA_P384_SHA384_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
 };
 
-use crate::{piv, tpm};
+use crate::{pin, piv, tpm};
 
 const PIV: &str = "piv:";
 const TPM: &str = "tpm:";
@@ -69,13 +69,40 @@ fn software(pkcs8: &[u8]) -> Result<EcdsaKeyPair, EnrollmentError> {
 /// labels the TPM key.
 struct LinuxKeys {
     name: String,
+    /// Where this enrollment keeps the key: on the security key, or else on this
+    /// computer. Decided at the first key request.
+    on_card: std::sync::Mutex<Option<bool>>,
 }
 
 pub fn provider(name: String) -> Box<dyn KeyProvider> {
-    Box::new(LinuxKeys { name })
+    Box::new(LinuxKeys {
+        name,
+        on_card: std::sync::Mutex::new(None),
+    })
 }
 
+/// The question for a security key that cannot delete keys.
+// shortcut: the question is in English only, translate it when the security key leaves the prototype stage.
+const OLD_CARD: &str = "This security key cannot delete keys, because its firmware is older than 5.7. \
+    The key of this deployment stays on it after you remove the deployment, \
+    and it has room for 20 such keys.\n\n\
+    Keep the key of this deployment on the security key, or on this computer?";
+
 impl LinuxKeys {
+    /// Whether this enrollment keeps the key on the security key. A card that
+    /// can delete keys is used without a question. For an older card the user
+    /// chooses, and the choice holds for every algorithm that the core tries.
+    fn on_card(&self) -> bool {
+        let Ok(mut choice) = self.on_card.lock() else {
+            return false;
+        };
+        *choice.get_or_insert_with(|| match piv::with(|card| Ok(card.deletes())) {
+            Ok(true) => true,
+            Ok(false) => pin::choose(OLD_CARD, "Security key", "This computer"),
+            Err(_) => false,
+        })
+    }
+
     /// The file that names the security key slot of this key. A PIV key has no
     /// label, so the app keeps the slot to remove the key later.
     fn slot_file(&self) -> Result<std::path::PathBuf, EnrollmentError> {
@@ -134,8 +161,9 @@ impl KeyProvider for LinuxKeys {
         protection: KeyProtection,
     ) -> Result<DeviceKey, EnrollmentError> {
         match protection {
-            // shortcut: a plugged-in security key always wins, make it a choice of the user or the deployment before a release.
-            KeyProtection::SecureElement => self.create_on_card(algorithm),
+            KeyProtection::SecureElement if self.on_card() => self.create_on_card(algorithm),
+            // The user chose the security key: nothing weaker counts.
+            _ if self.on_card() => Err(EnrollmentError::HardwareUnavailable),
             KeyProtection::Tee => self.create_in_tpm(algorithm),
             // ring makes no RSA keys, so the software key is P-384 only.
             KeyProtection::Software if algorithm == KeyAlgorithm::EcdsaP384 => {
@@ -203,7 +231,11 @@ mod tests {
         let directory = std::env::temp_dir().join(format!("od-keys-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).expect("directory");
         crate::tpm::configure(&directory);
-        let keys = provider(format!("opendefence-client-{}", uuid::Uuid::new_v4()));
+        // A plugged-in security key must not change what the test checks.
+        let keys = LinuxKeys {
+            name: format!("opendefence-client-{}", uuid::Uuid::new_v4()),
+            on_card: std::sync::Mutex::new(Some(false)),
+        };
         let key = keys.create(algorithm, protection).expect("key");
         let signature = keys
             .sign_csr(key.reference.clone(), b"csr".to_vec())
