@@ -310,6 +310,7 @@
     "approveFailed": "Failed to approve user: {{error}}"
   },
   "callsignSetup": {
+    "makingKey": "Creating the key of this device. On a security key this can take up to a minute, and its light blinks meanwhile. That is normal: keep it plugged in.",
     "title": "Setup Your Callsign",
     "usingAdmin": "Using admin code: {{code}}",
     "usingInvite": "Using invite code: {{code}}",
