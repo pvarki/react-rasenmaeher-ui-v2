@@ -109,8 +109,6 @@ impl Slot {
 pub struct Card {
     session: Session,
     serial: String,
-    /// Firmware 5.7 and later can delete keys.
-    deletes: bool,
     user: bool,
     /// The PIN the user gave in this session. A refused PIN is dropped, so the
     /// app never tries it again: the card locks after a few wrong tries.
@@ -198,23 +196,13 @@ impl Card {
             .ok_or(EnrollmentError::HardwareUnavailable)?;
         let info = context.get_token_info(slot).map_err(unavailable)?;
         let serial = info.serial_number().trim().to_owned();
-        // ykcs11 gives firmware 5.7.0 as major 5, minor 70.
-        let firmware = info.firmware_version();
-        let deletes = (firmware.major(), firmware.minor()) >= (5, 70);
         let session = context.open_rw_session(slot).map_err(unavailable)?;
         Ok(Self {
             session,
             serial,
-            deletes,
             user: false,
             pin: None,
         })
-    }
-
-    /// Whether the card can delete a key. An older card keeps each key in its
-    /// slot after the deployment is removed.
-    pub fn deletes(&self) -> bool {
-        self.deletes
     }
 
     pub fn serial(&self) -> &str {
