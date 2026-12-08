@@ -1,7 +1,7 @@
 # Desktop app
 
 This folder contains the Tauri shell of the OpenDefence desktop app. The app
-supports Windows 11 and macOS 14 or later.
+supports Windows 11, macOS 14 or later, and Linux with WebKitGTK 4.1.
 
 The shell loads the web UI bundle in one window. The web UI owns the
 enrollment sequence, as in the Android and iOS apps. The plugins of
@@ -10,7 +10,7 @@ enrollment sequence, as in the Android and iOS apps. The plugins of
 ## How the app works
 
 This section and the next two sections describe the app on Windows. The
-section "macOS" gives the differences on a Mac.
+sections "macOS" and "Linux" give the differences on those systems.
 
 - The start script sets the Capacitor platform to `desktop`. The web UI runs
   in app mode, and the plugins load `native/src/desktop.ts`.
@@ -98,6 +98,45 @@ Limits on macOS:
   keychain. The app has no such profile yet.
 - The app is not signed for distribution and not notarized.
 
+## Linux
+
+The app has the same windows and the same sequence on Linux. These items are
+different:
+
+- The app makes the private key in the TPM through tpm2-pkcs11, in a token
+  of its own. It tries RSA-4096, then P-384, then RSA-2048, and each new key
+  signs a SHA-384 test message, as on Windows. The app reports a TPM key as
+  "tee". The token PIN is in `state/token.pin`, which only the user can read.
+- Without tpm2-pkcs11 or access to the TPM, the app makes a software P-384
+  key. The identity state keeps the key.
+- The user needs access to `/dev/tpmrm0`. On most distributions, the user
+  must be in the `tss` group.
+- An AES-256-GCM key encrypts the state files. An RSA key in the TPM
+  protects the AES key. Without a TPM, the desktop keyring (Secret Service)
+  keeps the AES key: GNOME Keyring or KWallet. With neither, the app saves no
+  state.
+- The app adds the certificate to no system store. It gives the certificate
+  to the deployment window itself. The WebKit network process opens the TPM
+  key through its PKCS#11 URI, so p11-kit must list the tpm2-pkcs11 module.
+  The Debian package `libtpm2-pkcs11-1` does this.
+- The app keeps its data in `~/.local/share/fi.opendefence.enroll.rmapi`.
+- At each start, the app writes a desktop entry for the `odenroll:` link
+  scheme to `~/.local/share/applications` and makes it the default handler
+  with `xdg-mime`. An AppImage registers the AppImage file.
+- The item "← Deployments" is in the menu bar of the deployment window, as
+  on Windows.
+- The title bars have the deployment colour where GTK draws the title bar,
+  as on Wayland. Where the window manager draws the title bar, the windows
+  keep the theme colours.
+
+Limits on Linux:
+
+- tpm2-pkcs11 1.9 can return objects that do not match a search, and the
+  objects of an old key for a new one. The app checks each object again, and
+  it does not use a key that it did not make.
+- The app is tested in WSL with swtpm behind `tpm2-abrmd`, not on a computer
+  with a hardware TPM. Sign-in links are not tested.
+
 ## Limits
 
 - The tests used links from PowerShell (`Start-Process`). Links from Edge,
@@ -125,6 +164,38 @@ pnpm desktop:build:mac
 The command writes
 `desktop/target/release/bundle/macos/OpenDefence.app`. Add `--debug` for a
 debug build in `desktop/target/debug`.
+
+## Build the app for Linux
+
+Install the build packages. On Debian and Ubuntu:
+
+```sh
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev \
+  libsoup-3.0-dev libssl-dev libdbus-1-dev librsvg2-dev file libfuse2t64
+```
+
+Then build the deb package and the AppImage:
+
+```sh
+pnpm desktop:build:linux
+```
+
+The command writes the bundles to `desktop/target/release/bundle/deb` and
+`desktop/target/release/bundle/appimage`. In WSL, use a clone in the Linux
+file system with its own `node_modules`: the Windows install of the Tauri CLI
+does not run on Linux.
+
+To test TPM keys without a TPM, run swtpm behind a resource manager.
+tpm2-pkcs11 needs one: without it, the TPM runs out of room for keys.
+
+```sh
+sudo apt install swtpm tpm2-abrmd libtpm2-pkcs11-1
+mkdir -p /tmp/swtpm
+swtpm socket --tpm2 --tpmstate dir=/tmp/swtpm --server type=tcp,port=2321 \
+  --ctrl type=tcp,port=2322 --flags not-need-init,startup-clear --daemon
+tpm2-abrmd --session --tcti=swtpm:port=2321 &
+export TPM2_PKCS11_TCTI=tabrmd:bus_type=session
+```
 
 ## Test door of debug builds
 
