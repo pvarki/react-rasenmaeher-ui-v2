@@ -140,6 +140,8 @@ app answers with one JSON line.
   `deployment` and `deployment-popup-<number>`.
 - `{"window": "deployment", "close": true}` closes the window, as the close
   button does.
+- `{"window": "main", "snapshot": "/tmp/main.png"}` writes a picture of the
+  window with its title bar to a PNG file. This request is for macOS only.
 - `{}` gives the label, the title, the address and the visibility of each
   window.
 
