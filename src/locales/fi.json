@@ -1042,6 +1042,8 @@
       "failedDescription": "Palvelinympäristö ei antanut kelvollista varmennetta tämän laitteen avaimelle. Ota yhteyttä palvelinympäristösi ylläpitäjään. Poista sitten palvelinympäristö ja rekisteröidy uudelleen."
     },
     "deployments": {
+      "keyMissing": "Liitä turva-avain, jolla tämän laitteen avain on.",
+      "keyRemoved": "Turva-avain irrotettiin. Palvelinympäristö suljettiin ja sen kirjautuminen poistettiin.",
       "title": "Palvelinympäristöt",
       "add": "Lisää palvelinympäristö",
       "notComplete": "Rekisteröinti ei ole valmis.",

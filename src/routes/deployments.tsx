@@ -102,6 +102,26 @@ function DeploymentsPage() {
       });
   }, [refresh]);
 
+  // A security key can be plugged in or removed at any time.
+  const watchKeys = !!rows?.some(
+    ({ status }) => status.keySecurity === "securityKey",
+  );
+  useEffect(() => {
+    if (!watchKeys) return;
+    const timer = setInterval(() => void refresh(), 2000);
+    return () => clearInterval(timer);
+  }, [watchKeys, refresh]);
+
+  useEffect(() => {
+    const listener = DeploymentBrowser.addListener("closed", ({ reason }) => {
+      if (reason === "keyRemoved") {
+        toast.warning(t("native.deployments.keyRemoved"));
+      }
+      void refresh();
+    });
+    return () => void listener.then((handle) => handle.remove());
+  }, [t, refresh]);
+
   // One operation for one button press.
   const run = async (operation: () => Promise<void>) => {
     if (active.current) return;
@@ -218,8 +238,10 @@ function DeploymentsPage() {
                       </p>
                       <p className="truncate text-sm text-muted-foreground">
                         {ready
-                          ? status.keySecurity &&
-                            t(`native.keySecurity.${status.keySecurity}`)
+                          ? status.keyMissing
+                            ? t("native.deployments.keyMissing")
+                            : status.keySecurity &&
+                              t(`native.keySecurity.${status.keySecurity}`)
                           : lost
                             ? t("native.deployments.replyLost", {
                                 callsign: sessionValue("callsign"),
@@ -241,7 +263,7 @@ function DeploymentsPage() {
                     <Button
                       variant="outline"
                       className="h-14 w-full bg-primary-light text-base font-semibold hover:bg-primary-light/90"
-                      disabled={!!opening}
+                      disabled={!!opening || (ready && status.keyMissing)}
                       data-testid="deployment-open"
                       onClick={() =>
                         void (ready ? open(row) : resume(deployment))
