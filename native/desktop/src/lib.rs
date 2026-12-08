@@ -490,8 +490,18 @@ async fn install_chain(
         }
         // The app keeps the certificate in its state. Check that the key fits it.
         // The core checked that the certificate fits the key.
+        // A key on a security key gets the certificate in its slot, so the slot
+        // shows its callsign and deployment even after this app loses its data.
         #[cfg(target_os = "linux")]
-        let _ = (deployment, credentials);
+        {
+            let _ = deployment;
+            if let (Some(slot), Some(leaf)) = (
+                keys::piv_slot(&credentials.key_reference),
+                credentials.certificate_chain.first(),
+            ) {
+                let _ = piv::with(|card| card.store_certificate(&slot, leaf));
+            }
+        }
         #[cfg(target_os = "macos")]
         {
             let _ = deployment;
@@ -502,6 +512,112 @@ async fn install_chain(
             enclave::identity(leaf, &*keys::open(&credentials.key_reference)?)?;
         }
         Ok(status_json(&status))
+    })
+    .await
+}
+
+/// The common names of the subject and the issuer of a certificate. The
+/// placeholder certificate of a PIV key generation names itself.
+#[cfg(target_os = "linux")]
+fn certificate_names(der: &[u8]) -> Option<(String, String)> {
+    use x509_parser::prelude::FromDer;
+    let (_, certificate) = x509_parser::certificate::X509Certificate::from_der(der).ok()?;
+    let name = |name: &x509_parser::x509::X509Name| {
+        name.iter_common_name()
+            .next()
+            .and_then(|common| common.as_str().ok())
+            .map(str::to_owned)
+    };
+    let (subject, issuer) = (name(certificate.subject())?, name(certificate.issuer())?);
+    (subject != issuer).then_some((subject, issuer))
+}
+
+/// The security key slots of the deployments on this device, as `serial:id`.
+#[cfg(target_os = "linux")]
+fn security_key_slots_in_use(store: &Store) -> Result<Vec<piv::Slot>, EnrollmentError> {
+    Ok(store
+        .catalog
+        .current()?
+        .deployments
+        .iter()
+        .filter_map(|deployment| {
+            let credentials = store.identity(&deployment.id).ok()?.credentials().ok()?;
+            keys::piv_slot(&credentials.key_reference)
+        })
+        .collect())
+}
+
+/// The plugged-in security key and its retired slots in use. Each slot tells
+/// whether a deployment on this device uses it, and the callsign and the
+/// issuer of its certificate.
+#[tauri::command(rename_all = "camelCase")]
+async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> {
+    run(webview, &store, |store| {
+        #[cfg(target_os = "linux")]
+        {
+            if !piv::card_present() {
+                piv::forget();
+                return Ok(json!({ "present": false, "slots": [] }));
+            }
+            let in_use = security_key_slots_in_use(store)?;
+            let (serial, deletes, used) =
+                piv::with(|card| Ok((card.serial().to_owned(), card.deletes(), card.used())))?;
+            let slots: Vec<Value> = used
+                .into_iter()
+                .map(|(id, certificate)| {
+                    let mut slot = json!({
+                        "slot": piv::slot_name(id),
+                        "inUse": in_use.iter().any(|used| used.serial == serial && used.id == id),
+                    });
+                    if let Some((callsign, issuer)) =
+                        certificate.as_deref().and_then(certificate_names)
+                    {
+                        slot["callsign"] = json!(callsign);
+                        slot["issuer"] = json!(issuer);
+                    }
+                    slot
+                })
+                .collect();
+            Ok(json!({ "present": true, "deletes": deletes, "slots": slots }))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = store;
+            Ok(json!({ "present": false, "slots": [] }))
+        }
+    })
+    .await
+}
+
+/// Clear a retired slot of the security key that no deployment on this device
+/// uses.
+#[tauri::command(rename_all = "camelCase")]
+async fn clear_security_key_slot(
+    webview: Webview,
+    store: StoreState<'_>,
+    slot: String,
+) -> Answer<Value> {
+    run(webview, &store, move |store| {
+        #[cfg(target_os = "linux")]
+        {
+            let id = piv::slot_id(&slot).ok_or(EnrollmentError::KeyUnavailable)?;
+            let in_use = security_key_slots_in_use(store)?;
+            piv::with(|card| {
+                if in_use
+                    .iter()
+                    .any(|used| used.serial == card.serial() && used.id == id)
+                {
+                    return Err(EnrollmentError::KeyUnavailable);
+                }
+                card.clear(id)
+            })?;
+            Ok(json!({}))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (store, slot);
+            Err(EnrollmentError::HardwareUnavailable.into())
+        }
     })
     .await
 }
@@ -753,5 +869,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         browser_sign_in,
         take_sign_in_links,
         set_window_color,
+        security_key,
+        clear_security_key_slot,
     ]
 }
