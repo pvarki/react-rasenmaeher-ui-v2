@@ -110,6 +110,26 @@ pub fn with<T>(
     result
 }
 
+/// Whether the card of this slot is plugged in.
+pub fn present(slot: &Slot) -> bool {
+    context().is_ok_and(|context| {
+        context.get_slots_with_token().is_ok_and(|slots| {
+            slots.into_iter().any(|found| {
+                context
+                    .get_token_info(found)
+                    .is_ok_and(|info| info.serial_number().trim() == slot.serial)
+            })
+        })
+    })
+}
+
+/// Close the card session and drop the PIN, as after the card was removed.
+pub fn forget() {
+    if let Ok(mut open) = OPEN.lock() {
+        *open = None;
+    }
+}
+
 impl Card {
     fn open() -> Result<Self, EnrollmentError> {
         let context = context()?;
