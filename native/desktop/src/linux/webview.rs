@@ -1,0 +1,91 @@
+//! The client certificate and the handoff cookie of the deployment windows, through
+//! WebKitGTK.
+
+use std::sync::mpsc;
+
+use enrollment_core::{EnrollmentError, is_deployment_url};
+use webkit2gtk::{
+    AuthenticationRequest, AuthenticationRequestExt, AuthenticationScheme, CookieManagerExt,
+    Credential, CredentialPersistence, WebView, WebViewExt, WebsiteDataManagerExt,
+    gio::{self, prelude::*},
+    glib::{self, translate::ToGlibPtr},
+};
+
+use crate::keys::{self, Key};
+
+/// The certificate with its private key, as the WebKit network process takes it.
+fn certificate(leaf: &[u8], key_reference: &str) -> Result<gio::TlsCertificate, EnrollmentError> {
+    let builder = gio::Initable::builder_with_type(gio::TlsBackend::default().certificate_type())
+        .property("certificate", glib::ByteArray::from(leaf));
+    let builder = match keys::open(key_reference)? {
+        Key::Uri(uri) => builder.property("private-key-pkcs11-uri", uri),
+        Key::Pkcs8(der) => builder.property("private-key", glib::ByteArray::from(&der[..])),
+    };
+    builder
+        .build(None::<&gio::Cancellable>)
+        .ok()
+        .and_then(|object| object.downcast().ok())
+        .ok_or(EnrollmentError::KeyUnavailable)
+}
+
+/// Answer a request. With no credential, the request continues without one.
+fn answer(request: &AuthenticationRequest, credential: &Credential) {
+    // SAFETY: both objects are live. The binding has no safe call for this.
+    unsafe {
+        webkit2gtk::ffi::webkit_authentication_request_authenticate(
+            request.to_glib_none().0,
+            credential.to_glib_none().0,
+        );
+    }
+}
+
+/// Give the deployment certificate to the deployment hosts, and no certificate to
+/// other hosts.
+pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: String) {
+    webview.connect_authenticate(move |_, request| {
+        let deployment = || {
+            let host = request.host().unwrap_or_default();
+            // Services such as CryptPad have their own mTLS hosts and need the certificate too.
+            is_deployment_url(
+                origin.clone(),
+                format!("https://{host}:{}/", request.port()),
+            )
+        };
+        match request.scheme() {
+            AuthenticationScheme::ClientCertificateRequested => {
+                let certificate = deployment()
+                    .then(|| certificate(&leaf, &key_reference).ok())
+                    .flatten();
+                answer(
+                    request,
+                    &Credential::for_certificate(certificate.as_ref(), CredentialPersistence::None),
+                );
+                true
+            }
+            // The key URI has the PIN. WebKit asks only if the token did not take it.
+            AuthenticationScheme::ClientCertificatePinRequested => {
+                request.cancel();
+                true
+            }
+            _ => false,
+        }
+    });
+}
+
+/// Set the cookie that tells the deployment to show no sign-in handoff page, for
+/// all hosts of the domain. Tauri's cookie call drops the dot at the start of
+/// the domain, so the cookie would reach one host only.
+pub fn skip_handoff(webview: &WebView, domain: &str, done: mpsc::Sender<()>) {
+    let Some(cookies) = webview
+        .website_data_manager()
+        .and_then(|manager| manager.cookie_manager())
+    else {
+        return;
+    };
+    let mut cookie = soup::Cookie::new("od_skip_handoff", "1", &format!(".{domain}"), "/", -1);
+    cookie.set_secure(true);
+    cookie.set_same_site_policy(soup::SameSitePolicy::Lax);
+    cookies.add_cookie(&mut cookie, None::<&gio::Cancellable>, move |_| {
+        let _ = done.send(());
+    });
+}
