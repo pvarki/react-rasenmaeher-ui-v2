@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { App } from "@capacitor/app";
 import { DeviceIdentity } from "@opendefence/native";
 import { QRScanner } from "@/components/approve-users/QRScanner";
 import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
@@ -65,6 +66,15 @@ function JoinPage() {
     }, 500);
     return () => clearTimeout(timer);
   }, [fields]);
+
+  // Android: this page starts with no history, so the Back key has no target.
+  useEffect(() => {
+    if (allDeployments().length === 0) return;
+    const listener = App.addListener("backButton", () => {
+      void navigate({ to: "/deployments" });
+    });
+    return () => void listener.then((handle) => handle.remove());
+  }, [navigate]);
 
   const change = (field: keyof InviteFields, value: string) => {
     revision.current++;
