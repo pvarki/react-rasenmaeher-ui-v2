@@ -58,7 +58,10 @@ const device = vi.hoisted(() => {
 vi.mock("@capacitor/core", () => ({
   Capacitor: { isNativePlatform: () => true },
 }));
-vi.mock("@opendefence/native", () => ({ DeviceIdentity: device.plugin }));
+vi.mock("@opendefence/native", () => ({
+  DeviceIdentity: device.plugin,
+  PrivacyCover: { setColor: () => Promise.resolve() },
+}));
 
 import { enrollWithDeviceKey, openInvite, pollMustStop } from "./enrollment";
 import {

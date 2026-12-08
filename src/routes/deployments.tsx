@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { withGuidePreference } from "@/hooks/useGuidePreferences";
-import { showSelectedColor } from "@/lib/appStart";
 import {
   allDeployments,
   deploymentLabel,
@@ -44,10 +43,15 @@ interface Row {
   status: IdentityStatus;
 }
 
+/** One deployment can have several entries. The callsign tells them apart. */
+function rowTitle({ deployment, status }: Row): string {
+  const name = deploymentLabel(deployment);
+  return status.commonName ? `${name} · ${status.commonName}` : name;
+}
+
 async function readRows(): Promise<Row[]> {
   await loadNativeState();
   await loadSession();
-  showSelectedColor();
   return Promise.all(
     allDeployments().map(async (deployment) => ({
       deployment,
@@ -81,7 +85,7 @@ function DeploymentsPage() {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Row[]>();
   const [opening, setOpening] = useState<string>();
-  const [removing, setRemoving] = useState<Deployment>();
+  const [removing, setRemoving] = useState<Row>();
   const active = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -208,8 +212,7 @@ function DeploymentsPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-lg font-semibold">
-                        {deploymentLabel(deployment)}
-                        {status.commonName && ` · ${status.commonName}`}
+                        {rowTitle({ deployment, status })}
                       </p>
                       <p className="truncate text-sm text-muted-foreground">
                         {ready
@@ -227,7 +230,7 @@ function DeploymentsPage() {
                       size="icon"
                       aria-label={t("native.deployments.remove")}
                       data-testid="deployment-remove"
-                      onClick={() => setRemoving(deployment)}
+                      onClick={() => setRemoving({ deployment, status })}
                     >
                       <Trash2 className="size-5" />
                     </Button>
@@ -277,7 +280,7 @@ function DeploymentsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("native.deployments.removeTitle", {
-                deployment: removing ? deploymentLabel(removing) : "",
+                deployment: removing ? rowTitle(removing) : "",
               })}
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -288,7 +291,7 @@ function DeploymentsPage() {
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               data-testid="deployment-remove-confirm"
-              onClick={() => removing && void remove(removing)}
+              onClick={() => removing && void remove(removing.deployment)}
             >
               {t("native.deployments.remove")}
             </AlertDialogAction>

@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import {
   DeviceIdentity,
+  PrivacyCover,
   type Deployment,
   type IdentityStatus,
 } from "@opendefence/native";
@@ -15,7 +16,14 @@ let deployments: Deployment[] = [];
 let selected: Deployment | undefined;
 let identity: IdentityStatus = { phase: "none" };
 
-/** Read the deployment list and the identity of the selected deployment. */
+/** The colour of the app switcher preview when no deployment is selected. */
+const NEUTRAL_COLOR = 0x1a1a1a;
+
+/**
+ * Read the deployment list and the identity of the selected deployment. The
+ * app switcher preview and the desktop title bar get the colour of the
+ * selection each time, so the colour is correct during an enrollment too.
+ */
 export async function loadNativeState(): Promise<void> {
   if (!isNative) return;
   const list = await DeviceIdentity.listDeployments();
@@ -24,6 +32,7 @@ export async function loadNativeState(): Promise<void> {
   identity = selected
     ? await DeviceIdentity.status({ id: selected.id })
     : { phase: "none" };
+  void PrivacyCover.setColor({ color: selected?.color ?? NEUTRAL_COLOR });
 }
 
 export function allDeployments(): Deployment[] {
