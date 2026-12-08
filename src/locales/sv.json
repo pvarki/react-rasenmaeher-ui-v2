@@ -1050,7 +1050,7 @@
       "delete": "Radera nyckeln på plats {{slot}}",
       "deleteTitle": "Radera nyckeln på plats {{slot}}?",
       "deleteDescription": "Ingen miljö på den här enheten använder nyckeln. En miljö som fortfarande använder den någon annanstans kan inte längre logga in med den. Detta kan inte ångras.",
-      "overwrite": "Den här säkerhetsnyckeln kan inte radera nycklar, så appen skriver en ny nyckel över den gamla. Platsen blir sedan ledig igen.",
+      "overwrite": "Appen skriver en ny nyckel över den gamla, så den gamla nyckeln försvinner och platsen blir ledig igen.",
       "confirmDelete": "Radera",
       "deleted": "Nyckeln raderades.",
       "deleteFailed": "Appen kunde inte radera nyckeln. Kontrollera PIN-koden och försök igen."

@@ -112,9 +112,8 @@ export function SecurityKeySlots() {
               {t("native.securityKey.deleteTitle", { slot: clearing?.slot })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("native.securityKey.deleteDescription")}
-              {key.deletes === false &&
-                ` ${t("native.securityKey.overwrite")}`}
+              {t("native.securityKey.deleteDescription")}{" "}
+              {t("native.securityKey.overwrite")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
