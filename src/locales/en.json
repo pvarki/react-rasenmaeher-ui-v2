@@ -1039,6 +1039,8 @@
       "failedDescription": "The deployment did not give a valid certificate for the key of this device. Contact your deployment operator. Then remove the deployment and enroll again."
     },
     "deployments": {
+      "keyMissing": "Plug in the security key that holds the key of this device.",
+      "keyRemoved": "The security key was removed. The deployment closed and its sign-in was deleted.",
       "title": "Deployments",
       "add": "Add a deployment",
       "notComplete": "The enrollment is not complete.",
