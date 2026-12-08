@@ -82,11 +82,14 @@ pub fn register() -> Result<(), u32> {
     Ok(())
 }
 
-/// The inside of a quoted argument of a desktop entry `Exec` key.
+/// A program path as the first argument of a desktop entry `Exec` key. The path
+/// is quoted only if it needs quotes: the generic mode of xdg-open does not
+/// remove them.
 #[cfg(target_os = "linux")]
-fn exec_quoted(text: &str) -> String {
+fn exec_argument(path: &str) -> String {
+    const RESERVED: &str = " \t\n\"'\\><~|&;$*?#()`";
     let mut quoted = String::new();
-    for character in text.chars() {
+    for character in path.chars() {
         match character {
             // The Exec rules escape these with a backslash, and the string rules
             // then double each backslash.
@@ -96,7 +99,11 @@ fn exec_quoted(text: &str) -> String {
             _ => quoted.push(character),
         }
     }
-    quoted
+    if path.chars().any(|character| RESERVED.contains(character)) {
+        format!("\"{quoted}\"")
+    } else {
+        quoted
+    }
 }
 
 /// Make this program the handler of `odenroll:` links for the current user.
@@ -115,9 +122,9 @@ pub fn register() -> Result<(), u32> {
         })
         .ok_or(0u32)?;
     let folder = data.join("applications");
-    let program = exec_quoted(&program.display().to_string());
+    let program = exec_argument(&program.display().to_string());
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=OpenDefence\nExec=\"{program}\" %u\n\
+        "[Desktop Entry]\nType=Application\nName=OpenDefence\nExec={program} %u\n\
          NoDisplay=true\nMimeType=x-scheme-handler/{SCHEME};\n"
     );
     std::fs::create_dir_all(&folder)
@@ -185,8 +192,13 @@ pub fn links(args: impl IntoIterator<Item = String>) -> Vec<String> {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     #[test]
-    fn a_program_path_is_quoted_for_a_desktop_entry() {
-        assert_eq!(super::exec_quoted("/opt/a b/app"), "/opt/a b/app");
-        assert_eq!(super::exec_quoted(r#"/x/"$`%\"#), r#"/x/\\"\\$\\`%%\\\\"#);
+    fn a_program_path_is_quoted_for_a_desktop_entry_only_if_needed() {
+        assert_eq!(super::exec_argument("/opt/od/app"), "/opt/od/app");
+        assert_eq!(super::exec_argument("/opt/a b/app"), r#""/opt/a b/app""#);
+        assert_eq!(
+            super::exec_argument(r#"/x/"$`%\"#),
+            r#""/x/\\"\\$\\`%%\\\\""#
+        );
+        assert_eq!(super::exec_argument("/x/100%"), "/x/100%%");
     }
 }
