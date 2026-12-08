@@ -13,7 +13,7 @@ use webkit2gtk::{
 
 use crate::{
     keys::{self, Key},
-    pin,
+    piv,
 };
 
 /// The certificate with its private key, as the WebKit network process takes it.
@@ -68,7 +68,7 @@ pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: S
             // A TPM key URI has the PIN. A security key asks the user for it.
             AuthenticationScheme::ClientCertificatePinRequested => {
                 let pin = (deployment() && keys::piv_slot(&key_reference).is_some())
-                    .then(|| pin::ask("Enter the PIN of your security key to open the deployment."))
+                    .then(|| piv::with(|card| card.checked_pin()).ok())
                     .flatten();
                 match pin {
                     Some(pin) => answer(
