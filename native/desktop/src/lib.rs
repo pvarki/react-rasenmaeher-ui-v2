@@ -42,6 +42,12 @@ mod keys;
 #[cfg(target_os = "linux")]
 #[path = "linux/p11.rs"]
 mod p11;
+#[cfg(target_os = "linux")]
+#[path = "linux/pin.rs"]
+mod pin;
+#[cfg(target_os = "linux")]
+#[path = "linux/piv.rs"]
+mod piv;
 mod scheme;
 #[cfg_attr(target_os = "macos", path = "mac/state.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/state.rs")]
