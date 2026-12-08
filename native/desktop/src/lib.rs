@@ -22,14 +22,24 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Webview};
 
-#[cfg(not(windows))]
-compile_error!("The desktop plugins support Windows only.");
+#[cfg(not(any(windows, target_os = "macos")))]
+compile_error!("The desktop plugins support Windows and macOS only.");
 
 mod browser;
+#[cfg_attr(target_os = "macos", path = "mac/caption.rs")]
 mod caption;
+#[cfg(windows)]
 mod certstore;
+#[cfg(target_os = "macos")]
+#[path = "mac/client_cert.rs"]
+mod client_cert;
+#[cfg(target_os = "macos")]
+#[path = "mac/enclave.rs"]
+mod enclave;
+#[cfg_attr(target_os = "macos", path = "mac/keys.rs")]
 mod keys;
 mod scheme;
+#[cfg_attr(target_os = "macos", path = "mac/state.rs")]
 mod state;
 
 /// Sets the Capacitor platform and the fetch bridge in the bundle only.
@@ -41,6 +51,7 @@ pub const MAIN_WINDOW: &str = "main";
 /// The main window gets this event when the app receives an `odenroll:` link.
 const LINK_EVENT: &str = "sign-in-link";
 
+#[cfg(windows)]
 pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
@@ -72,7 +83,8 @@ type Answer<T> = Result<T, PluginError>;
 /// The saved state of the app, as `Store.kt` keeps it on Android.
 pub struct Store {
     directory: PathBuf,
-    /// One website data folder for each deployment.
+    /// One website data folder for each deployment. WebKit keeps the data itself.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     web: PathBuf,
     browser: browser::Browser,
     /// `odenroll:` links that the web UI has not taken yet.
@@ -145,9 +157,7 @@ impl Store {
             .or_insert_with(|| {
                 Arc::new(Identity::new(
                     Box::new(Self::file(&self.directory, &format!("identity-{id}"))),
-                    Box::new(keys::CngKeys {
-                        name: Self::key_name(&id),
-                    }),
+                    keys::provider(Self::key_name(&id)),
                 ))
             })
             .clone())
@@ -177,6 +187,7 @@ impl Store {
         browser::close_for(app, self, id);
         use enrollment_core::StateStorage;
         let identity = self.identity(id)?;
+        #[cfg(windows)]
         if let Ok(credentials) = identity.credentials()
             && let Some(leaf) = credentials.certificate_chain.first()
         {
@@ -189,15 +200,20 @@ impl Store {
             identities.remove(id);
         }
         // WebView2 may still hold the files for a moment after the window closes.
-        let web = browser::data_directory(self, id);
-        std::thread::spawn(move || {
-            for _ in 0..20 {
-                if !web.exists() || std::fs::remove_dir_all(&web).is_ok() {
-                    return;
+        #[cfg(windows)]
+        {
+            let web = browser::data_directory(self, id);
+            std::thread::spawn(move || {
+                for _ in 0..20 {
+                    if !web.exists() || std::fs::remove_dir_all(&web).is_ok() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
                 }
-                std::thread::sleep(Duration::from_millis(500));
-            }
-        });
+            });
+        }
+        #[cfg(target_os = "macos")]
+        browser::remove_data(app, id);
         Ok(())
     }
 }
@@ -206,6 +222,8 @@ impl Store {
 pub fn manage(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let store = Store::new(app.path().app_local_data_dir()?).map_err(|error| error.message)?;
     app.manage(Arc::new(store));
+    #[cfg(target_os = "macos")]
+    browser::listen_to_menu(app.handle());
     Ok(())
 }
 
@@ -434,18 +452,31 @@ async fn install_chain(
         let identity = store.identity(&id)?;
         let status = identity.install_chain(chain_pem)?;
         let credentials = identity.credentials()?;
-        let label = if deployment.name.is_empty() {
-            deployment.origin.trim_start_matches("https://").to_owned()
-        } else {
-            deployment.name
-        };
-        certstore::install(
-            &credentials.certificate_chain,
-            &Store::key_name(&deployment.id),
-            keys::Storage::from_reference(&credentials.key_reference)
-                .ok_or(EnrollmentError::KeyUnavailable)?,
-            &format!("OpenDefence {label} {}", credentials.common_name),
-        )?;
+        #[cfg(windows)]
+        {
+            let label = if deployment.name.is_empty() {
+                deployment.origin.trim_start_matches("https://").to_owned()
+            } else {
+                deployment.name
+            };
+            certstore::install(
+                &credentials.certificate_chain,
+                &Store::key_name(&deployment.id),
+                keys::Storage::from_reference(&credentials.key_reference)
+                    .ok_or(EnrollmentError::KeyUnavailable)?,
+                &format!("OpenDefence {label} {}", credentials.common_name),
+            )?;
+        }
+        // The app keeps the certificate in its state. Check that the key fits it.
+        #[cfg(target_os = "macos")]
+        {
+            let _ = deployment;
+            let leaf = credentials
+                .certificate_chain
+                .first()
+                .ok_or(EnrollmentError::InvalidCertificate)?;
+            enclave::identity(leaf, &*keys::open(&credentials.key_reference)?)?;
+        }
         Ok(status_json(&status))
     })
     .await

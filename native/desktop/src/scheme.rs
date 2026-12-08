@@ -1,12 +1,17 @@
 //! The `odenroll:` link scheme. Deployments hand a sign-in to the app with an
 //! `odenroll://auth?url=` link.
 //!
-//! The app writes the handler for the current user at each start, so the
-//! handler always names the current program file. Browsers on Windows 11 26H2
-//! also need the app in `RegisteredApplications` with its capabilities.
+//! On Windows, the app writes the handler for the current user at each start,
+//! so the handler always names the current program file. Browsers on Windows
+//! 11 26H2 also need the app in `RegisteredApplications` with its capabilities.
+//!
+//! On macOS, the `Info.plist` of the app bundle names the scheme, and the
+//! shell gets each link as an event.
 
+#[cfg(windows)]
 use std::ptr;
 
+#[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::ERROR_SUCCESS,
     System::Registry::{
@@ -15,12 +20,16 @@ use windows_sys::Win32::{
     },
 };
 
+#[cfg(windows)]
 use crate::wide;
 
 pub const SCHEME: &str = "odenroll";
+#[cfg(windows)]
 const PROG_ID: &str = "OpenDefence.odenroll";
+#[cfg(windows)]
 const CAPABILITIES: &str = r"Software\OpenDefence\Capabilities";
 
+#[cfg(windows)]
 /// Set string values in a key under `HKEY_CURRENT_USER`. An empty name sets the default value.
 fn set(path: &str, values: &[(&str, &str)]) -> Result<(), u32> {
     let mut key: HKEY = ptr::null_mut();
@@ -63,7 +72,14 @@ fn set(path: &str, values: &[(&str, &str)]) -> Result<(), u32> {
     result
 }
 
+/// macOS reads the scheme from the app bundle.
+#[cfg(target_os = "macos")]
+pub fn register() -> Result<(), u32> {
+    Ok(())
+}
+
 /// Make this program the handler of `odenroll:` links for the current user.
+#[cfg(windows)]
 pub fn register() -> Result<(), u32> {
     let program = std::env::current_exe()
         .map_err(|_| 0u32)?
