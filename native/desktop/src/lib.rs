@@ -31,9 +31,6 @@ mod caption;
 #[cfg(windows)]
 mod certstore;
 #[cfg(target_os = "macos")]
-#[path = "mac/client_cert.rs"]
-mod client_cert;
-#[cfg(target_os = "macos")]
 #[path = "mac/enclave.rs"]
 mod enclave;
 #[cfg_attr(target_os = "macos", path = "mac/keys.rs")]
@@ -41,6 +38,9 @@ mod keys;
 mod scheme;
 #[cfg_attr(target_os = "macos", path = "mac/state.rs")]
 mod state;
+#[cfg(target_os = "macos")]
+#[path = "mac/webview.rs"]
+mod webview;
 
 /// Sets the Capacitor platform and the fetch bridge in the bundle only.
 pub const INIT_SCRIPT: &str = include_str!("init.js");
