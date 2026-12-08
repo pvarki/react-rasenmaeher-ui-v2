@@ -560,8 +560,7 @@ async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> 
                 return Ok(json!({ "present": false, "slots": [] }));
             }
             let in_use = security_key_slots_in_use(store)?;
-            let (serial, deletes, used) =
-                piv::with(|card| Ok((card.serial().to_owned(), card.deletes(), card.used())))?;
+            let (serial, used) = piv::with(|card| Ok((card.serial().to_owned(), card.used())))?;
             let slots: Vec<Value> = used
                 .into_iter()
                 .map(|(id, certificate)| {
@@ -578,7 +577,7 @@ async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> 
                     slot
                 })
                 .collect();
-            Ok(json!({ "present": true, "deletes": deletes, "slots": slots }))
+            Ok(json!({ "present": true, "slots": slots }))
         }
         #[cfg(not(target_os = "linux"))]
         {

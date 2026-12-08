@@ -1,10 +1,10 @@
-//! The PIN prompt and the questions about a security key.
+//! The PIN prompt of a security key.
 
 use std::sync::mpsc;
 
 use gtk::{
     ButtonsType, DialogFlags, Entry, InputPurpose, MessageDialog, MessageType, ResponseType, glib,
-    prelude::{BoxExt, DialogExt, DialogExtManual, EntryExt, GtkWindowExt, WidgetExt},
+    prelude::{BoxExt, DialogExt, EntryExt, GtkWindowExt, WidgetExt},
 };
 
 /// Ask the user for the PIN of a security key. Return `None` if the user
@@ -13,29 +13,6 @@ use gtk::{
 pub fn ask(text: &str) -> Option<String> {
     let text = text.to_owned();
     on_main(move || dialog(&text))
-}
-
-/// Ask the user to pick one of two answers. Return true for the first one, and
-/// false for the second one or a closed dialog.
-pub fn choose(text: &str, first: &str, second: &str) -> bool {
-    let (text, first, second) = (text.to_owned(), first.to_owned(), second.to_owned());
-    on_main(move || {
-        let dialog = MessageDialog::new(
-            None::<&gtk::Window>,
-            DialogFlags::MODAL,
-            MessageType::Warning,
-            ButtonsType::None,
-            &text,
-        );
-        dialog.set_title("OpenDefence");
-        dialog.set_keep_above(true);
-        dialog.add_buttons(&[(&second, ResponseType::No), (&first, ResponseType::Yes)]);
-        dialog.set_default_response(ResponseType::Yes);
-        let response = dialog.run();
-        dialog.close();
-        Some(response == ResponseType::Yes)
-    })
-    .unwrap_or(false)
 }
 
 /// Run a dialog on the GTK thread and wait for its answer.
