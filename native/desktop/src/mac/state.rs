@@ -80,3 +80,24 @@ impl StateStorage for ProtectedFile {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This test needs the Secure Enclave of the Mac that runs it.
+    #[test]
+    fn a_file_keeps_its_data_and_hides_it_on_disk() {
+        let directory = std::env::temp_dir().join(format!("od-state-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&directory).expect("directory");
+        let file = ProtectedFile(directory.join("session.bin"));
+        assert_eq!(file.read().expect("read"), None);
+        file.write(b"secret".to_vec()).expect("write");
+        assert_eq!(file.read().expect("read").as_deref(), Some(&b"secret"[..]));
+        let on_disk = fs::read(&file.0).expect("file");
+        assert!(!on_disk.windows(6).any(|part| part == b"secret"));
+        file.remove().expect("remove");
+        assert_eq!(file.read().expect("read"), None);
+        let _ = fs::remove_dir_all(&directory);
+    }
+}
