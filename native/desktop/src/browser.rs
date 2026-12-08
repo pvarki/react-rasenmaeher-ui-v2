@@ -254,6 +254,21 @@ pub fn open(
         closed: false,
         ready: Some(ready),
     }));
+    // A removed security key ends the session: close the windows and forget the PIN.
+    #[cfg(target_os = "linux")]
+    if let Some(slot) = crate::keys::piv_slot(&key_reference) {
+        let (app, flow) = (app.clone(), flow.clone());
+        std::thread::spawn(move || {
+            while flow.lock().is_ok_and(|flow| !flow.closed) {
+                if !crate::piv::present(&slot) {
+                    crate::piv::forget();
+                    shut(&app, &flow, Some("keyRemoved"));
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        });
+    }
     *store
         .browser
         .0
