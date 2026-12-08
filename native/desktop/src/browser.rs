@@ -6,7 +6,7 @@
 //! The window menu has one item that returns to the deployment list, as the bar
 //! does on Android and iOS.
 
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
 use std::{
     collections::HashMap,
@@ -146,7 +146,7 @@ fn label(deployment: &Deployment) -> String {
 }
 
 /// The website data folder of a deployment.
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 pub fn data_directory(store: &Store, id: &str) -> PathBuf {
     store.web.join(id)
 }
@@ -278,7 +278,7 @@ pub fn open(
         cfg!(target_os = "macos").then_some("CmdOrCtrl+Shift+D"),
     )
     .map_err(native)?;
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     let menu = Menu::with_items(app, &[&back]).map_err(native)?;
     // macOS has one menu bar for the app. The item goes in a menu of its own
     // after the default menus, which have the copy and paste commands.
@@ -307,7 +307,7 @@ pub fn open(
     .min_inner_size(800.0, 600.0)
     .maximized(maximized)
     .visible(false);
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     let builder = builder
         .menu(menu)
         .on_menu_event({
@@ -364,18 +364,25 @@ pub fn open(
                 let _ = unsafe {
                     crate::webview::attach(webview.inner(), origin, &leaf, &key_reference)
                 };
+                #[cfg(target_os = "linux")]
+                crate::webview::attach(&webview.inner(), origin, leaf, key_reference);
             }
         })
         .map_err(native)?;
     // This browser always has the certificate, so the deployment must not show its
     // sign-in handoff page here.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
         let (set, done) = mpsc::channel();
         window
             .with_webview(move |webview| {
                 // SAFETY: the web view of the new window is live.
-                unsafe { crate::webview::skip_handoff(webview.inner(), &domain, set) };
+                #[cfg(target_os = "macos")]
+                unsafe {
+                    crate::webview::skip_handoff(webview.inner(), &domain, set)
+                };
+                #[cfg(target_os = "linux")]
+                crate::webview::skip_handoff(&webview.inner(), &domain, set);
             })
             .map_err(native)?;
         // The first page can be a sign-in page, so the cookie must be there first.
@@ -587,6 +594,8 @@ fn new_window(
         // SAFETY: the web view of the new window is live.
         #[cfg(target_os = "macos")]
         let _ = unsafe { crate::webview::attach(webview.inner(), origin, &leaf, &key_reference) };
+        #[cfg(target_os = "linux")]
+        crate::webview::attach(&webview.inner(), origin, leaf, key_reference);
     });
     if certificate.is_err() {
         let _ = window.destroy();
@@ -625,7 +634,7 @@ fn page_loaded(app: &AppHandle, flow: &Shared, window: &WebviewWindow, url: Url)
 }
 
 /// Read the probe page text and compare it with the expected values.
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 fn read_probe(
     app: &AppHandle,
     flow: &Shared,
@@ -769,6 +778,10 @@ fn open_external(url: &Url) {
     }
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("/usr/bin/open")
+        .arg(url.as_str())
+        .spawn();
+    #[cfg(target_os = "linux")]
+    let _ = std::process::Command::new("xdg-open")
         .arg(url.as_str())
         .spawn();
     #[cfg(windows)]
