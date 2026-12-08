@@ -24,6 +24,12 @@
       "icons/icon.ico",
       "icons/icon.icns"
     ],
+    "linux": {
+      "deb": {
+        "depends": ["libssl3t64 | libssl3", "libdbus-1-3"],
+        "recommends": ["libtpm2-pkcs11-1", "xdg-utils"]
+      }
+    },
     "macOS": {
       "minimumSystemVersion": "14.0"
     },
