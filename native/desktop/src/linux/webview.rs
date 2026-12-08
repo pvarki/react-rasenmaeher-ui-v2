@@ -88,12 +88,14 @@ pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: S
 /// Set the cookie that tells the deployment to show no sign-in handoff page, for
 /// all hosts of the domain. Tauri's cookie call drops the dot at the start of
 /// the domain, so the cookie would reach one host only.
-/// Delete the cookies, storage and caches of the deployment, so its sites and
+/// Delete the cookies and session storage of the deployment, so its sites and
 /// Keycloak forget the sign-in. The windows of one deployment share this data.
+/// Local storage stays: it keeps settings such as the finished tutorials, and
+/// the services that it serves need the key again.
 pub fn clear_session(webview: &WebView) {
     if let Some(manager) = webview.website_data_manager() {
         manager.clear(
-            WebsiteDataTypes::ALL,
+            WebsiteDataTypes::COOKIES | WebsiteDataTypes::SESSION_STORAGE,
             glib::TimeSpan(0),
             None::<&gio::Cancellable>,
             |_| {},
