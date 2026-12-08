@@ -39,6 +39,8 @@ pub fn piv_slot(reference: &str) -> Option<piv::Slot> {
 
 pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
     if let Some(slot) = piv_slot(reference) {
+        // Opening the card adds ykcs11 to p11-kit for the WebKit network process.
+        piv::with(|_| Ok(()))?;
         return Ok(Key::Uri(slot.uri()));
     }
     if let Some(id) = decode(reference, TPM) {
