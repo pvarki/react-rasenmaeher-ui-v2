@@ -509,7 +509,16 @@ async fn install_chain(
 #[tauri::command(rename_all = "camelCase")]
 async fn status(webview: Webview, store: StoreState<'_>, id: String) -> Answer<Value> {
     run(webview, &store, move |store| {
-        Ok(status_json(&store.identity(&id)?.status()?))
+        let identity = store.identity(&id)?;
+        #[allow(unused_mut)]
+        let mut value = status_json(&identity.status()?);
+        #[cfg(target_os = "linux")]
+        if let Ok(credentials) = identity.credentials()
+            && keys::piv_slot(&credentials.key_reference).is_some_and(|slot| !piv::present(&slot))
+        {
+            value["keyMissing"] = json!(true);
+        }
+        Ok(value)
     })
     .await
 }
