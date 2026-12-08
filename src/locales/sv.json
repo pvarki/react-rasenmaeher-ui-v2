@@ -39,7 +39,8 @@
     "help": "Hjälp",
     "imageNotAvailable": "Bilden är inte tillgänglig",
     "clickToEnlarge": "Klicka för att förstora",
-    "footer": "Öppna sidfot"
+    "footer": "Öppna sidfot",
+    "serviceUsers": "Tjänsteanvändare"
   },
   "pages": {
     "login": "Logga in",
@@ -1015,9 +1016,46 @@
     "help1": "Användarhantering – godkänn, befordra, degradera, ta bort",
     "help2": "Inbjudningskoder – generera och hantera koder",
     "help3": "Keycloak – granskning av identiteter och felsökning",
-    "help4": "Externa tjänster – åtkomst till TAK och BL"
+    "help4": "Externa tjänster – åtkomst till TAK och BL",
+    "serviceUsersDesc": "Skapa konton för enheter och tjänster och ladda ner deras TAK-paket"
   },
   "guides": {
     "disableAutoOpen": "Visa inte guider automatiskt för mig"
+  },
+  "serviceUsers": {
+    "title": "Tjänsteanvändare",
+    "intro": "Tjänsteanvändare är konton för enheter, bryggor och andra tjänster, inte för personer. De behöver ingen inbjudningskod eller godkännande: skapa ett konto och ladda ner dess TAK-paket eller certifikat direkt. De kan inte bli administratörer och du kan återkalla dem när som helst.",
+    "createButton": "Ny tjänsteanvändare",
+    "empty": "Inga tjänsteanvändare ännu.",
+    "create": {
+      "title": "Ny tjänsteanvändare",
+      "description": "Kontot får ett eget certifikat och skapas i alla tjänster precis som en vanlig användare.",
+      "callsignLabel": "Anropssignal",
+      "callsignHint": "3–30 bokstäver, siffror, understreck eller bindestreck; börjar och slutar med en bokstav eller siffra. Får inte redan användas.",
+      "descriptionLabel": "Vad används det till? (valfritt)",
+      "descriptionPlaceholder": "t.ex. fordonsplatta, videorelä",
+      "submit": "Skapa"
+    },
+    "item": {
+      "atak": "ATAK / WinTAK",
+      "itak": "iTAK",
+      "tracker": "TAK Tracker",
+      "pfx": "Certifikat (.pfx)",
+      "pfxHint": "Certifikatets lösenord: {{callsign}}",
+      "revoke": "Återkalla",
+      "createdMeta": "Skapad {{date}} av {{admin}}"
+    },
+    "revokeModal": {
+      "title": "Återkalla tjänsteanvändare",
+      "description": "Återkalla {{callsign}}? Dess certifikat slutar fungera överallt och anropssignalen kan inte återanvändas."
+    },
+    "messages": {
+      "created": "Tjänsteanvändaren {{callsign}} skapad",
+      "createFailed": "Kunde inte skapa tjänsteanvändare: {{error}}",
+      "downloaded": "Laddade ner {{filename}}",
+      "downloadFailed": "Nedladdningen misslyckades: {{error}}",
+      "revoked": "Tjänsteanvändaren {{callsign}} återkallad",
+      "revokeFailed": "Kunde inte återkalla tjänsteanvändare: {{error}}"
+    }
   }
 }

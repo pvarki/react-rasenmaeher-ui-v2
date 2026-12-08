@@ -39,7 +39,8 @@
     "help": "Help",
     "imageNotAvailable": "Image not available",
     "clickToEnlarge": "Click to enlarge",
-    "footer": "Open footer"
+    "footer": "Open footer",
+    "serviceUsers": "Service Users"
   },
   "pages": {
     "login": "Login",
@@ -1015,9 +1016,46 @@
     "help1": "User Management - Approve, promote, demote, or remove users",
     "help2": "Invite Codes - Generate and manage user invite codes",
     "help3": "Keycloak - Advanced identity inspection and troubleshooting",
-    "help4": "External Services - Access Takserver and Battlelog servers"
+    "help4": "External Services - Access Takserver and Battlelog servers",
+    "serviceUsersDesc": "Create accounts for devices and services, and download their TAK packages"
   },
   "guides": {
     "disableAutoOpen": "Do not show me guides automatically"
+  },
+  "serviceUsers": {
+    "title": "Service Users",
+    "intro": "Service users are accounts for devices, bridges and other services rather than people. They skip invite codes and approval: create one and download its TAK package or certificate right away. They cannot log in as admins, and you can revoke them at any time.",
+    "createButton": "New service user",
+    "empty": "No service users yet.",
+    "create": {
+      "title": "New service user",
+      "description": "The account gets its own certificate and is created in every service, just like a normal user.",
+      "callsignLabel": "Callsign",
+      "callsignHint": "3–30 letters, digits, underscores or dashes, starting and ending with a letter or digit. Must not be in use.",
+      "descriptionLabel": "What is it for? (optional)",
+      "descriptionPlaceholder": "e.g. Vehicle tablet, video relay",
+      "submit": "Create"
+    },
+    "item": {
+      "atak": "ATAK / WinTAK",
+      "itak": "iTAK",
+      "tracker": "TAK Tracker",
+      "pfx": "Certificate (.pfx)",
+      "pfxHint": "Certificate password: {{callsign}}",
+      "revoke": "Revoke",
+      "createdMeta": "Created {{date}} by {{admin}}"
+    },
+    "revokeModal": {
+      "title": "Revoke service user",
+      "description": "Revoke {{callsign}}? Its certificate stops working everywhere and the callsign cannot be reused."
+    },
+    "messages": {
+      "created": "Service user {{callsign}} created",
+      "createFailed": "Could not create service user: {{error}}",
+      "downloaded": "Downloaded {{filename}}",
+      "downloadFailed": "Download failed: {{error}}",
+      "revoked": "Service user {{callsign}} revoked",
+      "revokeFailed": "Could not revoke service user: {{error}}"
+    }
   }
 }
