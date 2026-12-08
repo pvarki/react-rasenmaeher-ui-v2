@@ -110,17 +110,50 @@ pub fn with<T>(
     result
 }
 
-/// Whether the card of this slot is plugged in.
+/// The reader where each card was last seen, by serial number.
+static READERS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// Whether the card of this slot is plugged in. ykcs11 logs the PIN out of
+/// the card each time it reads the token info, also for the WebKit network
+/// process, so the app reads it only to find the reader of the card. After
+/// that, it asks only whether that reader holds a token.
 pub fn present(slot: &Slot) -> bool {
-    context().is_ok_and(|context| {
-        context.get_slots_with_token().is_ok_and(|slots| {
-            slots.into_iter().any(|found| {
-                context
-                    .get_token_info(found)
-                    .is_ok_and(|info| info.serial_number().trim() == slot.serial)
-            })
-        })
-    })
+    let Ok(context) = context() else { return false };
+    let Ok(slots) = context.get_slots_with_token() else {
+        return false;
+    };
+    let reader = |found| {
+        context
+            .get_slot_info(found)
+            .map(|info| info.slot_description().trim().to_owned())
+            .ok()
+    };
+    let Ok(mut readers) = READERS.lock() else {
+        return false;
+    };
+    let known = readers
+        .iter()
+        .find(|(serial, _)| *serial == slot.serial)
+        .map(|(_, name)| name.clone());
+    if known.is_some_and(|name| {
+        slots
+            .iter()
+            .any(|found| reader(*found).as_ref() == Some(&name))
+    }) {
+        return true;
+    }
+    // The card is new or in another reader: find it by its serial number.
+    let Some(name) = slots.into_iter().find_map(|found| {
+        let info = context.get_token_info(found).ok()?;
+        (info.serial_number().trim() == slot.serial)
+            .then(|| reader(found))
+            .flatten()
+    }) else {
+        return false;
+    };
+    readers.retain(|(serial, _)| *serial != slot.serial);
+    readers.push((slot.serial.clone(), name));
+    true
 }
 
 /// Close the card session and drop the PIN, as after the card was removed.
