@@ -1041,6 +1041,20 @@
       "failed": "Varmennetta ei ole asennettu",
       "failedDescription": "Palvelinympäristö ei antanut kelvollista varmennetta tämän laitteen avaimelle. Ota yhteyttä palvelinympäristösi ylläpitäjään. Poista sitten palvelinympäristö ja rekisteröidy uudelleen."
     },
+    "securityKey": {
+      "title": "Turva-avaimen avaimet",
+      "slot": "Paikka {{slot}}",
+      "unknown": "Tuntematon avain",
+      "noCertificate": "Mikään varmenne ei kerro, mihin palvelinympäristöön tämä avain kuuluu.",
+      "inUse": "Tämän laitteen palvelinympäristö käyttää tätä avainta",
+      "delete": "Poista paikan {{slot}} avain",
+      "deleteTitle": "Poistetaanko paikan {{slot}} avain?",
+      "deleteDescription": "Mikään tämän laitteen palvelinympäristö ei käytä tätä avainta. Jos jokin palvelinympäristö käyttää sitä vielä muualla, sillä ei voi enää kirjautua. Tätä ei voi perua.",
+      "overwrite": "Tämä turva-avain ei osaa poistaa avaimia, joten sovellus kirjoittaa vanhan avaimen päälle uuden. Paikka vapautuu sen jälkeen.",
+      "confirmDelete": "Poista",
+      "deleted": "Avain poistettiin.",
+      "deleteFailed": "Sovellus ei voinut poistaa avainta. Tarkista PIN ja yritä uudelleen."
+    },
     "deployments": {
       "keyMissing": "Liitä turva-avain, jolla tämän laitteen avain on.",
       "keyRemoved": "Turva-avain irrotettiin. Palvelinympäristö suljettiin ja sen kirjautuminen poistettiin.",
