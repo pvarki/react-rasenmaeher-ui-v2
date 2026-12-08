@@ -39,9 +39,18 @@ pub fn piv_slot(reference: &str) -> Option<piv::Slot> {
 
 pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
     if let Some(slot) = piv_slot(reference) {
-        // Opening the card adds ykcs11 to p11-kit for the WebKit network process.
-        piv::with(|_| Ok(()))?;
-        return Ok(Key::Uri(slot.uri()));
+        // The URI carries the PIN that the card took, as the TPM URI does: each new
+        // connection logs the PIN out of the card, and WebSockets cannot ask for it.
+        // Opening the card also adds ykcs11 to p11-kit for the WebKit network process.
+        let pin = piv::with(|card| card.checked_pin())?;
+        let pin: String = pin
+            .bytes()
+            .map(|byte| match byte {
+                b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' => char::from(byte).to_string(),
+                _ => format!("%{byte:02X}"),
+            })
+            .collect();
+        return Ok(Key::Uri(format!("{}?pin-value={pin}", slot.uri())));
     }
     if let Some(id) = decode(reference, TPM) {
         return tpm::with(|token| Ok(Key::Uri(token.key_uri(&id))));
