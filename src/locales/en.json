@@ -1054,6 +1054,7 @@
     "keySecurity": {
       "secureEnclave": "Key storage: Secure Enclave",
       "strongBox": "Key storage: StrongBox security chip",
+      "securityKey": "Key storage: security key",
       "tee": "Key storage: trusted execution environment",
       "software": "Key storage: software"
     },

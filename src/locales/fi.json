@@ -1054,6 +1054,7 @@
     "keySecurity": {
       "secureEnclave": "Avainten tallennus: Secure Enclave",
       "strongBox": "Avainten tallennus: StrongBox-turvasiru",
+      "securityKey": "Avainten tallennus: turva-avain",
       "tee": "Avainten tallennus: luotettu suoritusympäristö",
       "software": "Avainten tallennus: ohjelmisto"
     },
