@@ -141,6 +141,7 @@ private fun IdentityStatus.json() = JSObject().apply {
             when (it) {
                 KeySecurity.SECURE_ENCLAVE -> "secureEnclave"
                 KeySecurity.STRONG_BOX -> "strongBox"
+                KeySecurity.SECURITY_KEY -> "securityKey"
                 KeySecurity.TEE -> "tee"
                 KeySecurity.SOFTWARE -> "software"
                 // The core rejects a key with unknown storage before it saves a status.

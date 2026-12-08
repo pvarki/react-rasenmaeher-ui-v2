@@ -150,6 +150,7 @@ extension IdentityStatus {
         switch keySecurity {
         case .secureEnclave: "secureEnclave"
         case .strongBox: "strongBox"
+        case .securityKey: "securityKey"
         case .tee: "tee"
         // The core rejects a key with unknown storage before it saves a status.
         case .software, .unverified: "software"
