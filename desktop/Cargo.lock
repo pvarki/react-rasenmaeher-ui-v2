@@ -2889,6 +2889,7 @@ dependencies = [
  "block2",
  "cryptoki",
  "enrollment-core",
+ "gtk",
  "keyring",
  "objc2",
  "objc2-foundation",
