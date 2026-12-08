@@ -1054,6 +1054,7 @@
     "keySecurity": {
       "secureEnclave": "Nyckellagring: Secure Enclave",
       "strongBox": "Nyckellagring: StrongBox-säkerhetschip",
+      "securityKey": "Nyckellagring: säkerhetsnyckel",
       "tee": "Nyckellagring: betrodd exekveringsmiljö",
       "software": "Nyckellagring: programvara"
     },

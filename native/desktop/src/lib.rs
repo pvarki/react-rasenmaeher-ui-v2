@@ -341,6 +341,7 @@ fn status_json(status: &IdentityStatus) -> Value {
         value["keySecurity"] = json!(match security {
             KeySecurity::SecureEnclave => "secureEnclave",
             KeySecurity::StrongBox => "strongBox",
+            KeySecurity::SecurityKey => "securityKey",
             KeySecurity::Tee => "tee",
             // The core rejects a key with unknown storage before it saves a status.
             KeySecurity::Software | KeySecurity::Unverified => "software",
