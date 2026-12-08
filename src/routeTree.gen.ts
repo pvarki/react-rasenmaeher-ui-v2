@@ -19,6 +19,7 @@ import { Route as ErrorRouteImport } from './routes/error'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManageUsersRouteImport } from './routes/manage-users'
 import { Route as MtlsInstallRouteImport } from './routes/mtls-install'
+import { Route as ServiceUsersRouteImport } from './routes/service-users'
 import { Route as WaitingRoomRouteImport } from './routes/waiting-room'
 import { Route as InviteCodeCodeRouteImport } from './routes/invite-code.$code'
 import { Route as ProductShortnameSplatRouteImport } from './routes/product.$shortname.$'
@@ -73,6 +74,11 @@ const MtlsInstallRoute = MtlsInstallRouteImport.update({
   path: '/mtls-install',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ServiceUsersRoute = ServiceUsersRouteImport.update({
+  id: '/service-users',
+  path: '/service-users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WaitingRoomRoute = WaitingRoomRouteImport.update({
   id: '/waiting-room',
   path: '/waiting-room',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/manage-users': typeof ManageUsersRoute
   '/mtls-install': typeof MtlsInstallRoute
+  '/service-users': typeof ServiceUsersRoute
   '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
   '/product/$shortname/$': typeof ProductShortnameSplatRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/manage-users': typeof ManageUsersRoute
   '/mtls-install': typeof MtlsInstallRoute
+  '/service-users': typeof ServiceUsersRoute
   '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
   '/product/$shortname/$': typeof ProductShortnameSplatRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/manage-users': typeof ManageUsersRoute
   '/mtls-install': typeof MtlsInstallRoute
+  '/service-users': typeof ServiceUsersRoute
   '/waiting-room': typeof WaitingRoomRoute
   '/invite-code/$code': typeof InviteCodeCodeRoute
   '/product/$shortname/$': typeof ProductShortnameSplatRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/manage-users'
     | '/mtls-install'
+    | '/service-users'
     | '/waiting-room'
     | '/invite-code/$code'
     | '/product/$shortname/$'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/manage-users'
     | '/mtls-install'
+    | '/service-users'
     | '/waiting-room'
     | '/invite-code/$code'
     | '/product/$shortname/$'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/manage-users'
     | '/mtls-install'
+    | '/service-users'
     | '/waiting-room'
     | '/invite-code/$code'
     | '/product/$shortname/$'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ManageUsersRoute: typeof ManageUsersRoute
   MtlsInstallRoute: typeof MtlsInstallRoute
+  ServiceUsersRoute: typeof ServiceUsersRoute
   WaitingRoomRoute: typeof WaitingRoomRoute
   InviteCodeCodeRoute: typeof InviteCodeCodeRoute
   ProductShortnameSplatRoute: typeof ProductShortnameSplatRoute
@@ -271,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MtlsInstallRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/service-users': {
+      id: '/service-users'
+      path: '/service-users'
+      fullPath: '/service-users'
+      preLoaderRoute: typeof ServiceUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/waiting-room': {
       id: '/waiting-room'
       path: '/waiting-room'
@@ -306,6 +326,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ManageUsersRoute: ManageUsersRoute,
   MtlsInstallRoute: MtlsInstallRoute,
+  ServiceUsersRoute: ServiceUsersRoute,
   WaitingRoomRoute: WaitingRoomRoute,
   InviteCodeCodeRoute: InviteCodeCodeRoute,
   ProductShortnameSplatRoute: ProductShortnameSplatRoute,

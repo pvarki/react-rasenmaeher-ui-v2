@@ -12,6 +12,7 @@ import {
   FileText,
   Server,
   KeyRound,
+  Bot,
   type LucideIcon,
   ExternalLink,
 } from "lucide-react";
@@ -204,6 +205,12 @@ function AdminToolsPage() {
           titleKey: "common.approveUsers",
           descKey: "adminTools.approveUsersDesc",
           action: { type: "navigate", to: "/approve-users" },
+        },
+        {
+          icon: Bot,
+          titleKey: "common.serviceUsers",
+          descKey: "adminTools.serviceUsersDesc",
+          action: { type: "navigate", to: "/service-users" },
         },
       ],
     },

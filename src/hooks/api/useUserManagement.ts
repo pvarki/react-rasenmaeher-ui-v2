@@ -5,6 +5,7 @@ import { useUsers } from "@/hooks/api/useUsers";
 import { usePromoteUser } from "@/hooks/api/usePromoteUser";
 import { useDemoteUser } from "@/hooks/api/useDemoteUser";
 import { useDeleteUser } from "@/hooks/api/useDeleteUser";
+import { SERVICE_ROLE } from "@/hooks/api/serviceUsers/useServiceUsers";
 
 export interface User {
   callsign: string;
@@ -90,8 +91,10 @@ export function useUserManagement({
     },
   });
 
-  const administrators = users?.filter((u) => u.roles?.includes("admin")) || [];
-  const fighters = users?.filter((u) => !u.roles?.includes("admin")) || [];
+  // Service users have their own page (/service-users)
+  const humans = users?.filter((u) => !u.roles?.includes(SERVICE_ROLE)) || [];
+  const administrators = humans.filter((u) => u.roles?.includes("admin"));
+  const fighters = humans.filter((u) => !u.roles?.includes("admin"));
 
   const isAdmin = (user: User) => user.roles?.includes("admin");
   const isCurrentUser = (user: User) => user.callsign === currentCallsign;

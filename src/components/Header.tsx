@@ -45,6 +45,15 @@ function BreadcrumbNav({ appName }: { appName: string }) {
         href: "/admin-tools?type=users",
       });
       breadcrumbs.push({ label: t("common.addUsers"), href: "/add-users" });
+    } else if (path.includes("/service-users")) {
+      breadcrumbs.push({
+        label: t("adminTools.navLink"),
+        href: "/admin-tools?type=users",
+      });
+      breadcrumbs.push({
+        label: t("common.serviceUsers"),
+        href: "/service-users",
+      });
     } else if (path.includes("/admin-tools")) {
       breadcrumbs.push({
         label: t("adminTools.navLink"),

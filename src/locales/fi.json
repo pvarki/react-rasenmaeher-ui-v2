@@ -39,7 +39,8 @@
     "help": "Apua",
     "imageNotAvailable": "Kuva ei saatavilla",
     "clickToEnlarge": "Klikkaa suurentaaksesi",
-    "footer": "Avaa alatunniste"
+    "footer": "Avaa alatunniste",
+    "serviceUsers": "Palvelukäyttäjät"
   },
   "pages": {
     "login": "Kirjaudu",
@@ -1015,9 +1016,46 @@
     "help1": "Käyttäjähallinta – hyväksy, ylennä, alenna tai poista käyttäjiä",
     "help2": "Kutsukoodit – luo ja hallitse käyttäjäkoodeja",
     "help3": "Keycloak – identiteettien tarkastelu ja vianselvitys",
-    "help4": "Ulkoiset palvelut – käytä TAK- ja BL-palvelimia"
+    "help4": "Ulkoiset palvelut – käytä TAK- ja BL-palvelimia",
+    "serviceUsersDesc": "Luo tunnuksia laitteille ja palveluille ja lataa niiden TAK-paketit"
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"
+  },
+  "serviceUsers": {
+    "title": "Palvelukäyttäjät",
+    "intro": "Palvelukäyttäjät ovat tunnuksia laitteille, silloille ja muille palveluille, eivät henkilöille. Ne eivät tarvitse kutsukoodia tai hyväksyntää: luo tunnus ja lataa sen TAK-paketti tai sertifikaatti heti. Niistä ei voi tehdä ylläpitäjiä, ja voit mitätöidä ne milloin tahansa.",
+    "createButton": "Uusi palvelukäyttäjä",
+    "empty": "Ei vielä palvelukäyttäjiä.",
+    "create": {
+      "title": "Uusi palvelukäyttäjä",
+      "description": "Tunnus saa oman sertifikaatin ja se luodaan kaikkiin palveluihin kuten tavallinen käyttäjä.",
+      "callsignLabel": "Kutsutunnus",
+      "callsignHint": "3–30 kirjainta, numeroa, alaviivaa tai viivaa; alussa ja lopussa kirjain tai numero. Ei saa olla jo käytössä.",
+      "descriptionLabel": "Mihin tunnusta käytetään? (valinnainen)",
+      "descriptionPlaceholder": "esim. ajoneuvon tabletti, videovälitys",
+      "submit": "Luo"
+    },
+    "item": {
+      "atak": "ATAK / WinTAK",
+      "itak": "iTAK",
+      "tracker": "TAK Tracker",
+      "pfx": "Sertifikaatti (.pfx)",
+      "pfxHint": "Sertifikaatin salasana: {{callsign}}",
+      "revoke": "Mitätöi",
+      "createdMeta": "Luotu {{date}}, luoja {{admin}}"
+    },
+    "revokeModal": {
+      "title": "Mitätöi palvelukäyttäjä",
+      "description": "Mitätöidäänkö {{callsign}}? Sen sertifikaatti lakkaa toimimasta kaikkialla eikä kutsutunnusta voi käyttää uudelleen."
+    },
+    "messages": {
+      "created": "Palvelukäyttäjä {{callsign}} luotu",
+      "createFailed": "Palvelukäyttäjän luonti epäonnistui: {{error}}",
+      "downloaded": "Ladattu {{filename}}",
+      "downloadFailed": "Lataus epäonnistui: {{error}}",
+      "revoked": "Palvelukäyttäjä {{callsign}} mitätöity",
+      "revokeFailed": "Palvelukäyttäjän mitätöinti epäonnistui: {{error}}"
+    }
   }
 }
