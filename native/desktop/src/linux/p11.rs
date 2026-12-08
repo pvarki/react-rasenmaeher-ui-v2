@@ -1,0 +1,187 @@
+//! The PKCS#11 calls that the TPM token and the security keys share.
+
+use std::fmt::Write as _;
+
+use cryptoki::{
+    context::{CInitializeArgs, Pkcs11},
+    mechanism::Mechanism,
+    object::{Attribute, AttributeType, KeyType, ObjectClass, ObjectHandle},
+    session::Session,
+};
+use enrollment_core::{EnrollmentError, KeyAlgorithm};
+use ring::rand::{SecureRandom, SystemRandom};
+
+use crate::der::{der, der_integer};
+
+/// The DER OID of the P-384 curve.
+const P384: [u8; 7] = [0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22];
+/// The DigestInfo prefix of a SHA-384 digest, for RSA PKCS#1 v1.5 signatures.
+const SHA384_INFO: [u8; 19] = [
+    0x30, 0x41, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02, 0x05,
+    0x00, 0x04, 0x30,
+];
+
+pub fn unavailable<T>(_: T) -> EnrollmentError {
+    EnrollmentError::HardwareUnavailable
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    })
+}
+
+pub fn random(length: usize) -> Result<Vec<u8>, EnrollmentError> {
+    let mut bytes = vec![0; length];
+    SystemRandom::new()
+        .fill(&mut bytes)
+        .map_err(|_| EnrollmentError::NativeFailure)?;
+    Ok(bytes)
+}
+
+/// Load and initialize a PKCS#11 module.
+pub fn load(module: &str) -> Option<Pkcs11> {
+    let context = Pkcs11::new(module).ok()?;
+    context.initialize(CInitializeArgs::OsThreads).ok()?;
+    Some(context)
+}
+
+/// The objects that have all these attributes. tpm2-pkcs11 1.9 can return
+/// objects that do not match the template, so each one is checked again.
+pub fn matching(
+    session: &Session,
+    template: &[Attribute],
+) -> Result<Vec<ObjectHandle>, EnrollmentError> {
+    let types: Vec<AttributeType> = template.iter().map(Attribute::attribute_type).collect();
+    let objects = session
+        .find_objects(template)
+        .map_err(|_| EnrollmentError::KeyUnavailable)?;
+    Ok(objects
+        .into_iter()
+        .filter(|object| {
+            session
+                .get_attributes(*object, &types)
+                .is_ok_and(|values| template.iter().all(|wanted| values.contains(wanted)))
+        })
+        .collect())
+}
+
+pub fn find(session: &Session, class: ObjectClass, attribute: Attribute) -> Option<ObjectHandle> {
+    matching(session, &[Attribute::Class(class), attribute])
+        .ok()?
+        .into_iter()
+        .next()
+}
+
+/// The mechanism and the public and private templates of a new key pair. The
+/// common attributes go in both templates.
+pub fn key_pair(
+    algorithm: KeyAlgorithm,
+    common: &[Attribute],
+    private: Attribute,
+) -> (Mechanism<'static>, Vec<Attribute>, Vec<Attribute>) {
+    let (mechanism, mut public) = match algorithm {
+        KeyAlgorithm::EcdsaP384 => (
+            Mechanism::EccKeyPairGen,
+            vec![Attribute::EcParams(P384.to_vec())],
+        ),
+        KeyAlgorithm::Rsa4096 | KeyAlgorithm::Rsa2048 => (
+            Mechanism::RsaPkcsKeyPairGen,
+            vec![
+                Attribute::ModulusBits(
+                    if algorithm == KeyAlgorithm::Rsa4096 {
+                        4096
+                    } else {
+                        2048
+                    }
+                    .into(),
+                ),
+                Attribute::PublicExponent(vec![1, 0, 1]),
+            ],
+        ),
+    };
+    public.extend_from_slice(common);
+    // The token sets the other usage attributes from the key type.
+    let mut secret = vec![
+        Attribute::Private(true),
+        Attribute::Sensitive(true),
+        Attribute::Extractable(false),
+        private,
+    ];
+    secret.extend_from_slice(common);
+    (mechanism, public, secret)
+}
+
+/// A PKCS#1 RSAPublicKey or an uncompressed EC point.
+pub fn public_key(session: &Session, id: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+    let key = find(session, ObjectClass::PUBLIC_KEY, Attribute::Id(id.to_vec()))
+        .ok_or(EnrollmentError::KeyUnavailable)?;
+    let attributes = session
+        .get_attributes(
+            key,
+            &[
+                AttributeType::EcPoint,
+                AttributeType::Modulus,
+                AttributeType::PublicExponent,
+            ],
+        )
+        .map_err(|_| EnrollmentError::KeyUnavailable)?;
+    let (mut point, mut modulus, mut exponent) = (None, None, None);
+    for attribute in attributes {
+        match attribute {
+            Attribute::EcPoint(value) => point = Some(value),
+            Attribute::Modulus(value) => modulus = Some(value),
+            Attribute::PublicExponent(value) => exponent = Some(value),
+            _ => {}
+        }
+    }
+    if let (Some(n), Some(e)) = (modulus, exponent) {
+        return Ok(der(0x30, &[der_integer(&n), der_integer(&e)].concat()));
+    }
+    // CKA_EC_POINT is the 97-byte P-384 point in a DER OCTET STRING: 04 61 04 X Y.
+    let point = point.ok_or(EnrollmentError::KeyUnavailable)?;
+    match point.as_slice() {
+        [0x04, 0x61, rest @ ..] if rest.len() == 97 => Ok(rest.to_vec()),
+        _ => Err(EnrollmentError::KeyUnavailable),
+    }
+}
+
+/// Sign with SHA-384. Return an ASN.1 DER ECDSA signature or an RSA PKCS#1
+/// v1.5 signature.
+pub fn sign(session: &Session, id: &[u8], message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+    let key = find(
+        session,
+        ObjectClass::PRIVATE_KEY,
+        Attribute::Id(id.to_vec()),
+    )
+    .ok_or(EnrollmentError::KeyUnavailable)?;
+    let digest = ring::digest::digest(&ring::digest::SHA384, message);
+    let rsa = session
+        .get_attributes(key, &[AttributeType::KeyType])
+        .ok()
+        .and_then(|attributes| attributes.into_iter().next())
+        .is_some_and(
+            |attribute| matches!(attribute, Attribute::KeyType(kind) if kind == KeyType::RSA),
+        );
+    if rsa {
+        let info = [&SHA384_INFO[..], digest.as_ref()].concat();
+        return session
+            .sign(&Mechanism::RsaPkcs, key, &info)
+            .map_err(|_| EnrollmentError::KeyUnavailable);
+    }
+    let signature = session
+        .sign(&Mechanism::Ecdsa, key, digest.as_ref())
+        .map_err(|_| EnrollmentError::KeyUnavailable)?;
+    // PKCS#11 returns r || s.
+    let (r, s) = signature.split_at(signature.len() / 2);
+    Ok(der(0x30, &[der_integer(r), der_integer(s)].concat()))
+}
+
+/// The `id` attribute of a PKCS#11 URI.
+pub fn uri_id(id: &[u8]) -> String {
+    id.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "%{byte:02x}");
+        text
+    })
+}
