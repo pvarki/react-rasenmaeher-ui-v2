@@ -27,7 +27,7 @@
     "linux": {
       "deb": {
         "depends": ["libssl3t64 | libssl3", "libdbus-1-3"],
-        "recommends": ["libtpm2-pkcs11-1", "xdg-utils"]
+        "recommends": ["libtpm2-pkcs11-1", "xdg-utils", "ykcs11", "pcscd"]
       }
     },
     "macOS": {
