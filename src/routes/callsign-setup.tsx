@@ -16,6 +16,8 @@ import useHealthCheck from "@/hooks/helpers/useHealthcheck";
 import { LoginHeader } from "@/components/auth/LoginHeader";
 import { CallsignForm } from "@/components/callsign-setup";
 import { useCallsignSetup } from "@/hooks/auth/useCallsignSetup";
+import { isNative } from "@/lib/native";
+import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/callsign-setup")({
   component: CallsignSetupPage,
@@ -65,6 +67,15 @@ function CallsignSetupPage() {
               onErrorClear={clearError}
               isLoading={isLoading}
             />
+            {isNative && isLoading && (
+              <p
+                role="status"
+                className="mt-4 flex items-start gap-2 text-sm text-muted-foreground"
+              >
+                <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />
+                {t("callsignSetup.makingKey")}
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
