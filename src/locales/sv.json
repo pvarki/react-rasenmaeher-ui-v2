@@ -310,6 +310,7 @@
     "approveFailed": "Godkännande misslyckades: {{error}}"
   },
   "callsignSetup": {
+    "makingKey": "Enhetens nyckel skapas. På en säkerhetsnyckel kan det ta upp till en minut, och dess lampa blinkar under tiden. Det är normalt: låt nyckeln sitta kvar.",
     "title": "Ställ in din anropssignal",
     "usingAdmin": "Administratörskod används: {{code}}",
     "usingInvite": "Inbjudningskod används: {{code}}",

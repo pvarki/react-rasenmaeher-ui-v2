@@ -310,6 +310,7 @@
     "approveFailed": "Hyväksyntä epäonnistui: {{error}}"
   },
   "callsignSetup": {
+    "makingKey": "Laitteen avainta luodaan. Turva-avaimella tämä voi kestää minuutin, ja sen valo vilkkuu sillä aikaa. Se on normaalia: pidä avain kiinni laitteessa.",
     "title": "Aseta kutsutunnuksesi",
     "usingAdmin": "Ylläpitokoodi käytössä: {{code}}",
     "usingInvite": "Kutsukoodi käytössä: {{code}}",
