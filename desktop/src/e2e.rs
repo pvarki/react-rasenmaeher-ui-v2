@@ -9,6 +9,8 @@
 //!   expression as JSON text.
 //! - `{"window": "deployment", "close": true}` closes the window, as the
 //!   close button does.
+//! - `{"window": "main", "snapshot": "/tmp/main.png"}` writes a picture of the
+//!   window with its title bar to a PNG file (macOS only).
 //! - `{}` gives the labels of the windows and whether each window is visible.
 
 use std::{
@@ -77,6 +79,20 @@ fn answer(app: &AppHandle, line: &str) -> Result<Value, String> {
         window.close().map_err(|error| error.to_string())?;
         return Ok(json!({ "closed": label }));
     }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = request["snapshot"].as_str() {
+        let (path, target) = (path.to_owned(), window.clone());
+        let (result, reply) = mpsc::channel();
+        window
+            .run_on_main_thread(move || {
+                let _ = result.send(snapshot(&target, &path));
+            })
+            .map_err(|error| error.to_string())?;
+        return reply
+            .recv_timeout(Duration::from_secs(20))
+            .map_err(|_| "no snapshot")?
+            .map(|()| json!({ "snapshot": label }));
+    }
     let js = request["js"].as_str().ok_or("no js")?;
     let (result, reply) = mpsc::channel();
     window
@@ -88,4 +104,41 @@ fn answer(app: &AppHandle, line: &str) -> Result<Value, String> {
         .recv_timeout(Duration::from_secs(20))
         .map_err(|_| "the script gave no result")?;
     Ok(json!({ "result": serde_json::from_str::<Value>(&value).unwrap_or(Value::String(value)) }))
+}
+
+/// Draw the frame view of the window, which has the title bar, into a PNG file.
+#[cfg(target_os = "macos")]
+fn snapshot(window: &tauri::WebviewWindow, path: &str) -> Result<(), String> {
+    use objc2::{msg_send, rc::Retained, runtime::AnyObject};
+    use objc2_foundation::{NSData, NSRect, NSString};
+
+    /// `NSBitmapImageFileTypePNG`.
+    const PNG: usize = 4;
+    let ns_window = window.ns_window().map_err(|error| error.to_string())?;
+    objc2::exception::catch(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: the window is live, this is the main thread, and the selectors exist.
+        unsafe {
+            let ns_window = &*ns_window.cast::<AnyObject>();
+            let content: Retained<AnyObject> = msg_send![ns_window, contentView];
+            let frame: Option<Retained<AnyObject>> = msg_send![&*content, superview];
+            let frame = frame.ok_or("no frame view")?;
+            let bounds: NSRect = msg_send![&*frame, bounds];
+            let bitmap: Option<Retained<AnyObject>> =
+                msg_send![&*frame, bitmapImageRepForCachingDisplayInRect: bounds];
+            let bitmap = bitmap.ok_or("no bitmap")?;
+            let _: () = msg_send![&*frame, cacheDisplayInRect: bounds, toBitmapImageRep: &*bitmap];
+            let properties = objc2_foundation::NSDictionary::<NSString, AnyObject>::new();
+            let png: Option<Retained<NSData>> =
+                msg_send![&*bitmap, representationUsingType: PNG, properties: &*properties];
+            let png = png.ok_or("no PNG data")?;
+            let written: bool =
+                msg_send![&*png, writeToFile: &*NSString::from_str(path), atomically: true];
+            if written {
+                Ok(())
+            } else {
+                Err("the file was not written".to_owned())
+            }
+        }
+    }))
+    .map_err(|exception| format!("{exception:?}"))?
 }
