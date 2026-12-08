@@ -225,12 +225,11 @@ impl Card {
         p11::find(&self.session, class, Attribute::Id(vec![id])).is_some()
     }
 
-    /// A slot is free without a certificate, and without a key unless the card
-    /// cannot delete keys: there a key without a certificate is one that the
-    /// app overwrote to clear the slot.
+    /// A slot is free without a certificate. A key without a certificate is
+    /// one that the app overwrote to clear the slot: key generation through
+    /// ykcs11 always writes a certificate.
     fn free(&self, id: u8) -> bool {
         !self.has(ObjectClass::CERTIFICATE, id)
-            && (!self.deletes || !self.has(ObjectClass::PRIVATE_KEY, id))
     }
 
     /// The retired slots in use, with the certificate of each, if it has one.
@@ -376,24 +375,19 @@ impl Card {
         self.clear(slot.id)
     }
 
-    /// Clear a retired slot. A card before firmware 5.7 cannot delete a key, so
-    /// the app writes a new key over it, and the old key is gone.
+    /// Clear a retired slot. ykcs11 deletes only the certificate of a key, not
+    /// the key, so the app writes a new key over it, and the old key is gone.
     pub fn clear(&mut self, id: u8) -> Result<(), EnrollmentError> {
         if !RETIRED.contains(&id) {
             return Err(EnrollmentError::KeyUnavailable);
         }
-        let deletes = self.deletes;
         self.as_officer(|session| {
-            if deletes {
-                destroy(session, ObjectClass::PRIVATE_KEY, id)?;
-            } else {
-                let common = [Attribute::Token(true), Attribute::Id(vec![id])];
-                let (mechanism, public, private) =
-                    p11::key_pair(KeyAlgorithm::EcdsaP384, &common, Attribute::Sign(true));
-                session
-                    .generate_key_pair(&mechanism, &public, &private)
-                    .map_err(|_| EnrollmentError::KeyUnavailable)?;
-            }
+            let common = [Attribute::Token(true), Attribute::Id(vec![id])];
+            let (mechanism, public, private) =
+                p11::key_pair(KeyAlgorithm::EcdsaP384, &common, Attribute::Sign(true));
+            session
+                .generate_key_pair(&mechanism, &public, &private)
+                .map_err(|_| EnrollmentError::KeyUnavailable)?;
             // Key generation also writes a certificate.
             destroy(session, ObjectClass::CERTIFICATE, id)
         })
