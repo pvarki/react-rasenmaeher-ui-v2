@@ -22,9 +22,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { SecurityKeySlots } from "@/components/SecurityKeySlots";
 import { withGuidePreference } from "@/hooks/useGuidePreferences";
 import {
   allDeployments,
+  isDesktop,
   deploymentLabel,
   loadNativeState,
   restartAt,
@@ -292,6 +294,8 @@ function DeploymentsPage() {
           <Plus className="mr-2 size-5" />
           {t("native.deployments.add")}
         </Button>
+
+        {isDesktop && <SecurityKeySlots />}
       </div>
 
       <AlertDialog
