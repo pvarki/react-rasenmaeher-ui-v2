@@ -12,6 +12,9 @@ import {
  */
 export const isNative = Capacitor.isNativePlatform();
 
+/** True in the desktop app, where the Tauri shell names the platform "desktop". */
+export const isDesktop = isNative && Capacitor.getPlatform() === "desktop";
+
 let deployments: Deployment[] = [];
 let selected: Deployment | undefined;
 let identity: IdentityStatus = { phase: "none" };

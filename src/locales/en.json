@@ -1041,6 +1041,20 @@
       "failed": "The certificate is not installed",
       "failedDescription": "The deployment did not give a valid certificate for the key of this device. Contact your deployment operator. Then remove the deployment and enroll again."
     },
+    "securityKey": {
+      "title": "Keys on the security key",
+      "slot": "Slot {{slot}}",
+      "unknown": "Unknown key",
+      "noCertificate": "No certificate tells which deployment this key belongs to.",
+      "inUse": "Used by a deployment on this device",
+      "delete": "Delete the key in slot {{slot}}",
+      "deleteTitle": "Delete the key in slot {{slot}}?",
+      "deleteDescription": "No deployment on this device uses this key. A deployment that still uses it elsewhere can no longer sign in with it. This cannot be undone.",
+      "overwrite": "This security key cannot delete keys, so the app writes a new key over the old one. The slot is then free again.",
+      "confirmDelete": "Delete",
+      "deleted": "The key was deleted.",
+      "deleteFailed": "The app could not delete the key. Check the PIN and try again."
+    },
     "deployments": {
       "keyMissing": "Plug in the security key that holds the key of this device.",
       "keyRemoved": "The security key was removed. The deployment closed and its sign-in was deleted.",
