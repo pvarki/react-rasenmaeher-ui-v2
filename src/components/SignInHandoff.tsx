@@ -35,8 +35,9 @@ export function SignInHandoff() {
   useEffect(() => {
     const receive = async (link: string) => {
       try {
-        const { ids, host } = await DeploymentBrowser.parseSignInLink({ link });
+        // The deployment browser covers this UI, also the error message.
         await DeploymentBrowser.close();
+        const { ids, host } = await DeploymentBrowser.parseSignInLink({ link });
         const { deployments } = await DeviceIdentity.listDeployments();
         const deployment = deployments.find((item) => ids.includes(item.id));
         const statuses = await Promise.all(
