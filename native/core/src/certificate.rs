@@ -19,6 +19,8 @@ use crate::EnrollmentError;
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize, uniffi::Enum)]
 pub enum KeySecurity {
     SecureEnclave,
+    /// An external security key, such as a YubiKey with PIV.
+    SecurityKey,
     Tee,
     StrongBox,
     Unverified,
@@ -28,7 +30,9 @@ pub enum KeySecurity {
 impl KeySecurity {
     fn protection(self) -> Option<KeyProtection> {
         match self {
-            Self::SecureEnclave | Self::StrongBox => Some(KeyProtection::SecureElement),
+            Self::SecureEnclave | Self::StrongBox | Self::SecurityKey => {
+                Some(KeyProtection::SecureElement)
+            }
             Self::Tee => Some(KeyProtection::Tee),
             Self::Software => Some(KeyProtection::Software),
             Self::Unverified => None,
@@ -48,7 +52,8 @@ pub enum KeyAlgorithm {
 /// Where the platform keeps the private key, strongest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, uniffi::Enum)]
 pub enum KeyProtection {
-    /// A dedicated security chip, such as StrongBox or the Secure Enclave.
+    /// A dedicated security chip, such as StrongBox, the Secure Enclave or an
+    /// external security key.
     SecureElement,
     /// A trusted execution environment on the main processor.
     Tee,

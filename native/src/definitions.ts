@@ -10,7 +10,12 @@ export interface Deployment {
   color: number;
 }
 
-export type KeySecurity = "secureEnclave" | "strongBox" | "tee" | "software";
+export type KeySecurity =
+  | "secureEnclave"
+  | "strongBox"
+  | "securityKey"
+  | "tee"
+  | "software";
 
 export interface IdentityStatus {
   phase: "none" | "csrReady" | "ready";
