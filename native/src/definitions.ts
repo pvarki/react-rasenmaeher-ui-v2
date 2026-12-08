@@ -48,8 +48,6 @@ export interface SecurityKeySlot {
 
 export interface SecurityKey {
   present: boolean;
-  /** The security key can delete keys (firmware 5.7 and later). */
-  deletes?: boolean;
   slots: SecurityKeySlot[];
 }
 
