@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "desktop:dev": "tauri dev --config desktop/tauri.conf.json",
-    "desktop:build": "tauri build --config desktop/tauri.conf.json --no-bundle"
+    "desktop:build": "tauri build --config desktop/tauri.conf.json --no-bundle",
+    "desktop:build:mac": "tauri build --config desktop/tauri.conf.json --bundles app"
   },
   "dependencies": {
     "@capacitor/android": "9.1.0",

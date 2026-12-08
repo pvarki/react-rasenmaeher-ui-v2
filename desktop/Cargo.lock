@@ -2531,6 +2531,7 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags",
  "block2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
 ]
@@ -2623,6 +2624,7 @@ name = "opendefence-desktop"
 version = "0.1.0"
 dependencies = [
  "opendefence-native-desktop",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
@@ -2633,7 +2635,10 @@ name = "opendefence-native-desktop"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "enrollment-core",
+ "objc2",
+ "objc2-foundation",
  "ring",
  "serde",
  "serde_json",

@@ -6,9 +6,10 @@
 //! The window menu has one item that returns to the deployment list, as the bar
 //! does on Android and iOS.
 
+#[cfg(windows)]
+use std::path::PathBuf;
 use std::{
     collections::HashMap,
-    path::PathBuf,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -17,26 +18,30 @@ use std::{
     time::Duration,
 };
 
+#[cfg(windows)]
 use base64::{Engine, engine::general_purpose::STANDARD};
 use enrollment_core::{Deployment, EnrollmentError, SignInLink, confirm_probe, is_deployment_url};
 use serde::Deserialize;
 use serde_json::json;
+#[cfg(windows)]
+use tauri::webview::PlatformWebview;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem},
-    webview::{
-        Cookie, NewWindowFeatures, NewWindowResponse, PageLoadEvent, PlatformWebview,
-        cookie::SameSite,
-    },
+    webview::{Cookie, NewWindowFeatures, NewWindowResponse, PageLoadEvent, cookie::SameSite},
 };
+#[cfg(windows)]
 use webview2_com::{
     ClientCertificateRequestedEventHandler, ExecuteScriptCompletedHandler,
     Microsoft::Web::WebView2::Win32::ICoreWebView2_5, take_pwstr,
 };
+#[cfg(windows)]
 use windows_core::{HSTRING, Interface, PWSTR};
 
-use crate::{Answer, MAIN_WINDOW, PluginError, Store, wide};
+#[cfg(windows)]
+use crate::wide;
+use crate::{Answer, MAIN_WINDOW, PluginError, Store};
 
 /// The label of the deployment window.
 pub const WINDOW: &str = "deployment";
@@ -46,6 +51,13 @@ pub const CLOSED_EVENT: &str = "deployment-browser-closed";
 /// The label start of the windows that deployment pages open with `target="_blank"`.
 const POPUP: &str = "deployment-popup-";
 static POPUPS: AtomicUsize = AtomicUsize::new(0);
+
+/// The user agent of the deployment windows. WKWebView names no browser, and
+/// the deployment web UI accepts only the browsers that it knows.
+// shortcut: Use Safari's token until RMAPI recognizes the app user agent.
+#[cfg(target_os = "macos")]
+const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 \
+                          (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
 
 /// The menu item that returns to the deployment list.
 const DEPLOYMENTS_ITEM: &str = "deployments";
@@ -75,6 +87,9 @@ struct Flow {
     title: String,
     /// The client certificate, in DER.
     leaf: Vec<u8>,
+    /// The reference of the private key. macOS opens the key from it.
+    #[cfg_attr(windows, allow(dead_code))]
+    key_reference: String,
     /// The deployment colour, 0xRRGGBB, for the title bars.
     color: u32,
     entry: Url,
@@ -129,8 +144,49 @@ fn label(deployment: &Deployment) -> String {
 }
 
 /// The website data folder of a deployment.
+#[cfg(windows)]
 pub fn data_directory(store: &Store, id: &str) -> PathBuf {
     store.web.join(id)
+}
+
+/// The website data store of a deployment. WebKit names a store with a UUID,
+/// and a deployment id is a UUID.
+#[cfg(target_os = "macos")]
+fn data_store(id: &str) -> Answer<[u8; 16]> {
+    uuid::Uuid::parse_str(id)
+        .map(uuid::Uuid::into_bytes)
+        .map_err(|_| EnrollmentError::NativeFailure.into())
+}
+
+/// Remove the website data of a deployment.
+#[cfg(target_os = "macos")]
+pub fn remove_data(app: &AppHandle, id: &str) {
+    let Ok(store) = data_store(id) else { return };
+    let app = app.clone();
+    // WebKit removes a data store only when its web views are gone.
+    std::thread::spawn(move || {
+        for _ in 0..20 {
+            if tauri::async_runtime::block_on(app.remove_profile(store)).is_ok() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    });
+}
+
+/// The app menu item returns to the deployment list. Call this one time.
+#[cfg(target_os = "macos")]
+pub fn listen_to_menu(app: &AppHandle) {
+    app.on_menu_event(|app, event| {
+        if event.id() == DEPLOYMENTS_ITEM
+            && let Some(store) = app.try_state::<Arc<Store>>()
+        {
+            let flow = store.browser.0.lock().ok().and_then(|open| open.clone());
+            if let Some(flow) = flow {
+                shut(app, &flow, Some("deployments"));
+            }
+        }
+    });
 }
 
 /// Open the deployment window. Return when the first deployment page is visible.
@@ -143,13 +199,16 @@ pub fn open(
     sign_in: Option<SignInLink>,
     bar_label: Option<String>,
 ) -> Answer<()> {
-    let leaf = {
+    let (leaf, key_reference) = {
         let _serial = store.serial()?;
         store
             .identity(&deployment.id)?
             .credentials()
             .ok()
-            .and_then(|credentials| credentials.certificate_chain.into_iter().next())
+            .and_then(|credentials| {
+                let leaf = credentials.certificate_chain.into_iter().next()?;
+                Some((leaf, credentials.key_reference))
+            })
             .ok_or(EnrollmentError::KeyUnavailable)?
     };
     let permits = |url: &str| is_deployment_url(deployment.origin.clone(), url.into());
@@ -181,6 +240,7 @@ pub fn open(
         origin: deployment.origin.clone(),
         title: label(&deployment),
         leaf: leaf.clone(),
+        key_reference: key_reference.clone(),
         color: deployment.color,
         entry,
         verified: probe.is_none(),
@@ -211,12 +271,24 @@ pub fn open(
         true,
         // Windows shows the accelerator text inside a menu bar item, and the
         // accelerator does not work there. Alt and Enter reach the item.
-        None::<&str>,
+        cfg!(target_os = "macos").then_some("CmdOrCtrl+Shift+D"),
     )
     .map_err(native)?;
+    #[cfg(windows)]
     let menu = Menu::with_items(app, &[&back]).map_err(native)?;
+    // macOS has one menu bar for the app. The item goes in a menu of its own
+    // after the default menus, which have the copy and paste commands.
+    #[cfg(target_os = "macos")]
+    {
+        let title = bar_label.as_deref().unwrap_or("Deployments");
+        let menu = Menu::default(app).map_err(native)?;
+        let deployments =
+            tauri::menu::Submenu::with_items(app, title, true, &[&back]).map_err(native)?;
+        menu.append(&deployments).map_err(native)?;
+        app.set_menu(menu).map_err(native)?;
+    }
 
-    let window = WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         WINDOW,
         WebviewUrl::External(
@@ -230,35 +302,42 @@ pub fn open(
     .position(position.x, position.y)
     .min_inner_size(800.0, 600.0)
     .maximized(maximized)
-    .visible(false)
-    .menu(menu)
-    .on_menu_event({
-        let (app, flow) = (app.clone(), flow.clone());
-        move |_, event| {
-            if event.id() == DEPLOYMENTS_ITEM {
-                shut(&app, &flow, Some("deployments"));
+    .visible(false);
+    #[cfg(windows)]
+    let builder = builder
+        .menu(menu)
+        .on_menu_event({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |_, event| {
+                if event.id() == DEPLOYMENTS_ITEM {
+                    shut(&app, &flow, Some("deployments"));
+                }
             }
-        }
-    })
-    .data_directory(data_directory(store, &deployment.id))
-    .on_navigation({
-        let (app, flow) = (app.clone(), flow.clone());
-        move |url| navigation(&app, &flow, url)
-    })
-    .on_new_window({
-        let (app, flow) = (app.clone(), flow.clone());
-        move |url, features| new_window(&app, &flow, url, features)
-    })
-    .on_page_load({
-        let (app, flow) = (app.clone(), flow.clone());
-        move |window, payload| {
-            if payload.event() == PageLoadEvent::Finished {
-                page_loaded(&app, &flow, &window, payload.url().clone());
+        })
+        .data_directory(data_directory(store, &deployment.id));
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .profile_identifier(data_store(&deployment.id)?)
+        .user_agent(USER_AGENT);
+    let window = builder
+        .on_navigation({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |url| navigation(&app, &flow, url)
+        })
+        .on_new_window({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |url, features| new_window(&app, &flow, url, features)
+        })
+        .on_page_load({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |window, payload| {
+                if payload.event() == PageLoadEvent::Finished {
+                    page_loaded(&app, &flow, &window, payload.url().clone());
+                }
             }
-        }
-    })
-    .build()
-    .map_err(native)?;
+        })
+        .build()
+        .map_err(native)?;
     crate::caption::paint(&window, deployment.color);
 
     window.on_window_event({
@@ -274,7 +353,13 @@ pub fn open(
             let origin = deployment.origin.clone();
             move |webview| {
                 // Without the handler, WebView2 asks the user to pick a certificate.
+                #[cfg(windows)]
                 let _ = unsafe { select_certificate(&webview, leaf, origin) };
+                // SAFETY: the web view of the new window is live.
+                #[cfg(target_os = "macos")]
+                let _ = unsafe {
+                    crate::client_cert::attach(webview.inner(), origin, &leaf, &key_reference)
+                };
             }
         })
         .map_err(native)?;
@@ -346,6 +431,11 @@ fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>) {
         && current.as_ref().is_some_and(|open| Arc::ptr_eq(open, flow))
     {
         *current = None;
+    }
+    // The app menu has no item for the deployment list again.
+    #[cfg(target_os = "macos")]
+    if let Ok(menu) = Menu::default(app) {
+        let _ = app.set_menu(menu);
     }
     // The main window shows the deployment list again.
     if let Some(main) = app.get_webview_window(MAIN_WINDOW) {
@@ -424,7 +514,8 @@ fn new_window(
     url: Url,
     features: NewWindowFeatures,
 ) -> NewWindowResponse<tauri::Wry> {
-    let (title, leaf, origin, color) = {
+    #[cfg_attr(windows, allow(unused_variables))]
+    let (title, leaf, origin, color, key_reference) = {
         let Ok(state) = flow.lock() else {
             return NewWindowResponse::Deny;
         };
@@ -441,14 +532,18 @@ fn new_window(
             state.leaf.clone(),
             state.origin.clone(),
             state.color,
+            state.key_reference.clone(),
         )
     };
     let label = format!("{POPUP}{}", POPUPS.fetch_add(1, Ordering::Relaxed));
     // The popup uses the WebView2 environment of its opener, so it has the same
     // website data. WebView2 loads the URL itself.
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(title)
-        .window_features(features)
+        .window_features(features);
+    #[cfg(target_os = "macos")]
+    let builder = builder.user_agent(USER_AGENT);
+    let window = builder
         .on_navigation({
             let (app, flow) = (app.clone(), flow.clone());
             move |url| navigation(&app, &flow, url)
@@ -463,7 +558,12 @@ fn new_window(
     };
     crate::caption::paint(&window, color);
     let certificate = window.with_webview(move |webview| {
+        #[cfg(windows)]
         let _ = unsafe { select_certificate(&webview, leaf, origin) };
+        // SAFETY: the web view of the new window is live.
+        #[cfg(target_os = "macos")]
+        let _ =
+            unsafe { crate::client_cert::attach(webview.inner(), origin, &leaf, &key_reference) };
     });
     if certificate.is_err() {
         let _ = window.destroy();
@@ -502,6 +602,43 @@ fn page_loaded(app: &AppHandle, flow: &Shared, window: &WebviewWindow, url: Url)
 }
 
 /// Read the probe page text and compare it with the expected values.
+#[cfg(target_os = "macos")]
+fn read_probe(
+    app: &AppHandle,
+    flow: &Shared,
+    window: &WebviewWindow,
+    expect: HashMap<String, String>,
+) {
+    let read = window.eval_with_callback("document.body?.innerText.slice(0, 4097) ?? ''", {
+        let (app, flow, window) = (app.clone(), flow.clone(), window.clone());
+        move |result| {
+            // The result is the page text as a JSON string.
+            let text = serde_json::from_str::<String>(&result).ok();
+            let entry = match flow.lock() {
+                Ok(mut state) if !state.closed => match text {
+                    Some(text) if confirm_probe(expect.clone(), text.as_bytes().to_vec()) => {
+                        state.verified = true;
+                        Some(state.entry.clone())
+                    }
+                    _ => None,
+                },
+                _ => return,
+            };
+            match entry {
+                Some(entry) => {
+                    let _ = window.navigate(entry);
+                }
+                None => fail(&app, &flow),
+            }
+        }
+    });
+    if read.is_err() {
+        fail(app, flow);
+    }
+}
+
+/// Read the probe page text and compare it with the expected values.
+#[cfg(windows)]
 fn read_probe(
     app: &AppHandle,
     flow: &Shared,
@@ -555,6 +692,7 @@ fn read_probe(
 
 /// Give the deployment certificate to the deployment hosts, and no certificate to
 /// other hosts.
+#[cfg(windows)]
 unsafe fn select_certificate(
     webview: &PlatformWebview,
     leaf: Vec<u8>,
@@ -592,6 +730,7 @@ unsafe fn select_certificate(
     unsafe { core.add_ClientCertificateRequested(&handler, &mut token) }
 }
 
+#[cfg(windows)]
 fn pem_der(pem: &str) -> Option<Vec<u8>> {
     let body: String = pem
         .lines()
@@ -605,16 +744,23 @@ fn open_external(url: &Url) {
     if LOCAL_SCHEMES.contains(&url.scheme()) || url.scheme().starts_with("ms-") {
         return;
     }
-    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-    let (verb, target) = (wide("open"), wide(url.as_str()));
-    unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            verb.as_ptr(),
-            target.as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            SW_SHOWNORMAL,
-        );
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("/usr/bin/open")
+        .arg(url.as_str())
+        .spawn();
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+        let (verb, target) = (wide("open"), wide(url.as_str()));
+        unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            );
+        }
     }
 }

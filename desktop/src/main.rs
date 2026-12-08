@@ -2,6 +2,9 @@
 //! `@opendefence/native` plugins.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(debug_assertions)]
+mod e2e;
+
 use opendefence_native_desktop as native;
 use tauri::{LogicalSize, WebviewUrl, WebviewWindowBuilder};
 
@@ -39,10 +42,19 @@ fn main() {
                 .center()
                 .initialization_script(native::INIT_SCRIPT)
                 .build()?;
+            #[cfg(debug_assertions)]
+            e2e::listen(app.handle());
             native::register_link_scheme();
             native::receive_links(app.handle(), std::env::args());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("the app could not start");
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|_app, _event| {
+            // macOS gives an odenroll: link to the running app as an event.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                native::receive_links(_app, urls.into_iter().map(String::from));
+            }
+        });
 }
