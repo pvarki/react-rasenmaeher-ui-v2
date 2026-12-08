@@ -76,8 +76,11 @@ export interface DeviceIdentityPlugin {
   setSession(options: { id: string; value?: string }): Promise<void>;
 }
 
-/** "deployments": the user selected the bar or went back from the first page. */
-export type BrowserCloseReason = "deployments" | "signInEnd";
+/**
+ * "deployments": the user selected the bar or went back from the first page.
+ * "keyRemoved": the user removed the security key that holds the device key.
+ */
+export type BrowserCloseReason = "deployments" | "signInEnd" | "keyRemoved";
 
 export interface DeploymentBrowserPlugin {
   /**
