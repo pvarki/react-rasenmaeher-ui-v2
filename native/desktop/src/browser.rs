@@ -201,7 +201,7 @@ pub fn open(
     sign_in: Option<SignInLink>,
     bar_label: Option<String>,
 ) -> Answer<()> {
-    let (leaf, key_reference) = {
+    let (leaf, key_reference, callsign) = {
         let _serial = store.serial()?;
         store
             .identity(&deployment.id)?
@@ -209,10 +209,12 @@ pub fn open(
             .ok()
             .and_then(|credentials| {
                 let leaf = credentials.certificate_chain.into_iter().next()?;
-                Some((leaf, credentials.key_reference))
+                Some((leaf, credentials.key_reference, credentials.common_name))
             })
             .ok_or(EnrollmentError::KeyUnavailable)?
     };
+    // One device can hold an administrator and a user of the same deployment.
+    let title = format!("{} · {callsign}", label(&deployment));
     let permits = |url: &str| is_deployment_url(deployment.origin.clone(), url.into());
     if !permits(&entry) || probe.as_ref().is_some_and(|probe| !permits(&probe.url)) {
         return Err(invalid_url());
@@ -240,7 +242,7 @@ pub fn open(
     let flow = Arc::new(Mutex::new(Flow {
         id: deployment.id.clone(),
         origin: deployment.origin.clone(),
-        title: label(&deployment),
+        title: title.clone(),
         leaf: leaf.clone(),
         key_reference: key_reference.clone(),
         color: deployment.color,
@@ -299,7 +301,7 @@ pub fn open(
                 .map_err(|_| EnrollmentError::NativeFailure)?,
         ),
     )
-    .title(label(&deployment))
+    .title(title)
     .inner_size(size.width, size.height)
     .position(position.x, position.y)
     .min_inner_size(800.0, 600.0)
