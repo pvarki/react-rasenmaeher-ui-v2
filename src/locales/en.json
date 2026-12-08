@@ -1050,7 +1050,7 @@
       "delete": "Delete the key in slot {{slot}}",
       "deleteTitle": "Delete the key in slot {{slot}}?",
       "deleteDescription": "No deployment on this device uses this key. A deployment that still uses it elsewhere can no longer sign in with it. This cannot be undone.",
-      "overwrite": "This security key cannot delete keys, so the app writes a new key over the old one. The slot is then free again.",
+      "overwrite": "The app writes a new key over the old one, so the old key is gone and the slot is free again.",
       "confirmDelete": "Delete",
       "deleted": "The key was deleted.",
       "deleteFailed": "The app could not delete the key. Check the PIN and try again."
