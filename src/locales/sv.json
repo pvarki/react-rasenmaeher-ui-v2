@@ -1042,6 +1042,8 @@
       "failedDescription": "Driftmiljön gav inget giltigt certifikat för den här enhetens nyckel. Kontakta administratören för din driftmiljö. Ta sedan bort driftmiljön och registrera dig igen."
     },
     "deployments": {
+      "keyMissing": "Anslut säkerhetsnyckeln som har den här enhetens nyckel.",
+      "keyRemoved": "Säkerhetsnyckeln togs bort. Miljön stängdes och dess inloggning raderades.",
       "title": "Driftmiljöer",
       "add": "Lägg till en driftmiljö",
       "notComplete": "Registreringen är inte klar.",
