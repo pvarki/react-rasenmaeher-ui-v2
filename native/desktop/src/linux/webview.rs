@@ -11,7 +11,10 @@ use webkit2gtk::{
     glib::{self, translate::ToGlibPtr},
 };
 
-use crate::keys::{self, Key};
+use crate::{
+    keys::{self, Key},
+    pin,
+};
 
 /// The certificate with its private key, as the WebKit network process takes it.
 fn certificate(leaf: &[u8], key_reference: &str) -> Result<gio::TlsCertificate, EnrollmentError> {
@@ -62,9 +65,18 @@ pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: S
                 );
                 true
             }
-            // The key URI has the PIN. WebKit asks only if the token did not take it.
+            // A TPM key URI has the PIN. A security key asks the user for it.
             AuthenticationScheme::ClientCertificatePinRequested => {
-                request.cancel();
+                let pin = (deployment() && keys::piv_slot(&key_reference).is_some())
+                    .then(|| pin::ask("Enter the PIN of your security key to open the deployment."))
+                    .flatten();
+                match pin {
+                    Some(pin) => answer(
+                        request,
+                        &Credential::for_certificate_pin(&pin, CredentialPersistence::None),
+                    ),
+                    None => request.cancel(),
+                }
                 true
             }
             _ => false,

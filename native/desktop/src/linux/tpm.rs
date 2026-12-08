@@ -68,6 +68,14 @@ pub fn configure(directory: &Path) {
     let _ = DIRECTORY.set(directory.to_owned());
 }
 
+/// The state folder that [`configure`] named.
+pub fn directory() -> Result<&'static Path, EnrollmentError> {
+    DIRECTORY
+        .get()
+        .map(PathBuf::as_path)
+        .ok_or(EnrollmentError::NativeFailure)
+}
+
 fn context() -> Result<&'static Pkcs11, EnrollmentError> {
     CONTEXT
         .get_or_init(|| p11::load(MODULE))

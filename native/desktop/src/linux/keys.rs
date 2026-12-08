@@ -1,5 +1,6 @@
-//! The device key of one deployment: in the TPM through tpm2-pkcs11, or a
-//! software P-384 key that the protected identity state keeps.
+//! The device key of one deployment: on a security key with PIV, in the TPM
+//! through tpm2-pkcs11, or a software P-384 key that the protected identity
+//! state keeps.
 //!
 //! Some TPMs create a key that they cannot use, so each new TPM key signs a
 //! test message before the core gets it, as on Windows.
@@ -13,8 +14,9 @@ use ring::{
     signature::{ECDSA_P384_SHA384_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
 };
 
-use crate::tpm;
+use crate::{piv, tpm};
 
+const PIV: &str = "piv:";
 const TPM: &str = "tpm:";
 const SOFTWARE: &str = "software:";
 
@@ -30,7 +32,15 @@ fn decode(reference: &str, prefix: &str) -> Option<Vec<u8>> {
     STANDARD.decode(reference.strip_prefix(prefix)?).ok()
 }
 
+/// The security key slot of a saved key reference.
+pub fn piv_slot(reference: &str) -> Option<piv::Slot> {
+    piv::Slot::parse(reference.strip_prefix(PIV)?)
+}
+
 pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
+    if let Some(slot) = piv_slot(reference) {
+        return Ok(Key::Uri(slot.uri()));
+    }
     if let Some(id) = decode(reference, TPM) {
         return tpm::with(|token| Ok(Key::Uri(token.key_uri(&id))));
     }
@@ -55,6 +65,35 @@ pub fn provider(name: String) -> Box<dyn KeyProvider> {
 }
 
 impl LinuxKeys {
+    /// The file that names the security key slot of this key. A PIV key has no
+    /// label, so the app keeps the slot to remove the key later.
+    fn slot_file(&self) -> Result<std::path::PathBuf, EnrollmentError> {
+        Ok(tpm::directory()?.join(format!("{}.piv", self.name)))
+    }
+
+    fn create_on_card(&self, algorithm: KeyAlgorithm) -> Result<DeviceKey, EnrollmentError> {
+        self.remove()?;
+        piv::with(|card| {
+            let slot = card.generate(algorithm)?;
+            let created = std::fs::write(self.slot_file()?, slot.text())
+                .map_err(|_| EnrollmentError::StorageUnavailable)
+                .and_then(|()| card.public_key(&slot));
+            match created {
+                Ok(public_key) => Ok(DeviceKey {
+                    reference: format!("{PIV}{}", slot.text()),
+                    algorithm,
+                    public_key,
+                    security: KeySecurity::SecurityKey,
+                }),
+                Err(error) => {
+                    let _ = card.remove(&slot);
+                    Err(error)
+                }
+            }
+        })
+        .map_err(|_| EnrollmentError::HardwareUnavailable)
+    }
+
     fn create_in_tpm(&self, algorithm: KeyAlgorithm) -> Result<DeviceKey, EnrollmentError> {
         tpm::with(|token| {
             token.remove(&self.name)?;
@@ -84,6 +123,8 @@ impl KeyProvider for LinuxKeys {
         protection: KeyProtection,
     ) -> Result<DeviceKey, EnrollmentError> {
         match protection {
+            // shortcut: a plugged-in security key always wins, make it a choice of the user or the deployment before a release.
+            KeyProtection::SecureElement => self.create_on_card(algorithm),
             KeyProtection::Tee => self.create_in_tpm(algorithm),
             // ring makes no RSA keys, so the software key is P-384 only.
             KeyProtection::Software if algorithm == KeyAlgorithm::EcdsaP384 => {
@@ -105,6 +146,9 @@ impl KeyProvider for LinuxKeys {
     }
 
     fn sign_csr(&self, reference: String, message: Vec<u8>) -> Result<Vec<u8>, EnrollmentError> {
+        if let Some(slot) = piv_slot(&reference) {
+            return piv::with(|card| card.sign(&slot, &message));
+        }
         if let Some(id) = decode(&reference, TPM) {
             return tpm::with(|token| token.sign(&id, &message));
         }
@@ -115,9 +159,18 @@ impl KeyProvider for LinuxKeys {
             .map_err(|_| EnrollmentError::KeyUnavailable)
     }
 
-    /// Remove the TPM key. A software key is in the identity state only, and the
-    /// core removes it with the state.
+    /// Remove the security key or TPM key. A software key is in the identity
+    /// state only, and the core removes it with the state.
     fn remove(&self) -> Result<(), EnrollmentError> {
+        let file = self.slot_file()?;
+        if let Some(slot) = std::fs::read_to_string(&file)
+            .ok()
+            .and_then(|text| piv::Slot::parse(&text))
+        {
+            // shortcut: an unplugged security key keeps its key, ask the user to plug it in before a release.
+            let _ = piv::with(|card| card.remove(&slot));
+            std::fs::remove_file(&file).map_err(|_| EnrollmentError::StorageUnavailable)?;
+        }
         // Without the token, there is no TPM key to remove.
         match tpm::with(|token| Ok(token.remove(&self.name))) {
             Ok(removed) => removed,
