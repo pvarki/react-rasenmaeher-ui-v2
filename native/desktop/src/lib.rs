@@ -39,6 +39,9 @@ mod enclave;
 #[cfg_attr(target_os = "macos", path = "mac/keys.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/keys.rs")]
 mod keys;
+#[cfg(target_os = "linux")]
+#[path = "linux/p11.rs"]
+mod p11;
 mod scheme;
 #[cfg_attr(target_os = "macos", path = "mac/state.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/state.rs")]
