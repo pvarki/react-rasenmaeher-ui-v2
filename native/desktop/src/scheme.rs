@@ -7,6 +7,10 @@
 //!
 //! On macOS, the `Info.plist` of the app bundle names the scheme, and the
 //! shell gets each link as an event.
+//!
+//! On Linux, the app writes a desktop entry for the scheme at each start, so
+//! the entry always names the current program file, and makes it the default
+//! handler of the scheme.
 
 #[cfg(windows)]
 use std::ptr;
@@ -78,6 +82,58 @@ pub fn register() -> Result<(), u32> {
     Ok(())
 }
 
+/// The inside of a quoted argument of a desktop entry `Exec` key.
+#[cfg(target_os = "linux")]
+fn exec_quoted(text: &str) -> String {
+    let mut quoted = String::new();
+    for character in text.chars() {
+        match character {
+            // The Exec rules escape these with a backslash, and the string rules
+            // then double each backslash.
+            '"' | '`' | '$' => quoted.extend(['\\', '\\', character]),
+            '\\' => quoted.push_str("\\\\\\\\"),
+            '%' => quoted.push_str("%%"),
+            _ => quoted.push(character),
+        }
+    }
+    quoted
+}
+
+/// Make this program the handler of `odenroll:` links for the current user.
+#[cfg(target_os = "linux")]
+pub fn register() -> Result<(), u32> {
+    const ENTRY: &str = "fi.opendefence.enroll.rmapi.odenroll.desktop";
+    // An AppImage runs from a temporary mount. The file to start is the AppImage.
+    let program = std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::current_exe().ok())
+        .ok_or(0u32)?;
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".local/share"))
+        })
+        .ok_or(0u32)?;
+    let folder = data.join("applications");
+    let program = exec_quoted(&program.display().to_string());
+    let entry = format!(
+        "[Desktop Entry]\nType=Application\nName=OpenDefence\nExec=\"{program}\" %u\n\
+         NoDisplay=true\nMimeType=x-scheme-handler/{SCHEME};\n"
+    );
+    std::fs::create_dir_all(&folder)
+        .and_then(|()| std::fs::write(folder.join(ENTRY), entry))
+        .map_err(|error| error.raw_os_error().unwrap_or(0) as u32)?;
+    let status = std::process::Command::new("xdg-mime")
+        .args(["default", ENTRY, &format!("x-scheme-handler/{SCHEME}")])
+        .status()
+        .map_err(|error| error.raw_os_error().unwrap_or(0) as u32)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(status.code().unwrap_or(0) as u32)
+    }
+}
+
 /// Make this program the handler of `odenroll:` links for the current user.
 #[cfg(windows)]
 pub fn register() -> Result<(), u32> {
@@ -124,4 +180,13 @@ pub fn links(args: impl IntoIterator<Item = String>) -> Vec<String> {
                 .is_some_and(|start| start.eq_ignore_ascii_case(&format!("{SCHEME}:")))
         })
         .collect()
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn a_program_path_is_quoted_for_a_desktop_entry() {
+        assert_eq!(super::exec_quoted("/opt/a b/app"), "/opt/a b/app");
+        assert_eq!(super::exec_quoted(r#"/x/"$`%\"#), r#"/x/\\"\\$\\`%%\\\\"#);
+    }
 }
