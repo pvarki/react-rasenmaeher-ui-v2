@@ -14,7 +14,7 @@ use ring::{
     signature::{ECDSA_P384_SHA384_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
 };
 
-use crate::{pin, piv, tpm};
+use crate::{piv, tpm};
 
 const PIV: &str = "piv:";
 const TPM: &str = "tpm:";
@@ -81,26 +81,17 @@ pub fn provider(name: String) -> Box<dyn KeyProvider> {
     })
 }
 
-/// The question for a security key that cannot delete keys.
-// shortcut: the question is in English only, translate it when the security key leaves the prototype stage.
-const OLD_CARD: &str = "This security key cannot delete keys, because its firmware is older than 5.7. \
-    The key of this deployment stays on it after you remove the deployment, \
-    and it has room for 20 such keys.\n\n\
-    Keep the key of this deployment on the security key, or on this computer?";
-
 impl LinuxKeys {
-    /// Whether this enrollment keeps the key on the security key. A card that
-    /// can delete keys is used without a question. For an older card the user
-    /// chooses, and the choice holds for every algorithm that the core tries.
+    /// Whether this enrollment keeps the key on the security key: when one is
+    /// plugged in at the first key request. The answer holds for every
+    /// algorithm that the core tries, so an older security key without RSA-4096
+    /// still gets a P-384 key before the TPM gets an RSA-4096 key.
+    // shortcut: a plugged-in security key always wins, make it a choice of the user or the deployment before a release.
     fn on_card(&self) -> bool {
         let Ok(mut choice) = self.on_card.lock() else {
             return false;
         };
-        *choice.get_or_insert_with(|| match piv::with(|card| Ok(card.deletes())) {
-            Ok(true) => true,
-            Ok(false) => pin::choose(OLD_CARD, "Security key", "This computer"),
-            Err(_) => false,
-        })
+        *choice.get_or_insert_with(|| piv::with(|_| Ok(())).is_ok())
     }
 
     /// The file that names the security key slot of this key. A PIV key has no
