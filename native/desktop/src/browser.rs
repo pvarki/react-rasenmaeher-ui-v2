@@ -25,11 +25,13 @@ use serde::Deserialize;
 use serde_json::json;
 #[cfg(windows)]
 use tauri::webview::PlatformWebview;
+#[cfg(windows)]
+use tauri::webview::{Cookie, cookie::SameSite};
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
     menu::{Menu, MenuItem},
-    webview::{Cookie, NewWindowFeatures, NewWindowResponse, PageLoadEvent, cookie::SameSite},
+    webview::{NewWindowFeatures, NewWindowResponse, PageLoadEvent},
 };
 #[cfg(windows)]
 use webview2_com::{
@@ -358,13 +360,26 @@ pub fn open(
                 // SAFETY: the web view of the new window is live.
                 #[cfg(target_os = "macos")]
                 let _ = unsafe {
-                    crate::client_cert::attach(webview.inner(), origin, &leaf, &key_reference)
+                    crate::webview::attach(webview.inner(), origin, &leaf, &key_reference)
                 };
             }
         })
         .map_err(native)?;
     // This browser always has the certificate, so the deployment must not show its
     // sign-in handoff page here.
+    #[cfg(target_os = "macos")]
+    {
+        let (set, done) = mpsc::channel();
+        window
+            .with_webview(move |webview| {
+                // SAFETY: the web view of the new window is live.
+                unsafe { crate::webview::skip_handoff(webview.inner(), &domain, set) };
+            })
+            .map_err(native)?;
+        // The first page can be a sign-in page, so the cookie must be there first.
+        let _ = done.recv_timeout(Duration::from_secs(5));
+    }
+    #[cfg(windows)]
     window
         .set_cookie(
             Cookie::build(("od_skip_handoff", "1"))
@@ -562,8 +577,7 @@ fn new_window(
         let _ = unsafe { select_certificate(&webview, leaf, origin) };
         // SAFETY: the web view of the new window is live.
         #[cfg(target_os = "macos")]
-        let _ =
-            unsafe { crate::client_cert::attach(webview.inner(), origin, &leaf, &key_reference) };
+        let _ = unsafe { crate::webview::attach(webview.inner(), origin, &leaf, &key_reference) };
     });
     if certificate.is_err() {
         let _ = window.destroy();
