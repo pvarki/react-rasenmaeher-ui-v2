@@ -42,7 +42,11 @@ static OPEN: Mutex<Option<Card>> = Mutex::new(None);
 
 fn context() -> Result<&'static Pkcs11, EnrollmentError> {
     CONTEXT
-        .get_or_init(|| p11::load(MODULE))
+        .get_or_init(|| {
+            let context = p11::load(MODULE)?;
+            register_module();
+            Some(context)
+        })
         .as_ref()
         .ok_or(EnrollmentError::HardwareUnavailable)
 }
@@ -122,7 +126,6 @@ impl Card {
             .trim()
             .to_owned();
         let session = context.open_rw_session(slot).map_err(unavailable)?;
-        register_module();
         Ok(Self {
             session,
             serial,
@@ -246,11 +249,21 @@ fn register_module() {
     else {
         return;
     };
+    // p11-kit looks for a bare file name in its own folder, where ykcs11 is not:
+    // name the file that the app loaded.
+    let Some(module) = fs::read_to_string("/proc/self/maps").ok().and_then(|maps| {
+        maps.lines()
+            .filter_map(|line| line.split_whitespace().nth(5))
+            .find(|path| path.contains("/libykcs11.so"))
+            .map(str::to_owned)
+    }) else {
+        return;
+    };
     let folder = config.join("pkcs11/modules");
     let _ = fs::create_dir_all(&folder).and_then(|()| {
         fs::write(
             folder.join("opendefence-ykcs11.module"),
-            format!("module: {MODULE}\ncritical: no\n"),
+            format!("module: {module}\ncritical: no\n"),
         )
     });
 }
