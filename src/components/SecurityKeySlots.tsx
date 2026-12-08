@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { Loader2, Trash2 } from "lucide-react";
+import {
+  DeviceIdentity,
+  type SecurityKey,
+  type SecurityKeySlot,
+} from "@opendefence/native";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+
+/**
+ * The keys on the plugged-in security key, so the user can delete the keys
+ * that no deployment on this device uses, such as those of a removed app.
+ */
+export function SecurityKeySlots() {
+  const { t } = useTranslation();
+  const [key, setKey] = useState<SecurityKey>();
+  const [clearing, setClearing] = useState<SecurityKeySlot>();
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setKey(await DeviceIdentity.securityKey());
+    } catch {
+      setKey(undefined);
+    }
+  }, []);
+
+  // A security key can be plugged in or removed at any time.
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => void load(), 3000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const clear = async (slot: SecurityKeySlot) => {
+    setBusy(true);
+    try {
+      await DeviceIdentity.clearSecurityKeySlot({ slot: slot.slot });
+      toast.success(t("native.securityKey.deleted"));
+    } catch {
+      toast.error(t("native.securityKey.deleteFailed"));
+    } finally {
+      setBusy(false);
+      setClearing(undefined);
+      void load();
+    }
+  };
+
+  if (!key?.present || key.slots.length === 0) return null;
+
+  return (
+    <section
+      data-testid="security-key-slots"
+      className="flex flex-col gap-2 rounded-xl border p-4"
+    >
+      <h2 className="text-lg font-semibold">{t("native.securityKey.title")}</h2>
+      <ul className="flex flex-col gap-2">
+        {key.slots.map((slot) => (
+          <li
+            key={slot.slot}
+            className="flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <p className="truncate font-medium">
+                {t("native.securityKey.slot", { slot: slot.slot })}
+                {" · "}
+                {slot.callsign ?? t("native.securityKey.unknown")}
+              </p>
+              <p className="truncate text-sm text-muted-foreground">
+                {slot.inUse
+                  ? t("native.securityKey.inUse")
+                  : (slot.issuer ?? t("native.securityKey.noCertificate"))}
+              </p>
+            </div>
+            {!slot.inUse && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("native.securityKey.delete", {
+                  slot: slot.slot,
+                })}
+                data-testid="security-key-delete"
+                disabled={busy}
+                onClick={() => setClearing(slot)}
+              >
+                <Trash2 className="size-5" />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <AlertDialog
+        open={!!clearing}
+        onOpenChange={(open) => !open && !busy && setClearing(undefined)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("native.securityKey.deleteTitle", { slot: clearing?.slot })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("native.securityKey.deleteDescription")}
+              {key.deletes === false &&
+                ` ${t("native.securityKey.overwrite")}`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t("common.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                if (clearing) void clear(clearing);
+              }}
+            >
+              {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {t("native.securityKey.confirmDelete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}

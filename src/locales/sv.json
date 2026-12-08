@@ -1041,6 +1041,20 @@
       "failed": "Certifikatet är inte installerat",
       "failedDescription": "Driftmiljön gav inget giltigt certifikat för den här enhetens nyckel. Kontakta administratören för din driftmiljö. Ta sedan bort driftmiljön och registrera dig igen."
     },
+    "securityKey": {
+      "title": "Nycklar på säkerhetsnyckeln",
+      "slot": "Plats {{slot}}",
+      "unknown": "Okänd nyckel",
+      "noCertificate": "Inget certifikat visar vilken miljö nyckeln hör till.",
+      "inUse": "Används av en miljö på den här enheten",
+      "delete": "Radera nyckeln på plats {{slot}}",
+      "deleteTitle": "Radera nyckeln på plats {{slot}}?",
+      "deleteDescription": "Ingen miljö på den här enheten använder nyckeln. En miljö som fortfarande använder den någon annanstans kan inte längre logga in med den. Detta kan inte ångras.",
+      "overwrite": "Den här säkerhetsnyckeln kan inte radera nycklar, så appen skriver en ny nyckel över den gamla. Platsen blir sedan ledig igen.",
+      "confirmDelete": "Radera",
+      "deleted": "Nyckeln raderades.",
+      "deleteFailed": "Appen kunde inte radera nyckeln. Kontrollera PIN-koden och försök igen."
+    },
     "deployments": {
       "keyMissing": "Anslut säkerhetsnyckeln som har den här enhetens nyckel.",
       "keyRemoved": "Säkerhetsnyckeln togs bort. Miljön stängdes och dess inloggning raderades.",

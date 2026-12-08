@@ -79,6 +79,14 @@ export class DeviceIdentityDesktop
       options,
     );
   }
+  securityKey() {
+    return call<Awaited<ReturnType<DeviceIdentityPlugin["securityKey"]>>>(
+      "security_key",
+    );
+  }
+  async clearSecurityKeySlot(options: { slot: string }) {
+    await call("clear_security_key_slot", options);
+  }
   getSession(options: { id: string }) {
     return call<{ value?: string }>("get_session", options);
   }

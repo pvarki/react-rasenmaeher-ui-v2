@@ -36,6 +36,23 @@ export interface IdentityStatus {
  * StorageUnavailable, InvalidSignInLink, UnknownDeployment, WebViewTooOld,
  * InvalidUrl, IdentityFailed, Closed.
  */
+export interface SecurityKeySlot {
+  /** The PIV slot, "82" to "95". */
+  slot: string;
+  /** A deployment on this device uses the key. */
+  inUse: boolean;
+  /** From the certificate in the slot, if the app wrote one. */
+  callsign?: string;
+  issuer?: string;
+}
+
+export interface SecurityKey {
+  present: boolean;
+  /** The security key can delete keys (firmware 5.7 and later). */
+  deletes?: boolean;
+  slots: SecurityKeySlot[];
+}
+
 export interface DeviceIdentityPlugin {
   /** A link in either field, or a URL and a code. */
   parseInvite(options: {
@@ -72,6 +89,15 @@ export interface DeviceIdentityPlugin {
   }): Promise<IdentityStatus>;
 
   status(options: { id: string }): Promise<IdentityStatus>;
+
+  /** Desktop only: the plugged-in security key and its retired slots in use. */
+  securityKey(): Promise<SecurityKey>;
+
+  /**
+   * Desktop only: clear a retired slot that no deployment on this device uses.
+   * A security key before firmware 5.7 gets a new key over the old one.
+   */
+  clearSecurityKeySlot(options: { slot: string }): Promise<void>;
 
   /** One protected text value for each deployment. The web UI owns the format. */
   getSession(options: { id: string }): Promise<{ value?: string }>;
