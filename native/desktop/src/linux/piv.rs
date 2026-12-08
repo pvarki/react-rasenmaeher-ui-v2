@@ -1,0 +1,258 @@
+//! Keys on a security key with PIV, such as a YubiKey, through ykcs11.
+//!
+//! The app makes each key in a free retired slot (82 to 95). It never touches
+//! the slots 9a, 9c, 9d and 9e, which other programs use, nor a retired slot
+//! that holds a key or a certificate. The WebKit network process opens the key
+//! through its PKCS#11 URI, so p11-kit must list ykcs11: the app adds a module
+//! file for the user.
+//!
+//! Key generation needs the PIV management key. The prototype knows the
+//! default key only. Each signature needs the PIV PIN of the user, which the
+//! app asks for and does not keep.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{Mutex, OnceLock},
+};
+
+use cryptoki::{
+    context::Pkcs11,
+    error::{Error, RvError},
+    object::{Attribute, ObjectClass},
+    session::{Session, UserType},
+    types::AuthPin,
+};
+use enrollment_core::{EnrollmentError, KeyAlgorithm};
+
+use crate::p11::{self, unavailable};
+use crate::pin;
+
+/// The ykcs11 library of yubico-piv-tool.
+const MODULE: &str = "libykcs11.so.2";
+/// The ykcs11 ids of the retired key slots 82 to 95.
+const RETIRED: std::ops::RangeInclusive<u8> = 5..=24;
+/// The default PIV management key, the SO PIN of ykcs11.
+// shortcut: the default management key only, ask for the key or read a PIN-protected key before a release.
+const MANAGEMENT_KEY: &str = "010203040506070801020304050607080102030405060708";
+
+static CONTEXT: OnceLock<Option<Pkcs11>> = OnceLock::new();
+static OPEN: Mutex<Option<Card>> = Mutex::new(None);
+
+fn context() -> Result<&'static Pkcs11, EnrollmentError> {
+    CONTEXT
+        .get_or_init(|| p11::load(MODULE))
+        .as_ref()
+        .ok_or(EnrollmentError::HardwareUnavailable)
+}
+
+/// A key on a card: the serial number of the card and the ykcs11 id of the slot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slot {
+    pub serial: String,
+    pub id: u8,
+}
+
+impl Slot {
+    /// The text form, as the key reference and the slot file keep it.
+    pub fn text(&self) -> String {
+        format!("{}:{}", self.serial, self.id)
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        let (serial, id) = text.trim().split_once(':')?;
+        let id = id.parse().ok().filter(|id| RETIRED.contains(id))?;
+        (!serial.is_empty() && serial.chars().all(|c| c.is_ascii_alphanumeric())).then(|| Self {
+            serial: serial.to_owned(),
+            id,
+        })
+    }
+
+    /// The PKCS#11 URI of the private key, for the WebKit network process.
+    pub fn uri(&self) -> String {
+        format!(
+            "pkcs11:serial={};id={};type=private",
+            self.serial,
+            p11::uri_id(&[self.id])
+        )
+    }
+}
+
+/// The card that is plugged in, with a session.
+pub struct Card {
+    session: Session,
+    serial: String,
+    user: bool,
+}
+
+/// Run work with the card. A failure closes the session, so the next call
+/// opens it again, for example after the user plugs the card in again.
+pub fn with<T>(
+    work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
+) -> Result<T, EnrollmentError> {
+    let mut open = OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?;
+    if open.is_none() {
+        *open = Some(Card::open()?);
+    }
+    let card = open.as_mut().ok_or(EnrollmentError::NativeFailure)?;
+    let result = work(card);
+    if result.is_err() {
+        *open = None;
+    }
+    result
+}
+
+impl Card {
+    fn open() -> Result<Self, EnrollmentError> {
+        let context = context()?;
+        let slot = context
+            .get_slots_with_token()
+            .map_err(unavailable)?
+            .into_iter()
+            .next()
+            .ok_or(EnrollmentError::HardwareUnavailable)?;
+        let serial = context
+            .get_token_info(slot)
+            .map_err(unavailable)?
+            .serial_number()
+            .trim()
+            .to_owned();
+        let session = context.open_rw_session(slot).map_err(unavailable)?;
+        register_module();
+        Ok(Self {
+            session,
+            serial,
+            user: false,
+        })
+    }
+
+    fn free(&self, id: u8) -> bool {
+        [ObjectClass::PRIVATE_KEY, ObjectClass::CERTIFICATE]
+            .into_iter()
+            .all(|class| p11::find(&self.session, class, Attribute::Id(vec![id])).is_none())
+    }
+
+    fn login(&mut self, kind: UserType, pin: &str) -> Result<(), EnrollmentError> {
+        match self
+            .session
+            .login(kind, Some(&AuthPin::new(pin.to_owned())))
+        {
+            Ok(()) | Err(Error::Pkcs11(RvError::UserAlreadyLoggedIn, _)) => Ok(()),
+            Err(_) => Err(EnrollmentError::KeyUnavailable),
+        }
+    }
+
+    /// Run work as the SO, with the management key.
+    fn as_officer<T>(
+        &mut self,
+        work: impl FnOnce(&Session) -> Result<T, EnrollmentError>,
+    ) -> Result<T, EnrollmentError> {
+        if self.user {
+            let _ = self.session.logout();
+            self.user = false;
+        }
+        self.login(UserType::So, MANAGEMENT_KEY)
+            .map_err(unavailable)?;
+        let result = work(&self.session);
+        let _ = self.session.logout();
+        result
+    }
+
+    /// Make a key pair in a free retired slot.
+    pub fn generate(&mut self, algorithm: KeyAlgorithm) -> Result<Slot, EnrollmentError> {
+        let id = RETIRED
+            .clone()
+            .find(|id| self.free(*id))
+            .ok_or(EnrollmentError::HardwareUnavailable)?;
+        let common = [Attribute::Token(true), Attribute::Id(vec![id])];
+        let (mechanism, public, private) = p11::key_pair(algorithm, &common, Attribute::Sign(true));
+        self.as_officer(|session| {
+            session
+                .generate_key_pair(&mechanism, &public, &private)
+                .map_err(unavailable)
+        })?;
+        Ok(Slot {
+            serial: self.serial.clone(),
+            id,
+        })
+    }
+
+    fn check(&self, slot: &Slot) -> Result<(), EnrollmentError> {
+        if slot.serial == self.serial {
+            Ok(())
+        } else {
+            Err(EnrollmentError::KeyUnavailable)
+        }
+    }
+
+    pub fn public_key(&self, slot: &Slot) -> Result<Vec<u8>, EnrollmentError> {
+        self.check(slot)?;
+        p11::public_key(&self.session, &[slot.id])
+    }
+
+    /// Sign with SHA-384. The first signature of a session asks for the PIN.
+    pub fn sign(&mut self, slot: &Slot, message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+        self.check(slot)?;
+        if !self.user {
+            let pin = pin::ask("Enter the PIN of your security key to sign in to the deployment.")
+                .ok_or(EnrollmentError::KeyUnavailable)?;
+            self.login(UserType::User, &pin)?;
+            self.user = true;
+        }
+        p11::sign(&self.session, &[slot.id], message)
+    }
+
+    /// Remove the key and the certificate of the slot. A card before firmware
+    /// 5.7 cannot delete a key: the slot then stays in use.
+    pub fn remove(&mut self, slot: &Slot) -> Result<(), EnrollmentError> {
+        self.check(slot)?;
+        self.as_officer(|session| {
+            for class in [ObjectClass::PRIVATE_KEY, ObjectClass::CERTIFICATE] {
+                for object in p11::matching(
+                    session,
+                    &[Attribute::Class(class), Attribute::Id(vec![slot.id])],
+                )? {
+                    let _ = session.destroy_object(object);
+                }
+            }
+            Ok(())
+        })
+    }
+}
+
+/// Add ykcs11 to the p11-kit modules of the user, so the WebKit network process
+/// can open the keys.
+fn register_module() {
+    let Some(config) = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".config")))
+    else {
+        return;
+    };
+    let folder = config.join("pkcs11/modules");
+    let _ = fs::create_dir_all(&folder).and_then(|()| {
+        fs::write(
+            folder.join("opendefence-ykcs11.module"),
+            format!("module: {MODULE}\ncritical: no\n"),
+        )
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Slot;
+
+    #[test]
+    fn a_slot_reads_back_and_rejects_other_slots() {
+        let slot = Slot {
+            serial: "12345678".into(),
+            id: 7,
+        };
+        assert_eq!(Slot::parse(&slot.text()), Some(slot.clone()));
+        assert_eq!(slot.uri(), "pkcs11:serial=12345678;id=%07;type=private");
+        // The app never uses 9a (1), 9c (2), 9d (3), 9e (4) or f9 (25).
+        assert_eq!(Slot::parse("12345678:1"), None);
+        assert_eq!(Slot::parse("12345678:25"), None);
+        assert_eq!(Slot::parse("1234;5678:7"), None);
+    }
+}
