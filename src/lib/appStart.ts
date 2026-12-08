@@ -1,4 +1,3 @@
-import { PrivacyCover } from "@opendefence/native";
 import {
   allDeployments,
   draftOrigin,
@@ -18,9 +17,6 @@ export const APP_ROUTES = [
   "/deployments",
 ];
 
-/** The colour of the app switcher preview when no deployment is selected. */
-const NEUTRAL_COLOR = 0x1a1a1a;
-
 /** The route for the state of the selected deployment. */
 export function startRoute(): string {
   if (!selectedDeployment()) {
@@ -38,17 +34,10 @@ export function startRoute(): string {
   return "/login";
 }
 
-export function showSelectedColor(): void {
-  void PrivacyCover.setColor({
-    color: selectedDeployment()?.color ?? NEUTRAL_COLOR,
-  });
-}
-
 /** App mode: read the saved state and select the first route. Call it before the router starts. */
 export async function startApp(): Promise<void> {
   await loadNativeState();
   await loadSession();
-  showSelectedColor();
   if (!APP_ROUTES.includes(window.location.pathname)) {
     window.history.replaceState(null, "", startRoute());
   }
