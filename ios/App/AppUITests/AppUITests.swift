@@ -9,7 +9,8 @@ final class AppUITests: XCTestCase {
   private lazy var inviteCode = env["INVITE_CODE"] ?? "FIXTURE"
   private lazy var mtlsURL = env["MTLS_URL"] ?? "https://mtls.join.127.0.0.1.sslip.io:18443"
   // The test server accepts each callsign once, so each test makes a new one.
-  private let callsign = "ui" + UUID().uuidString.prefix(8).lowercased().filter { $0 != "-" }
+  private let callsign = newCallsign()
+  private let second = newCallsign()
   private let app = XCUIApplication()
   private var web: XCUIElement { app.webViews.firstMatch }
 
@@ -22,18 +23,30 @@ final class AppUITests: XCTestCase {
 
   func testEnrollWithInvite() {
     enroll()
-    XCTAssertTrue(web.staticTexts["Callsign: \(callsign)"].exists)
+    XCTAssertTrue(row(callsign).exists)
     XCTAssertTrue(web.staticTexts.matching(labelPrefix("Key storage:")).firstMatch.exists)
   }
 
   func testOpenDeploymentAndReturn() {
     enroll()
-    web.buttons["Login with Certificate"].tap()
-    let bar = app.buttons.matching(labelPrefix("Deployments:")).firstMatch
+    openButton(callsign).tap()
+    let bar = browserBar(callsign)
     XCTAssertTrue(bar.waitForExistence(timeout: 20))
-    XCTAssertTrue(authenticated().waitForExistence(timeout: 20))
+    XCTAssertTrue(authenticated(callsign).waitForExistence(timeout: 20))
     bar.tap()
-    XCTAssertTrue(web.staticTexts["Callsign: \(callsign)"].waitForExistence(timeout: 10))
+    XCTAssertTrue(row(callsign).waitForExistence(timeout: 10))
+  }
+
+  func testTwoIdentitiesOnOneDeployment() {
+    enrollTwo()
+    XCTAssertTrue(row(callsign).exists)
+    XCTAssertTrue(row(second).exists)
+    XCTAssertEqual(web.buttons.matching(identifier: "Login with Certificate").count, 2)
+    openButton(second).tap()
+    let bar = browserBar(second)
+    XCTAssertTrue(bar.waitForExistence(timeout: 20))
+    bar.tap()
+    XCTAssertTrue(row(second).waitForExistence(timeout: 10))
   }
 
   func testRemoveDeployment() {
@@ -44,6 +57,32 @@ final class AppUITests: XCTestCase {
 
   func testSignInHandoffConfirmation() {
     enroll()
+    openSignInLink()
+    web.buttons["Sign in as \(callsign)"].tap()
+    XCTAssertTrue(browserBar(callsign).waitForExistence(timeout: 20))
+    XCTAssertTrue(authenticated(callsign).waitForExistence(timeout: 20))
+  }
+
+  func testSignInHandoffOffersEachIdentity() {
+    enrollTwo()
+    openSignInLink()
+    XCTAssertTrue(web.buttons["Sign in as \(callsign)"].exists)
+    web.buttons["Sign in as \(second)"].tap()
+    XCTAssertTrue(browserBar(second).waitForExistence(timeout: 20))
+    XCTAssertTrue(authenticated(second).waitForExistence(timeout: 20))
+  }
+
+  // MARK: Steps
+
+  /// Enrolls two identities on the same deployment.
+  private func enrollTwo() {
+    enroll()
+    web.buttons["Add a deployment"].tap()
+    enroll(second)
+  }
+
+  /// Opens the sign-in link of the deployment and waits for the dialog.
+  private func openSignInLink() {
     let redirect = "https://example.org/cb"
     let target =
       "\(mtlsURL)/?redirect_uri=" + redirect.addingPercentEncoding(
@@ -54,17 +93,32 @@ final class AppUITests: XCTestCase {
     // iOS may ask to open the link in the app.
     let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Open"]
     if prompt.waitForExistence(timeout: 3) { prompt.tap() }
-    let title = web.staticTexts["Sign in with your certificate?"]
-    XCTAssertTrue(title.waitForExistence(timeout: 20))
-    XCTAssertTrue(web.staticTexts.matching(labelContains(callsign)).firstMatch.exists)
-    web.buttons["Sign in"].tap()
-    XCTAssertTrue(authenticated().waitForExistence(timeout: 20))
+    XCTAssertTrue(web.staticTexts["Sign in with your certificate?"].waitForExistence(timeout: 20))
   }
 
-  // MARK: Steps
+  /// The list row title of an identity: `<deployment name> · <callsign>`.
+  private func row(_ name: String) -> XCUIElement {
+    web.staticTexts.matching(labelContains(" · \(name)")).firstMatch
+  }
+
+  /// The "Login with Certificate" button under the row title of an identity.
+  private func openButton(_ name: String) -> XCUIElement {
+    let top = row(name).frame.maxY
+    let below = web.buttons.matching(identifier: "Login with Certificate").allElementsBoundByIndex
+      .filter { $0.frame.minY > top }
+    return below.min { $0.frame.minY < $1.frame.minY }!
+  }
+
+  private func browserBar(_ name: String) -> XCUIElement {
+    app.buttons.matching(labelPrefix("Deployments:")).matching(labelContains(name)).firstMatch
+  }
+
+  private func enroll() {
+    enroll(callsign)
+  }
 
   /// Joins with the invite link, sets the callsign and waits for the approval.
-  private func enroll() {
+  private func enroll(_ callsign: String) {
     let deployment = web.textFields.element(boundBy: 0)
     XCTAssertTrue(deployment.waitForExistence(timeout: 20))
     deployment.tap()
@@ -72,18 +126,41 @@ final class AppUITests: XCTestCase {
     // The app moves the code from the link to the code field.
     let code = web.textFields.element(boundBy: 1)
     waitFor { code.value as? String == self.inviteCode }
+    hideKeyboard()
     web.buttons["Login with Code"].tap()
     XCTAssertTrue(web.staticTexts["Setup Your Callsign"].waitForExistence(timeout: 20))
     let field = web.textFields.firstMatch
     field.tap()
     field.typeText(callsign)
+    hideKeyboard()
     web.buttons["Continue"].tap()
+    // The test server approves by itself. A real deployment needs an admin: print the code for the approver.
+    if !row(callsign).waitForExistence(timeout: 8),
+      web.buttons["Details"].exists
+    {
+      web.buttons["Details"].tap()
+      // The code is the text after its label. The page may show the labels in capitals.
+      let texts = web.staticTexts
+      let label = texts.matching(NSPredicate(format: "label ==[c] 'Approval code'")).firstMatch
+      if label.waitForExistence(timeout: 10) {
+        let all = texts.allElementsBoundByIndex
+        if let i = all.firstIndex(where: { $0.label.lowercased() == "approval code" }) {
+          NSLog("E2E-APPROVAL \(callsign) \(all[i + 1].label)")
+        }
+      }
+    }
     // The test server approves after a few status checks. The waiting room can pass too fast to see.
-    XCTAssertTrue(web.staticTexts["Callsign: \(callsign)"].waitForExistence(timeout: 90))
+    XCTAssertTrue(row(callsign).waitForExistence(timeout: 90))
   }
 
-  private func authenticated() -> XCUIElement {
-    app.staticTexts["Authenticated as \(callsign)"]
+  private func authenticated(_ callsign: String) -> XCUIElement {
+    // A real deployment may cover its page with a guide sheet that hides the page from the tests.
+    let skipGuide = app.buttons["Do not show me guides automatically"]
+    if skipGuide.waitForExistence(timeout: 10) { skipGuide.tap() }
+    // The test server says "Authenticated as <callsign>", a real deployment greets the callsign.
+    // Look inside the browser, not at the list under it: the browser is the last web view.
+    return app.webViews.allElementsBoundByIndex.last!.staticTexts.matching(labelContains(callsign))
+      .firstMatch
   }
 
   private func removeAllDeployments() {
@@ -101,6 +178,12 @@ final class AppUITests: XCTestCase {
     web.buttons.matching(identifier: "Remove the deployment").allElementsBoundByIndex.last!.tap()
   }
 
+  /// On an iPhone the keyboard covers the buttons below the field.
+  private func hideKeyboard() {
+    let done = app.toolbars.buttons["Done"]
+    if done.exists { done.tap() }
+  }
+
   private func waitFor(_ condition: @escaping () -> Bool) {
     let done = XCTNSPredicateExpectation(
       predicate: NSPredicate { _, _ in condition() }, object: nil)
@@ -114,4 +197,8 @@ final class AppUITests: XCTestCase {
   private func labelContains(_ text: String) -> NSPredicate {
     NSPredicate(format: "label CONTAINS %@", text)
   }
+}
+
+private func newCallsign() -> String {
+  "ui" + UUID().uuidString.prefix(8).lowercased().filter { $0 != "-" }
 }
