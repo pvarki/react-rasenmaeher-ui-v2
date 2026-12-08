@@ -22,26 +22,33 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Webview};
 
-#[cfg(not(any(windows, target_os = "macos")))]
-compile_error!("The desktop plugins support Windows and macOS only.");
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+compile_error!("The desktop plugins support Windows, macOS and Linux only.");
 
 mod browser;
 #[cfg_attr(target_os = "macos", path = "mac/caption.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/caption.rs")]
 mod caption;
 #[cfg(windows)]
 mod certstore;
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 mod der;
 #[cfg(target_os = "macos")]
 #[path = "mac/enclave.rs"]
 mod enclave;
 #[cfg_attr(target_os = "macos", path = "mac/keys.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/keys.rs")]
 mod keys;
 mod scheme;
 #[cfg_attr(target_os = "macos", path = "mac/state.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/state.rs")]
 mod state;
-#[cfg(target_os = "macos")]
-#[path = "mac/webview.rs"]
+#[cfg(target_os = "linux")]
+#[path = "linux/tpm.rs"]
+mod tpm;
+#[cfg_attr(target_os = "macos", path = "mac/webview.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/webview.rs")]
+#[cfg(unix)]
 mod webview;
 
 /// Sets the Capacitor platform and the fetch bridge in the bundle only.
@@ -104,6 +111,8 @@ impl Store {
         let directory = root.join("state");
         std::fs::create_dir_all(&directory)
             .map_err(|_| PluginError::from(EnrollmentError::StorageUnavailable))?;
+        #[cfg(target_os = "linux")]
+        tpm::configure(&directory);
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::NativeTls)
             .build();
@@ -201,8 +210,8 @@ impl Store {
         if let Ok(mut identities) = self.identities.lock() {
             identities.remove(id);
         }
-        // WebView2 may still hold the files for a moment after the window closes.
-        #[cfg(windows)]
+        // The web view may still hold the files for a moment after the window closes.
+        #[cfg(not(target_os = "macos"))]
         {
             let web = browser::data_directory(self, id);
             std::thread::spawn(move || {
@@ -470,6 +479,9 @@ async fn install_chain(
             )?;
         }
         // The app keeps the certificate in its state. Check that the key fits it.
+        // The core checked that the certificate fits the key.
+        #[cfg(target_os = "linux")]
+        let _ = (deployment, credentials);
         #[cfg(target_os = "macos")]
         {
             let _ = deployment;
