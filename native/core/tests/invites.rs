@@ -81,10 +81,14 @@ fn a_sign_in_link_selects_the_enrolled_deployment_and_its_redirect() {
         "odenroll://auth?url={}",
         url::form_urlencoded::byte_serialize(authorize.as_bytes()).collect::<String>()
     );
-    let sign_in = parse_sign_in_link(link, origins.clone()).unwrap();
+    let sign_in = parse_sign_in_link(link.clone(), origins.clone()).unwrap();
     assert_eq!(sign_in.origin, "https://join.example.org");
     assert_eq!(sign_in.redirect_uri, "io.element.elementx:/callback");
     assert_eq!(sign_in.url, authorize);
+
+    let parent = vec!["https://example.org".to_string(), origins[1].clone()];
+    let sign_in = parse_sign_in_link(link.clone(), parent).unwrap();
+    assert_eq!(sign_in.origin, "https://join.example.org");
 
     for target in [
         "http://mas.join.example.org/authorize?redirect_uri=x",
