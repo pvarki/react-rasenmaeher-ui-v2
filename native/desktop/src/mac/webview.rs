@@ -91,7 +91,7 @@ pub unsafe fn attach(
     leaf: &[u8],
     key_reference: &str,
 ) -> Result<(), EnrollmentError> {
-    let identity = enclave::identity(leaf, &*keys::open(key_reference)?)?;
+    let identity = enclave::identity(leaf, &*keys::open(key_reference, leaf)?)?;
     // An Objective-C exception must not go through the Rust code of the caller.
     objc2::exception::catch(std::panic::AssertUnwindSafe(|| unsafe {
         attach_identity(webview, origin, &identity)

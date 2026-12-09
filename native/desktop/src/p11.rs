@@ -102,6 +102,18 @@ fn candidates(module: &str) -> Vec<String> {
     paths
 }
 
+/// The paths where a module can be: Homebrew on Apple silicon, then the
+/// Yubico installer and Homebrew on Intel.
+// shortcut: Homebrew libraries belong to the user, bundle ykcs11 in the app
+// when the app is signed for distribution.
+#[cfg(target_os = "macos")]
+fn candidates(module: &str) -> Vec<String> {
+    vec![
+        format!("/opt/homebrew/lib/{module}"),
+        format!("/usr/local/lib/{module}"),
+    ]
+}
+
 /// The objects that have all these attributes. tpm2-pkcs11 1.9 can return
 /// objects that do not match the template, so each one is checked again.
 pub fn matching(
@@ -242,6 +254,24 @@ pub fn sign(session: &Session, id: &[u8], message: &[u8]) -> Result<Vec<u8>, Enr
             .map_err(|_| EnrollmentError::KeyUnavailable);
     }
     ecdsa(session, key, digest.as_ref())
+}
+
+/// Sign what the Security framework prepared: a digest for an EC key (the
+/// result is an ASN.1 DER signature), or a padded block of the key size for
+/// an RSA key.
+#[cfg(target_os = "macos")]
+pub fn sign_prepared(
+    session: &Session,
+    id: &[u8],
+    input: &[u8],
+) -> Result<Vec<u8>, EnrollmentError> {
+    let (key, rsa) = private_key(session, id)?;
+    if rsa {
+        return session
+            .sign(&Mechanism::RsaX509, key, input)
+            .map_err(|_| EnrollmentError::KeyUnavailable);
+    }
+    ecdsa(session, key, input)
 }
 
 /// The `id` attribute of a PKCS#11 URI.
