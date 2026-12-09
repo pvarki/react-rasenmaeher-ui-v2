@@ -65,6 +65,10 @@ On an iPhone, expect a software key:
   `WhenUnlockedThisDeviceOnly`, and no API exports it.
 - `keySecurity` tells where the key is on the device.
 
+iOS keeps keychain items after the user removes the app. When the app starts
+after a new install, it removes the deployments, the keys and the sessions of
+the earlier install.
+
 Keep the Secure Enclave code. The Secure Enclave supports post-quantum
 signature keys from iOS 26. When TLS also supports them, the app can use them
 with the same check.

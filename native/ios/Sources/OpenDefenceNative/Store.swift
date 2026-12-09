@@ -11,7 +11,10 @@ struct PluginError: Error {
 
 /// The saved state of the app. The plugin classes share one instance.
 final class Store: @unchecked Sendable {
-  static let shared = Store()
+  static let shared: Store = {
+    forgetPreviousInstall()
+    return Store()
+  }()
 
   let catalog = ProfileCatalog(storage: ProtectedState(account: "deployments"))
   private var identities: [String: Identity] = [:]
@@ -26,8 +29,10 @@ final class Store: @unchecked Sendable {
     return found
   }
 
+  private static let keyPrefix = "fi.opendefence.native.client."
+
   func keys(_ id: String) -> DeviceKeys {
-    DeviceKeys(reference: "fi.opendefence.native.client.\(id)")
+    DeviceKeys(reference: Store.keyPrefix + id)
   }
 
   func identity(_ id: String) throws -> Identity {
@@ -51,6 +56,30 @@ final class Store: @unchecked Sendable {
     lock.lock()
     identities[id] = nil
     lock.unlock()
+  }
+
+  /// iOS keeps keychain items after the user removes the app. Remove the items of an earlier
+  /// install once, before the first read.
+  private static func forgetPreviousInstall() {
+    let checked = "fi.opendefence.native.keychainChecked"
+    guard !UserDefaults.standard.bool(forKey: checked),
+      let installed = try? FileManager.default.attributesOfItem(atPath: NSHomeDirectory())[
+        .creationDate] as? Date,
+      let saved = try? ProtectedState.creationDates()
+    else { return }
+    // An upgrade keeps the app container, thus its items are newer than the container.
+    // Without saved values, no deployment uses a key.
+    if saved.isEmpty || saved.contains(where: { $0 < installed }) {
+      do {
+        try ProtectedState.removeAll()
+        for reference in try DeviceKeys.references(prefix: keyPrefix) {
+          try DeviceKeys(reference: reference).remove()
+        }
+      } catch {
+        return
+      }
+    }
+    UserDefaults.standard.set(true, forKey: checked)
   }
 }
 
