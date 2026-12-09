@@ -5,7 +5,7 @@ interface PromoteUserResponse {
   detail?: string;
 }
 
-async function promoteUser({ callsign }: { callsign: string }) {
+export async function promoteUser({ callsign }: { callsign: string }) {
   const res = await fetch("/api/v1/enrollment/promote", {
     method: "POST",
     headers: {
