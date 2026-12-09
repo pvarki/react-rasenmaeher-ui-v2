@@ -312,7 +312,7 @@ pub fn container(name: &str, reference: &str) -> Result<(String, &'static str), 
 pub struct CngKeys {
     pub name: String,
     /// Where this enrollment keeps the key: on the security key, or else on this
-    /// computer. Decided at the first key request.
+    /// computer. Decided at the first key request after a key removal.
     on_card: Mutex<Option<bool>>,
 }
 
@@ -461,6 +461,10 @@ impl KeyProvider for CngKeys {
     }
 
     fn remove(&self) -> Result<(), EnrollmentError> {
+        // The user can plug in or remove the security key before the next key request.
+        if let Ok(mut choice) = self.on_card.lock() {
+            *choice = None;
+        }
         let file = self.slot_file()?;
         if let Some(slot) = std::fs::read_to_string(&file)
             .ok()

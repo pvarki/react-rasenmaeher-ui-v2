@@ -82,7 +82,7 @@ pub fn unlock(reference: &str) -> Result<(), EnrollmentError> {
 struct MacKeys {
     name: String,
     /// Where this enrollment keeps the key: on the security key, or else on this
-    /// computer. Decided at the first key request.
+    /// computer. Decided at the first key request after a key removal.
     on_card: Mutex<Option<bool>>,
 }
 
@@ -172,6 +172,10 @@ impl KeyProvider for MacKeys {
     /// Remove the key on the security key. A Secure Enclave key is in its blob
     /// only, and the core removes the blob with the identity state.
     fn remove(&self) -> Result<(), EnrollmentError> {
+        // The user can plug in or remove the security key before the next key request.
+        if let Ok(mut choice) = self.on_card.lock() {
+            *choice = None;
+        }
         let file = self.slot_file()?;
         if let Some(slot) = std::fs::read_to_string(&file)
             .ok()
