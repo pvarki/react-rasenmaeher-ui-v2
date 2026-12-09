@@ -102,7 +102,7 @@ repos:
     hooks:
       - id: rustfmt
         name: Rust format
-        entry: bash -c 'cd native && cargo fmt --all -- --check'
+        entry: bash -c 'cd native && cargo fmt --all -- --check && cd ../desktop && cargo fmt --all -- --check'
         language: system
         types: [rust]
         pass_filenames: false
@@ -111,6 +111,13 @@ repos:
         entry: bash -c 'cd native && cargo clippy --locked --workspace --all-targets --all-features -- -D warnings'
         language: system
         files: '^native/.*(\.rs|Cargo\.toml|Cargo\.lock|rust-toolchain\.toml)$'
+        pass_filenames: false
+      # The desktop plugins and the shell are not in the native workspace.
+      - id: clippy-desktop
+        name: Clippy (desktop)
+        entry: bash -c 'cd native/desktop && cargo clippy --locked --all-targets -- -D warnings && cd ../../desktop && cargo clippy --locked --all-targets -- -D warnings'
+        language: system
+        files: '^(desktop|native/(core|desktop))/.*(\.rs|Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|tauri\.conf\.json)$'
         pass_filenames: false
       - id: swift-format
         name: Swift format and lint (macOS only)
