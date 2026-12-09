@@ -2,20 +2,17 @@
 //!
 //! The app makes each key in a free retired slot (82 to 95). It never touches
 //! the slots 9a, 9c, 9d and 9e, which other programs use, nor a retired slot
-//! that holds a key or a certificate. The WebKit network process opens the key
-//! through its PKCS#11 URI, so p11-kit must list ykcs11: the app adds a module
-//! file for the user.
+//! that holds a key or a certificate. On Linux, the WebKit network process
+//! opens the key through its PKCS#11 URI, so p11-kit must list ykcs11: the app
+//! adds a module file for the user. On Windows, WebView2 opens the key through
+//! the YubiKey minidriver.
 //!
 //! Key generation needs the PIV management key: the default key, or a key that
 //! the card keeps behind the PIN, as Yubico Authenticator sets it up. ykcs11
 //! reads that key itself when the SO logs in with the PIN. Signatures need the
 //! PIN. The app asks for it, and keeps it only while the card session is open.
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
-};
+use std::sync::{Mutex, OnceLock};
 
 use cryptoki::{
     context::Pkcs11,
@@ -30,7 +27,10 @@ use crate::p11::{self, unavailable};
 use crate::pin;
 
 /// The ykcs11 library of yubico-piv-tool.
+#[cfg(target_os = "linux")]
 const MODULE: &str = "libykcs11.so.2";
+#[cfg(windows)]
+const MODULE: &str = "libykcs11.dll";
 /// The ykcs11 ids of the retired key slots 82 to 95.
 const RETIRED: std::ops::RangeInclusive<u8> = 5..=24;
 /// The default PIV management key, the SO PIN of ykcs11.
@@ -44,6 +44,7 @@ fn context() -> Result<&'static Pkcs11, EnrollmentError> {
     CONTEXT
         .get_or_init(|| {
             let context = p11::load(MODULE)?;
+            #[cfg(target_os = "linux")]
             register_module();
             Some(context)
         })
@@ -96,6 +97,7 @@ impl Slot {
     }
 
     /// The PKCS#11 URI of the private key, for the WebKit network process.
+    #[cfg(target_os = "linux")]
     pub fn uri(&self) -> String {
         format!(
             "pkcs11:serial={};id={};type=private",
@@ -349,6 +351,7 @@ impl Card {
     /// The PIN of this session, checked on the card. Asks the user if there is
     /// none. WebKit gets only a PIN that the card took, so each new TLS
     /// connection does not ask again or use up a PIN try.
+    #[cfg(target_os = "linux")]
     pub fn checked_pin(&mut self) -> Result<String, EnrollmentError> {
         if !self.user {
             self.login_with_pin(UserType::User)?;
@@ -393,7 +396,12 @@ fn destroy(session: &Session, class: ObjectClass, id: u8) -> Result<(), Enrollme
 
 /// Add ykcs11 to the p11-kit modules of the user, so the WebKit network process
 /// can open the keys.
+#[cfg(target_os = "linux")]
 fn register_module() {
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+    };
     let Some(config) = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".config")))
@@ -430,6 +438,7 @@ mod tests {
             id: 7,
         };
         assert_eq!(Slot::parse(&slot.text()), Some(slot.clone()));
+        #[cfg(target_os = "linux")]
         assert_eq!(slot.uri(), "pkcs11:serial=12345678;id=%07;type=private");
         // The app never uses 9a (1), 9c (2), 9d (3), 9e (4) or f9 (25).
         assert_eq!(Slot::parse("12345678:1"), None);
