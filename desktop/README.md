@@ -174,6 +174,14 @@ sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev \
   libsoup-3.0-dev libssl-dev libdbus-1-dev librsvg2-dev file libfuse2t64
 ```
 
+To run the app with `pnpm desktop:dev`, also install the packages that the
+deb recommends. Without them, the app makes no TPM key and cannot use a
+security key.
+
+```sh
+sudo apt install libtpm2-pkcs11-1 xdg-utils ykcs11 pcscd
+```
+
 Then build the deb package and the AppImage:
 
 ```sh
