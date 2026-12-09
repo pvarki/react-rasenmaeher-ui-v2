@@ -3,6 +3,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useGetProductDescriptions } from "@/hooks/api/useGetProductDescriptions";
+import { useGetAdminProductDescriptions } from "@/hooks/api/useGetAdminProductDescriptions";
 import { useGetProductInstructions } from "@/hooks/api/useGetProductInstructions";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -41,18 +42,26 @@ function ProductPage() {
   const [markdownContent, setMarkdownContent] = useState("");
   const [markdownLoading, setMarkdownLoading] = useState(false);
   const { currentLanguage } = useLanguage();
-  const { callsign } = useUserType();
+  const { callsign, userType } = useUserType();
   const { autoOpen, disableAutoOpen } = useGuidePreferences();
 
   const {
     data: products = [],
-    isLoading: productsLoading,
+    isLoading: userProductsLoading,
     error: productsError,
   } = useGetProductDescriptions(currentLanguage);
+  // Products can give their admin tool a shortname that the user list does not have.
+  const { data: adminProducts = [], isLoading: adminProductsLoading } =
+    useGetAdminProductDescriptions(currentLanguage, {
+      enabled: userType === "admin",
+    });
   const { data: instructionsData, isLoading: instructionsLoading } =
     useGetProductInstructions(shortname);
 
-  const product = products.find((p) => p.shortname === shortname);
+  const productsLoading = userProductsLoading || adminProductsLoading;
+  const product =
+    products.find((p) => p.shortname === shortname) ??
+    adminProducts.find((p) => p.shortname === shortname);
   const markdownUrl =
     product?.component?.type === "markdown" ? product.component.ref : null;
 
