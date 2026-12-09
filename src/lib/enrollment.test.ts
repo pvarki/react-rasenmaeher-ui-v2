@@ -33,7 +33,8 @@ const device = vi.hoisted(() => {
       removeDeployment: async ({ id }: { id: string }) => {
         state.deployments = state.deployments.filter((item) => item.id !== id);
         state.sessions[id] = undefined;
-        if (state.selected === id) state.selected = undefined;
+        // As the plugin does: select the first deployment that is left.
+        if (state.selected === id) state.selected = state.deployments[0]?.id;
       },
       prepareCsr: async ({ commonName }: { commonName: string }) => {
         if (state.failCsr) throw { code: state.failCsr };
@@ -183,6 +184,27 @@ test("a refused callsign leaves no empty deployment and permits a new attempt", 
   expect(await enrollWithDeviceKey({ ...invite, callsign: "Otter2" })).toBe(
     "/waiting-room",
   );
+});
+
+test("a new attempt after a refused callsign goes to the same deployment", async () => {
+  device.state.deployments.push({
+    id: "other",
+    origin: "https://other.example.org",
+    name: "",
+    color: 1,
+  });
+  replies[ENROLL] = [
+    { status: 400, body: { detail: "callsign taken" } },
+    { status: 200, body: { jwt: "a.b.c", approvecode: "APPROVE1" } },
+  ];
+  replies["/ca/public/root_ca.pem"].push({ status: 200, body: "ROOT" });
+  await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
+    kind: "rejected",
+  });
+  expect(await enrollWithDeviceKey({ ...invite, callsign: "Otter2" })).toBe(
+    "/waiting-room",
+  );
+  expect(requests.every((item) => item.path.startsWith("/"))).toBe(true);
 });
 
 test("a failure before the enroll request removes a new deployment", async () => {
