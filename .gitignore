@@ -70,3 +70,9 @@ __blobstorage__/
 
 .husky
 .devspace
+
+# TanStack router plugin temp files
+.tanstack/
+
+# Claude Code local state and agent worktrees
+.claude/
