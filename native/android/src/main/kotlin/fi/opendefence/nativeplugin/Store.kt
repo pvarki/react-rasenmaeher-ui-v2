@@ -60,6 +60,9 @@ internal fun PluginCall.attempt(work: () -> Unit) {
             reject(enrollmentErrorMessage(error), error::class.simpleName)
         } catch (error: PluginError) {
             reject(error.message, error.code)
+        } catch (_: Exception) {
+            // An uncaught error on the worker thread stops the app.
+            reject("The app could not complete the operation.", "NativeFailure")
         }
     }
 }
