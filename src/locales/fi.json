@@ -1080,8 +1080,8 @@
       "keyUnavailable": "Laitteen avain ei ole käytettävissä. Avaa laitteen lukitus ja yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
       "remove": "Poista palvelinympäristö",
       "removeTitle": "Poistetaanko {{deployment}}?",
-      "removeDescription": "Tämä poistaa tämän palvelinympäristön laiteavaimen, varmenteen ja verkkosivudatan tältä laitteelta. Jos haluat käyttää palvelinympäristöä uudelleen, sinun on rekisteröidyttävä uudelleen.",
-      "removeAdoptedDescription": "Tämä poistaa tämän palvelinympäristön varmenteen ja verkkosivustotiedot tältä laitteelta. Avain ja sen varmenne jäävät turva-avaimeen, joten voit käyttää palvelinympäristöä tällä laitteella uudelleen.",
+      "removeDescription": "<b>Tämä poistaa tämän palvelinympäristön laiteavaimen</b>, varmenteen ja verkkosivudatan tältä laitteelta. Jos haluat käyttää palvelinympäristöä uudelleen, <b>sinun on rekisteröidyttävä uudelleen</b>.",
+      "removeAdoptedDescription": "Tämä poistaa tämän palvelinympäristön varmenteen ja verkkosivudatan tältä laitteelta. <b>Avain ja sen varmenne jäävät turva-avaimeen</b>, joten voit käyttää palvelinympäristöä tällä laitteella uudelleen.",
       "removeFailed": "Sovellus ei voinut poistaa palvelinympäristöä."
     },
     "keySecurity": {

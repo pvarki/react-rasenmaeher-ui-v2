@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import {
@@ -313,11 +313,14 @@ function DeploymentsPage() {
               })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t(
-                removing?.status.adopted
-                  ? "native.deployments.removeAdoptedDescription"
-                  : "native.deployments.removeDescription",
-              )}
+              <Trans
+                i18nKey={
+                  removing?.status.adopted
+                    ? "native.deployments.removeAdoptedDescription"
+                    : "native.deployments.removeDescription"
+                }
+                components={{ b: <strong /> }}
+              />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
