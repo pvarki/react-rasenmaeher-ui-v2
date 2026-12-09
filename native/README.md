@@ -56,13 +56,15 @@ The core sets the key order in `KEY_PREFERENCE` (`core/src/certificate.rs`).
 All platforms use the same order and the same check. A hardware key comes
 before a software key. The app does not use P-256 keys.
 
-On an iPhone, expect a software key:
+On an iPhone:
 
 - The app asks the Secure Enclave for a P-384 key.
-- Apple documents P-256 as the only key type of the Secure Enclave. Thus the
-  request usually fails.
-- Then the app makes a software key in the keychain. The key is
-  `WhenUnlockedThisDeviceOnly`, and no API exports it.
+- Apple documents P-256 as the only key type of the Secure Enclave. But an
+  iPhone 12 with iOS 27.2.1 makes and uses a P-384 key in the Secure Enclave
+  (tested on 2026-12-09). Other models and iOS versions are not tested.
+- If the request fails, the app makes a software key in the keychain. The key
+  is `WhenUnlockedThisDeviceOnly`, and no API exports it. The simulator has no
+  Secure Enclave, so it always gets a software key.
 - `keySecurity` tells where the key is on the device.
 
 iOS keeps keychain items after the user removes the app. When the app starts
