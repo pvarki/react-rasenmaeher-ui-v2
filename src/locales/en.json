@@ -293,7 +293,6 @@
       "deleteError": "Failed to delete invite code: {{error}}",
       "deactivateError": "Failed to deactivate invite code: {{error}}",
       "activateError": "Failed to activate invite code: {{error}}",
-      "forbiddenError": "403 Forbidden: Admin access required",
       "noCallsignError": "No callsign found. Please log in."
     }
   },
