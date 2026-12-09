@@ -61,13 +61,16 @@ fn an_enrollment_keeps_its_key_and_its_request() {
         .unwrap();
     assert_eq!(again.csr_pem, first.csr_pem);
     assert_eq!(keys.created(), 1);
-    // A new common name gets a new key.
+    // A new common name gets a new request for the same key.
     let renamed = identity
         .prepare_csr("Otter2".into(), ca.root_pem())
         .unwrap();
     assert_ne!(renamed.csr_pem, first.csr_pem);
-    assert_eq!(keys.created(), 2);
+    assert_eq!(keys.created(), 1);
     assert!(identity.credentials().is_err());
+    // The new request takes a certificate for the first key.
+    let ready = identity.install_chain(ca.issue("Otter2", &keys.current()));
+    assert_eq!(ready.unwrap().phase, IdentityPhase::Ready);
 }
 
 #[test]
