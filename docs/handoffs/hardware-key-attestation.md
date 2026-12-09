@@ -19,7 +19,7 @@ Admin approval of the invite still gates issuance.
   `POST /api/v1/enrollment/invitecode/enroll`. An admin approves. The app
   gets the certificate and uses it for mTLS. The frontend proxy checks OCSP.
 - Key storage: Android StrongBox or TEE, macOS Secure Enclave
-  (app-owned key, P-384), iOS usually a software keychain key (see
+  (app-owned key, P-384), iOS Secure Enclave P-384 or a software key (see
   `native/README.md`, "Device keys"), Windows TPM through CNG, Linux TPM through
   tpm2-pkcs11 or YubiKey PIV retired slots 82 to 95 through ykcs11.
   Key order: P-384, then RSA-4096, then RSA-2048.
