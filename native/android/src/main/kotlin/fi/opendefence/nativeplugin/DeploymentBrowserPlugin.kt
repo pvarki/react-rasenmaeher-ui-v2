@@ -25,6 +25,7 @@ import fi.opendefence.nativeplugin.core.isDeploymentUrl
 import fi.opendefence.nativeplugin.core.parseSignInLink
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Shows deployment pages in a second web view. The bridge web view never loads them. */
 @CapacitorPlugin(name = "DeploymentBrowser")
@@ -33,6 +34,8 @@ class DeploymentBrowserPlugin : Plugin() {
     private var browser: DeploymentBrowser? = null
     /** The open or signIn call of the browser until its first page is visible. */
     private var pending: PluginCall? = null
+    /** Each open, signIn and close takes a new number. Only the newest may show a browser. */
+    private val generation = AtomicInteger()
     private var back: OnBackPressedCallback? = null
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
     private lateinit var fileChooser: ActivityResultLauncher<Intent>
@@ -54,7 +57,12 @@ class DeploymentBrowserPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun open(call: PluginCall) = call.attempt {
+    fun open(call: PluginCall) {
+        val ticket = generation.incrementAndGet()
+        call.attempt { open(call, ticket) }
+    }
+
+    private fun open(call: PluginCall, ticket: Int) {
         val deployment = store.deployment(call.required("id"))
         val url = call.required("url")
         val probe = call.getObject("probe")?.let { options ->
@@ -70,11 +78,12 @@ class DeploymentBrowserPlugin : Plugin() {
         }
         // Resolve the call when the first page is visible. Reject it if the server does
         // not confirm the identity.
-        show(call, deployment, url, probe, null)
+        show(call, ticket, deployment, url, probe, null)
     }
 
     @PluginMethod
     fun close(call: PluginCall) {
+        generation.incrementAndGet()
         activity.runOnUiThread {
             destroy()
             call.resolve()
@@ -90,17 +99,24 @@ class DeploymentBrowserPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun signIn(call: PluginCall) = call.attempt {
+    fun signIn(call: PluginCall) {
+        val ticket = generation.incrementAndGet()
+        call.attempt { signIn(call, ticket) }
+    }
+
+    private fun signIn(call: PluginCall, ticket: Int) {
         // Check the link again. The first check was for the confirmation text only.
         val (deployments, link) = signInTargets(call.required("link"))
         val id = call.required("id")
         val deployment = deployments.firstOrNull { it.id == id }
             ?: throw PluginError("InvalidSignInLink", "The link is not for this deployment.")
-        show(call, deployment, link.url, null, link)
+        show(call, ticket, deployment, link.url, null, link)
     }
 
     /** Close the browser of a deployment that the user removes. Call it on the main thread. */
     internal fun closeFor(id: String) {
+        // Also stop a browser of this deployment that is not visible yet.
+        generation.incrementAndGet()
         if (browser?.deployment?.id == id) destroy()
     }
 
@@ -113,6 +129,7 @@ class DeploymentBrowserPlugin : Plugin() {
 
     private fun show(
         call: PluginCall,
+        ticket: Int,
         deployment: Deployment,
         url: String,
         probe: Probe?,
@@ -133,6 +150,13 @@ class DeploymentBrowserPlugin : Plugin() {
             destroy()
             // WebView remembers the answer to a certificate request. Forget the last identity.
             WebView.clearClientCertPreferences {
+                // A newer open, signIn or close came while the browser was not visible yet.
+                if (ticket != generation.get()) {
+                    call.reject("The deployment browser closed.", "Closed")
+                    return@clearClientCertPreferences
+                }
+                // Never lose the reference to a browser that holds a device key.
+                destroy()
                 pending = call
                 browser = DeploymentBrowser(
                     activity,
