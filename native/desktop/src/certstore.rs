@@ -15,7 +15,7 @@ use windows_sys::Win32::Security::Cryptography::{
 };
 use x509_parser::prelude::FromDer;
 
-use crate::{keys::Storage, wide};
+use crate::wide;
 
 const ENCODING: u32 = X509_ASN_ENCODING | PKCS_7_ASN_ENCODING;
 
@@ -84,11 +84,11 @@ fn self_signed(der: &[u8]) -> bool {
         .is_ok_and(|(_, cert)| cert.subject() == cert.issuer())
 }
 
-/// Add the chain and link the leaf to the CNG key `key_name`.
+/// Add the chain and link the leaf to the CNG key `container` of `provider`.
 pub fn install(
     chain: &[Vec<u8>],
-    key_name: &str,
-    storage: Storage,
+    container: &str,
+    provider: &str,
     friendly_name: &str,
 ) -> Result<(), EnrollmentError> {
     let leaf = chain.first().ok_or(EnrollmentError::InvalidCertificate)?;
@@ -99,7 +99,7 @@ pub fn install(
     }
     let personal = Store::open("MY")?;
     let context = personal.add(leaf)?;
-    let (container, provider) = (wide(key_name), wide(storage.provider()));
+    let (container, provider) = (wide(container), wide(provider));
     let key_info = CRYPT_KEY_PROV_INFO {
         pwszContainerName: container.as_ptr().cast_mut(),
         pwszProvName: provider.as_ptr().cast_mut(),
