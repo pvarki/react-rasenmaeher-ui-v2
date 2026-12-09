@@ -15,7 +15,10 @@ pub fn parse_manual_invite(
     deployment_url: String,
     code: String,
 ) -> Result<Invite, EnrollmentError> {
-    let url = parse_url(deployment_url.trim(), "/")?;
+    let input = deployment_url.trim();
+    // Users type the bare host name; another scheme, such as http, stays invalid.
+    let input = if input.contains("://") { input.to_owned() } else { format!("https://{input}") };
+    let url = parse_url(&input, "/")?;
     if url.query().is_some() {
         return Err(EnrollmentError::InvalidInvite);
     }
