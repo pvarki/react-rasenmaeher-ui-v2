@@ -517,7 +517,8 @@ async fn install_chain(
 }
 
 /// The common names of the subject and the issuer of a certificate. The
-/// placeholder certificate of a PIV key generation names itself.
+/// placeholder certificate of a PIV key generation names itself, and an
+/// attestation names no deployment.
 #[cfg(target_os = "linux")]
 fn certificate_names(der: &[u8]) -> Option<(String, String)> {
     use x509_parser::prelude::FromDer;
@@ -529,7 +530,8 @@ fn certificate_names(der: &[u8]) -> Option<(String, String)> {
             .map(str::to_owned)
     };
     let (subject, issuer) = (name(certificate.subject())?, name(certificate.issuer())?);
-    (subject != issuer).then_some((subject, issuer))
+    // ykcs11 shows a slot with a key but no certificate with its attestation.
+    (subject != issuer && issuer != "Yubico PIV Attestation").then_some((subject, issuer))
 }
 
 /// The security key slots of the deployments on this device, as `serial:id`.
