@@ -5,7 +5,8 @@
 //! that holds a key or a certificate. On Linux, the WebKit network process
 //! opens the key through its PKCS#11 URI, so p11-kit must list ykcs11: the app
 //! adds a module file for the user. On Windows, WebView2 opens the key through
-//! the YubiKey minidriver.
+//! the YubiKey minidriver. On macOS, the app signs for WKWebView itself, in the
+//! same card session as all other card work.
 //!
 //! Key generation needs the PIV management key: the default key, or a key that
 //! the card keeps behind the PIN, as Yubico Authenticator sets it up. ykcs11
@@ -31,6 +32,8 @@ use crate::pin;
 const MODULE: &str = "libykcs11.so.2";
 #[cfg(windows)]
 const MODULE: &str = "libykcs11.dll";
+#[cfg(target_os = "macos")]
+const MODULE: &str = "libykcs11.dylib";
 /// The ykcs11 ids of the retired key slots 82 to 95.
 const RETIRED: std::ops::RangeInclusive<u8> = 5..=24;
 /// The default PIV management key, the SO PIN of ykcs11.
@@ -362,14 +365,35 @@ impl Card {
         p11::public_key(&self.session, &[slot.id])
     }
 
-    /// Sign with SHA-384. The first signature of a session asks for the PIN.
-    pub fn sign(&mut self, slot: &Slot, message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
-        self.check(slot)?;
+    /// Log in as the user. The first login of a session asks for the PIN.
+    fn unlock(&mut self) -> Result<(), EnrollmentError> {
         if !self.user {
             self.login_with_pin(UserType::User)?;
             self.user = true;
         }
+        Ok(())
+    }
+
+    /// Sign with SHA-384. The first signature of a session asks for the PIN.
+    pub fn sign(&mut self, slot: &Slot, message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+        self.check(slot)?;
+        self.unlock()?;
         p11::sign(&self.session, &[slot.id], message)
+    }
+
+    /// Ask for the PIN now, so a later TLS handshake does not wait for the user.
+    #[cfg(target_os = "macos")]
+    pub fn unlock_slot(&mut self, slot: &Slot) -> Result<(), EnrollmentError> {
+        self.check(slot)?;
+        self.unlock()
+    }
+
+    /// Sign a digest or a padded block for the Security framework.
+    #[cfg(target_os = "macos")]
+    pub fn sign_prepared(&mut self, slot: &Slot, input: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+        self.check(slot)?;
+        self.unlock()?;
+        p11::sign_prepared(&self.session, &[slot.id], input)
     }
 
     /// The PIN of this session, checked on the card. Asks the user if there is
@@ -476,5 +500,26 @@ mod tests {
         assert_eq!(super::slot_id("95"), Some(24));
         assert_eq!(super::slot_id("9a"), None);
         assert_eq!(super::slot_id("81"), None);
+    }
+
+    /// This test needs a security key and ykcs11. It asks for no PIN and
+    /// writes nothing. WKWebView needs the raw RSA operation for RSA keys.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn the_card_offers_the_requests_of_the_security_framework() {
+        use cryptoki::mechanism::MechanismType;
+        let context = super::context().expect("ykcs11");
+        let slot = context.get_slots_with_token().expect("slots")[0];
+        let offered = context.get_mechanism_list(slot).expect("mechanisms");
+        assert!(offered.contains(&MechanismType::RSA_X_509));
+        assert!(offered.contains(&MechanismType::ECDSA));
+        let used = super::with(|card| Ok(card.used())).expect("card");
+        println!(
+            "slots in use: {:?}",
+            used.iter()
+                .map(|(id, _)| super::slot_name(*id))
+                .collect::<Vec<_>>()
+        );
     }
 }
