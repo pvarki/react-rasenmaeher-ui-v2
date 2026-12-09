@@ -321,7 +321,17 @@ function DeploymentsPage() {
                     ? "native.deployments.removeAdoptedDescription"
                     : "native.deployments.removeDescription"
                 }
-                components={{ b: <strong /> }}
+                components={{
+                  b: (
+                    <strong
+                      className={
+                        removing?.status.adopted
+                          ? undefined
+                          : "text-destructive"
+                      }
+                    />
+                  ),
+                }}
               />
             </AlertDialogDescription>
           </AlertDialogHeader>
