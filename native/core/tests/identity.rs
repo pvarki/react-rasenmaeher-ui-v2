@@ -5,7 +5,7 @@ use std::{
 
 use enrollment_core::{
     DeviceKey, EnrollmentError, Identity, IdentityPhase, KeyAlgorithm, KeyProtection, KeyProvider,
-    KeySecurity, ProfileCatalog, StateStorage, confirm_probe,
+    KeySecurity, ProfileCatalog, StateStorage, confirm_probe, same_key,
 };
 use rcgen::{
     BasicConstraints, CertificateParams, CertifiedIssuer, DnType, ExtendedKeyUsagePurpose, IsCa,
@@ -68,9 +68,21 @@ fn an_enrollment_keeps_its_key_and_its_request() {
     assert_ne!(renamed.csr_pem, first.csr_pem);
     assert_eq!(keys.created(), 1);
     assert!(identity.credentials().is_err());
+    // The deployment owns its key also before approval.
+    let saved = identity.saved_key().unwrap().unwrap();
+    assert_eq!(saved.key_reference, "device-key");
+    assert!(same_key(
+        &saved.spki,
+        &keys.current().subject_public_key_info()
+    ));
+    assert!(same_key(&saved.spki, keys.current().public_key_raw()));
+    let other = KeyPair::generate_for(&PKCS_ECDSA_P384_SHA384).unwrap();
+    assert!(!same_key(&saved.spki, other.public_key_raw()));
+    assert!(saved.leaf.is_none());
     // The new request takes a certificate for the first key.
     let ready = identity.install_chain(ca.issue("Otter2", &keys.current()));
     assert_eq!(ready.unwrap().phase, IdentityPhase::Ready);
+    assert!(identity.saved_key().unwrap().unwrap().leaf.is_some());
 }
 
 #[test]

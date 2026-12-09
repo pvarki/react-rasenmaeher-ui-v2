@@ -137,7 +137,10 @@ pub struct Card {
 pub fn with<T>(
     work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
 ) -> Result<T, EnrollmentError> {
-    run(OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?, work)
+    run(
+        OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?,
+        work,
+    )
 }
 
 /// Run work with the card, or fail if other work holds it. The GTK thread
@@ -146,7 +149,11 @@ pub fn with<T>(
 pub fn try_with<T>(
     work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
 ) -> Result<T, EnrollmentError> {
-    run(OPEN.try_lock().map_err(|_| EnrollmentError::KeyUnavailable)?, work)
+    run(
+        OPEN.try_lock()
+            .map_err(|_| EnrollmentError::KeyUnavailable)?,
+        work,
+    )
 }
 
 fn run<T>(
@@ -378,6 +385,11 @@ impl Card {
     pub fn public_key(&self, slot: &Slot) -> Result<Vec<u8>, EnrollmentError> {
         self.check(slot)?;
         p11::public_key(&self.session, &[slot.id])
+    }
+
+    /// Whether the slot still holds this key, given as an SPKI or a raw key.
+    pub fn holds(&self, slot: &Slot, key: &[u8]) -> Result<bool, EnrollmentError> {
+        Ok(enrollment_core::same_key(&self.public_key(slot)?, key))
     }
 
     /// Log in as the user. The first login of a session asks for the PIN.
