@@ -228,6 +228,9 @@ different:
   in the slot with the saved public key of the deployment. If they are not the
   same, the app keeps the key in the slot and removes only the deployment.
   This applies on Windows and macOS too.
+- A slot file without a saved key, such as after an aborted enrollment, does
+  not clear a slot that has a deployment certificate. Another deployment can
+  use that slot now.
 
 Limits on Linux:
 
