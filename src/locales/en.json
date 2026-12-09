@@ -244,6 +244,7 @@
     "enable": "Enable",
     "disable": "Disable",
     "delete": "Delete",
+    "bulkDeleteConfirm": "You are about to delete {{count}} invite code(s). This cannot be undone. Continue?",
     "filterPlaceholder": "Filter Invite Codes",
     "active": "active",
     "inactive": "inactive",

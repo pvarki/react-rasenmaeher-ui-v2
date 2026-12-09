@@ -4,7 +4,7 @@ interface DeleteInviteCodeResponse {
   invite_code: string;
 }
 
-async function deleteInviteCode(inviteCode: string) {
+export async function deleteInviteCode(inviteCode: string) {
   console.log("Deleting invite code:", inviteCode);
   const res = await fetch("/api/v1/enrollment/invitecode/" + inviteCode, {
     method: "DELETE",

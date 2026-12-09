@@ -4,7 +4,7 @@ interface ReactivateInviteCodeResponse {
   success: boolean;
 }
 
-async function ReactivateInviteCode(inviteCode: string) {
+export async function reactivateInviteCode(inviteCode: string) {
   console.log("Deactivating invite code:", inviteCode);
 
   const res = await fetch("/api/v1/enrollment/invitecode/activate", {
@@ -36,5 +36,5 @@ type UseReactivateInviteCodeOptions = UseMutationOptions<
 export function useReactivateInviteCode(
   options?: UseReactivateInviteCodeOptions,
 ) {
-  return useMutation(ReactivateInviteCode, options);
+  return useMutation(reactivateInviteCode, options);
 }
