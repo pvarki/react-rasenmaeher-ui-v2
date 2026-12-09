@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.text.TextUtils
+import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -16,6 +17,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.ClientCertRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -27,6 +29,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
 import androidx.core.net.toUri
@@ -42,8 +45,11 @@ import fi.opendefence.nativeplugin.core.Deployment
 import fi.opendefence.nativeplugin.core.SignInLink
 import fi.opendefence.nativeplugin.core.confirmProbe
 import fi.opendefence.nativeplugin.core.isDeploymentUrl
+import java.io.File
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
+import java.util.UUID
+import org.json.JSONObject
 import org.json.JSONTokener
 
 internal class BrowserIdentity(val key: PrivateKey, val chain: Array<X509Certificate>)
@@ -150,6 +156,13 @@ internal class DeploymentBrowser(
                 params: FileChooserParams
             ): Boolean = chooseFiles(callback, params)
         }
+        webView.setDownloadListener { link, _, disposition, mimeType, _ ->
+            // The deployment page saves a file through a blob: link with the download attribute.
+            if (ready && isDeploymentUrl(deployment.origin, link.removePrefix("blob:"))) {
+                val name = URLUtil.guessFileName(link, disposition, mimeType)
+                download(activity, link, name, mimeType)
+            }
+        }
         webView.webViewClient = DeploymentWebClient(
             deployment.origin,
             identity,
@@ -185,6 +198,42 @@ internal class DeploymentBrowser(
     /** Back goes to the previous page. On the first page it opens the deployment list. */
     fun back() {
         if (ready && webView.canGoBack()) webView.goBack() else openDeployments()
+    }
+
+    /**
+     * Read the file in the page, so that the request has the certificate and the cookies of the
+     * web view. Then give it to the share sheet, as iOS does.
+     */
+    private fun download(activity: AppCompatActivity, link: String, name: String, type: String) {
+        // shortcut: the file comes through JavaScript as base64 and a cross-origin link needs
+        // CORS. Use a native client with the device key if large or cross-origin files come.
+        // A synchronous request starts before the page revokes its blob: link.
+        val script = """(() => {
+            const request = new XMLHttpRequest();
+            request.open("GET", ${JSONObject.quote(link)}, false);
+            request.overrideMimeType("text/plain; charset=x-user-defined");
+            request.send();
+            if (request.status !== 200) return null;
+            let bytes = "";
+            for (const c of request.responseText) {
+                bytes += String.fromCharCode(c.charCodeAt(0) & 255);
+            }
+            return btoa(bytes);
+        })()"""
+        webView.evaluateJavascript(script) { value ->
+            val data = runCatching { JSONTokener(value).nextValue() as? String }.getOrNull()
+            if (data == null || root.parent == null) return@evaluateJavascript
+            val file = File(activity.cacheDir, "downloads/${UUID.randomUUID()}/${File(name).name}")
+            file.parentFile?.mkdirs()
+            file.writeBytes(Base64.decode(data, Base64.DEFAULT))
+            val authority = "${activity.packageName}.fileprovider"
+            val uri = FileProvider.getUriForFile(activity, authority, file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType(type.ifEmpty { "application/octet-stream" })
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            activity.startActivity(Intent.createChooser(send, null))
+        }
     }
 
     fun destroy() {
