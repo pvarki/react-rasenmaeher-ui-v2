@@ -161,7 +161,7 @@ fn run<T>(
     work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
 ) -> Result<T, EnrollmentError> {
     if open.is_none() {
-        *open = Some(Card::open()?);
+        *open = Some(Card::open(None)?);
     }
     let card = open.as_mut().ok_or(EnrollmentError::NativeFailure)?;
     let result = work(card);
@@ -225,16 +225,21 @@ pub fn forget() {
 }
 
 impl Card {
-    fn open() -> Result<Self, EnrollmentError> {
+    /// Open the card with this serial number, or else the first card.
+    fn open(wanted: Option<&str>) -> Result<Self, EnrollmentError> {
         let context = context()?;
-        let slot = context
+        let (slot, serial) = context
             .get_slots_with_token()
             .map_err(unavailable)?
             .into_iter()
-            .next()
+            .find_map(|slot| {
+                let info = context.get_token_info(slot).ok()?;
+                let serial = info.serial_number().trim().to_owned();
+                wanted
+                    .is_none_or(|wanted| wanted == serial)
+                    .then_some((slot, serial))
+            })
             .ok_or(EnrollmentError::HardwareUnavailable)?;
-        let info = context.get_token_info(slot).map_err(unavailable)?;
-        let serial = info.serial_number().trim().to_owned();
         let session = context.open_rw_session(slot).map_err(unavailable)?;
         Ok(Self {
             session,
@@ -374,21 +379,22 @@ impl Card {
         })
     }
 
-    fn check(&self, slot: &Slot) -> Result<(), EnrollmentError> {
-        if slot.serial == self.serial {
-            Ok(())
-        } else {
-            Err(EnrollmentError::KeyUnavailable)
+    /// Switch to the card of the slot when several cards are plugged in. The
+    /// PIN of the other card stays behind.
+    fn check(&mut self, slot: &Slot) -> Result<(), EnrollmentError> {
+        if slot.serial != self.serial {
+            *self = Self::open(Some(&slot.serial)).map_err(|_| EnrollmentError::KeyUnavailable)?;
         }
+        Ok(())
     }
 
-    pub fn public_key(&self, slot: &Slot) -> Result<Vec<u8>, EnrollmentError> {
+    pub fn public_key(&mut self, slot: &Slot) -> Result<Vec<u8>, EnrollmentError> {
         self.check(slot)?;
         p11::public_key(&self.session, &[slot.id])
     }
 
     /// Whether the slot still holds this key, given as an SPKI or a raw key.
-    pub fn holds(&self, slot: &Slot, key: &[u8]) -> Result<bool, EnrollmentError> {
+    pub fn holds(&mut self, slot: &Slot, key: &[u8]) -> Result<bool, EnrollmentError> {
         Ok(enrollment_core::same_key(&self.public_key(slot)?, key))
     }
 
@@ -427,7 +433,8 @@ impl Card {
     /// none. WebKit gets only a PIN that the card took, so each new TLS
     /// connection does not ask again or use up a PIN try.
     #[cfg(target_os = "linux")]
-    pub fn checked_pin(&mut self) -> Result<String, EnrollmentError> {
+    pub fn checked_pin(&mut self, slot: &Slot) -> Result<String, EnrollmentError> {
+        self.check(slot)?;
         if !self.user {
             self.login_with_pin(UserType::User)?;
             self.user = true;
