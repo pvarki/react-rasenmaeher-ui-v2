@@ -326,7 +326,7 @@ impl Card {
             self.user = false;
         }
         if self.login(UserType::So, MANAGEMENT_KEY).is_err() {
-            self.login_with_pin(UserType::So).map_err(unavailable)?;
+            self.login_with_pin(UserType::So)?;
         }
         let result = work(&self.session);
         let _ = self.session.logout();

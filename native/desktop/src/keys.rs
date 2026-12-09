@@ -356,7 +356,6 @@ impl CngKeys {
                 }
             }
         })
-        .map_err(|_| EnrollmentError::HardwareUnavailable)
     }
 
     fn open(&self, storage: Storage) -> Result<Handle, EnrollmentError> {

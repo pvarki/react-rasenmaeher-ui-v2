@@ -136,7 +136,6 @@ impl MacKeys {
                 }
             }
         })
-        .map_err(|_| EnrollmentError::HardwareUnavailable)
     }
 }
 
