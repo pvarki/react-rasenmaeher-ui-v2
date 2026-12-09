@@ -342,6 +342,36 @@ pub fn client_certificate_issuer_names(
         .collect()
 }
 
+/// The common name, the SPKI and the algorithm of a leaf certificate for
+/// `public_key`, an SPKI or a raw key as [`DeviceKey`] has it.
+pub(crate) fn leaf_key(
+    leaf: &[u8],
+    public_key: &[u8],
+) -> Result<(String, Vec<u8>, KeyAlgorithm), EnrollmentError> {
+    let invalid = EnrollmentError::InvalidCertificate;
+    let cert = x509(leaf)?;
+    let spki = cert.public_key().raw.to_vec();
+    if raw_public_key(&spki) != raw_public_key(public_key) {
+        return Err(EnrollmentError::KeyUnavailable);
+    }
+    let name = cert
+        .subject()
+        .iter_common_name()
+        .next()
+        .and_then(|name| name.as_str().ok())
+        .ok_or(invalid)?
+        .to_owned();
+    let algorithm = [
+        KeyAlgorithm::EcdsaP384,
+        KeyAlgorithm::Rsa4096,
+        KeyAlgorithm::Rsa2048,
+    ]
+    .into_iter()
+    .find(|algorithm| has_algorithm(&spki, *algorithm))
+    .ok_or(invalid)?;
+    Ok((name, spki, algorithm))
+}
+
 fn x509(der: &[u8]) -> Result<X509Certificate<'_>, EnrollmentError> {
     let (tail, cert) =
         X509Certificate::from_der(der).map_err(|_| EnrollmentError::InvalidCertificate)?;
