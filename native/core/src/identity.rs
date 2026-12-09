@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     EnrollmentError, KeyAlgorithm, KeyProvider, KeySecurity, StateStorage,
     certificate::{
-        DeviceKey, certificates, create_csr, not_after_millis, strongest_key, trusted_root,
-        validate_identity_der,
+        DeviceKey, certificates, create_csr, leaf_key, not_after_millis, strongest_key,
+        trusted_root, validate_identity_der,
     },
 };
 
@@ -131,6 +131,44 @@ impl Identity {
             status: record.status(),
             csr_pem: record.csr,
         })
+    }
+
+    /// Use a key that has a certificate already, such as a key on a security key
+    /// that another device enrolled. The certificate must lead to the root of
+    /// this deployment. The deployment checks that this device has the key.
+    pub fn adopt(
+        &self,
+        key_reference: String,
+        key_security: KeySecurity,
+        public_key: Vec<u8>,
+        leaf: Vec<u8>,
+        intermediates_pem: String,
+        root_pem: String,
+    ) -> Result<IdentityStatus, EnrollmentError> {
+        let _operation = self.lock()?;
+        if self.load()?.is_some() {
+            return Err(EnrollmentError::ActiveEnrollment);
+        }
+        let root = trusted_root(root_pem.as_bytes())?;
+        let (common_name, spki, algorithm) = leaf_key(&leaf, &public_key)?;
+        let chain: Vec<_> = std::iter::once(CertificateDer::from(leaf))
+            .chain(certificates(intermediates_pem.as_bytes())?)
+            .collect();
+        let mut record = Record {
+            version: STATE_VERSION,
+            common_name,
+            key_reference,
+            key_security,
+            algorithm,
+            spki,
+            root: root.to_vec(),
+            // No request: the key has its certificate.
+            csr: String::new(),
+            chain: None,
+        };
+        record.chain = Some(record.validate(&chain)?);
+        self.save(&record)?;
+        Ok(record.status())
     }
 
     /// Check the chain against the saved root, public key and common name. Then save it.
