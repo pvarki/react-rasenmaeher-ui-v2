@@ -5,7 +5,6 @@ use crate::EnrollmentError;
 #[derive(uniffi::Record)]
 pub struct Invite {
     pub bootstrap_origin: String,
-    pub browser_origin: String,
     pub code: String,
     pub guides_off: bool,
 }
@@ -98,16 +97,9 @@ fn invite_from_url(url: &Url, code: &str) -> Result<Invite, EnrollmentError> {
     if !valid_code(code) {
         return Err(EnrollmentError::InvalidInvite);
     }
-    let domain = deployment_domain(url)?;
-    let browser_host = format!("mtls.{domain}");
-    let bootstrap_origin = url.origin().ascii_serialization();
-    let mut browser = url.clone();
-    browser
-        .set_host(Some(&browser_host))
-        .map_err(|_| EnrollmentError::InvalidInvite)?;
+    deployment_domain(url)?;
     Ok(Invite {
-        bootstrap_origin,
-        browser_origin: browser.origin().ascii_serialization(),
+        bootstrap_origin: url.origin().ascii_serialization(),
         code: code.to_owned(),
         guides_off: false,
     })
