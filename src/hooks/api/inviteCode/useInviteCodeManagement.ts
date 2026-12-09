@@ -8,8 +8,14 @@ import {
   deleteInviteCode,
   useDeleteInviteCode,
 } from "@/hooks/api/inviteCode/useDeleteInviteCode";
-import { useDeactivateInviteCode } from "@/hooks/api/inviteCode/useDeactivateInviteCode";
-import { useReactivateInviteCode } from "@/hooks/api/inviteCode/useReactivateInviteCode";
+import {
+  deactivateInviteCode,
+  useDeactivateInviteCode,
+} from "@/hooks/api/inviteCode/useDeactivateInviteCode";
+import {
+  reactivateInviteCode,
+  useReactivateInviteCode,
+} from "@/hooks/api/inviteCode/useReactivateInviteCode";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 
@@ -26,7 +32,7 @@ export function useInviteCodeManagement() {
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
 
   const {
@@ -152,53 +158,50 @@ export function useInviteCodeManagement() {
     setManageDialogOpen(true);
   };
 
-  const handleBulkDelete = async () => {
-    if (bulkDeleting) return;
-    setBulkDeleting(true);
+  const runBulk = async (
+    request: (code: string) => Promise<unknown>,
+    successKey: string,
+    errorKey: string,
+  ) => {
+    if (bulkBusy) return;
+    setBulkBusy(true);
     try {
-      // Plain request function: the hook callbacks would toast per code.
+      // Plain request functions: the hook callbacks would toast per code.
       for (const code of selectedCodes) {
-        await deleteInviteCode(code);
+        await request(code);
       }
-      toast.success(
-        t("addUsers.messages.codesDeleted", { count: selectedCodes.length }),
-      );
+      toast.success(t(successKey, { count: selectedCodes.length }));
       setSelectedCodes([]);
       setBulkMode(false);
     } catch (error) {
-      toast.error(
-        t("addUsers.messages.deleteError", { error: (error as Error).message }),
-      );
+      toast.error(t(errorKey, { error: (error as Error).message }));
     } finally {
-      setBulkDeleting(false);
+      setBulkBusy(false);
       setBulkDeleteOpen(false);
       refetch();
     }
   };
 
-  const handleBulkDisable = async () => {
-    for (const code of selectedCodes) {
-      await deactivateInviteCodeMutation.mutateAsync(code);
-    }
-    toast.success(
-      t("addUsers.messages.codesDisabled", { count: selectedCodes.length }),
+  const handleBulkDelete = () =>
+    runBulk(
+      deleteInviteCode,
+      "addUsers.messages.codesDeleted",
+      "addUsers.messages.deleteError",
     );
-    setSelectedCodes([]);
-    setBulkMode(false);
-    refetch();
-  };
 
-  const handleBulkEnable = async () => {
-    for (const code of selectedCodes) {
-      await reactivateInviteCodeMutation.mutateAsync(code);
-    }
-    toast.success(
-      t("addUsers.messages.codesEnabled", { count: selectedCodes.length }),
+  const handleBulkDisable = () =>
+    runBulk(
+      deactivateInviteCode,
+      "addUsers.messages.codesDisabled",
+      "addUsers.messages.deactivateError",
     );
-    setSelectedCodes([]);
-    setBulkMode(false);
-    refetch();
-  };
+
+  const handleBulkEnable = () =>
+    runBulk(
+      reactivateInviteCode,
+      "addUsers.messages.codesEnabled",
+      "addUsers.messages.activateError",
+    );
 
   const toggleCodeSelection = (code: string) => {
     setSelectedCodes((prev) =>
@@ -224,7 +227,7 @@ export function useInviteCodeManagement() {
     bulkMode,
     bulkDeleteOpen,
     setBulkDeleteOpen,
-    bulkDeleting,
+    bulkBusy,
     walkthroughOpen,
     setWalkthroughOpen,
     // Data
