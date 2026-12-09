@@ -5,7 +5,7 @@ interface DemoteUserResponse {
   detail?: string;
 }
 
-async function demoteUser({ callsign }: { callsign: string }) {
+export async function demoteUser({ callsign }: { callsign: string }) {
   const res = await fetch("/api/v1/enrollment/demote", {
     method: "POST",
     headers: {
