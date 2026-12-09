@@ -286,7 +286,8 @@ fn smart_card_container(wanted: &[u8]) -> Result<String, EnrollmentError> {
                 NCRYPT_SILENT_FLAG,
             )
         };
-        if opened == 0 && any_public_key(&Handle(key)).is_ok_and(|public| public == wanted) {
+        let key = Handle(key);
+        if opened == 0 && any_public_key(&key).is_ok_and(|public| public == wanted) {
             found = Some(container);
         }
     }
@@ -492,9 +493,20 @@ mod tests {
     fn the_minidriver_finds_each_enrolled_slot() {
         let (serial, used) =
             piv::with(|card| Ok((card.serial().to_owned(), card.used()))).expect("card");
+        // ykcs11 shows a slot with a key but no certificate with its attestation.
+        // The minidriver shows only the slots with a certificate.
         let enrolled: Vec<u8> = used
             .into_iter()
-            .filter_map(|(id, certificate)| certificate.map(|_| id))
+            .filter_map(|(id, certificate)| {
+                use x509_parser::prelude::FromDer;
+                let der = certificate?;
+                let (_, parsed) = x509_parser::certificate::X509Certificate::from_der(&der).ok()?;
+                let attestation = parsed
+                    .issuer()
+                    .iter_common_name()
+                    .any(|name| name.as_str() == Ok("Yubico PIV Attestation"));
+                (!attestation).then_some(id)
+            })
             .collect();
         assert!(!enrolled.is_empty(), "no slot with a certificate");
         for id in enrolled {
