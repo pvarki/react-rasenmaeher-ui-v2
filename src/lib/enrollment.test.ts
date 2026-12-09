@@ -65,7 +65,12 @@ vi.mock("@opendefence/native", () => ({
   PrivacyCover: { setColor: () => Promise.resolve() },
 }));
 
-import { enrollWithDeviceKey, openInvite, pollMustStop } from "./enrollment";
+import {
+  cancelEnrollment,
+  enrollWithDeviceKey,
+  openInvite,
+  pollMustStop,
+} from "./enrollment";
 import {
   allDeployments,
   draftOrigin,
@@ -166,7 +171,13 @@ test("a 5xx reply to the enroll request is a lost reply", async () => {
   expect(sessionValue("pending")).toBe("true");
 });
 
-test("a refused callsign leaves no empty deployment and permits a new attempt", async () => {
+test("a refused callsign keeps the entry for a new attempt", async () => {
+  device.state.deployments.push({
+    id: "other",
+    origin: "https://other.example.org",
+    name: "",
+    color: 1,
+  });
   replies[ENROLL] = [
     {
       status: 400,
@@ -179,32 +190,34 @@ test("a refused callsign leaves no empty deployment and permits a new attempt", 
     kind: "rejected",
     statusCode: 400,
   });
-  expect(allDeployments()).toEqual([]);
-  expect(draftOrigin()).toBe(ORIGIN);
+  expect(allDeployments().map((item) => item.id)).toEqual(["other", ID]);
+  expect(sessionValue("pending")).toBeNull();
   expect(await enrollWithDeviceKey({ ...invite, callsign: "Otter2" })).toBe(
     "/waiting-room",
   );
+  // The same entry, so the plugin keeps its key.
+  expect(device.state.added).toBe(1);
+  expect(requests.every((item) => item.path.startsWith("/"))).toBe(true);
 });
 
-test("a new attempt after a refused callsign goes to the same deployment", async () => {
-  device.state.deployments.push({
-    id: "other",
-    origin: "https://other.example.org",
-    name: "",
-    color: 1,
-  });
-  replies[ENROLL] = [
-    { status: 400, body: { detail: "callsign taken" } },
-    { status: 200, body: { jwt: "a.b.c", approvecode: "APPROVE1" } },
-  ];
-  replies["/ca/public/root_ca.pem"].push({ status: 200, body: "ROOT" });
+test("going back after a refused callsign removes the entry", async () => {
+  replies[ENROLL] = [{ status: 400, body: { detail: "callsign taken" } }];
   await expect(enrollWithDeviceKey(invite)).rejects.toMatchObject({
     kind: "rejected",
   });
-  expect(await enrollWithDeviceKey({ ...invite, callsign: "Otter2" })).toBe(
-    "/waiting-room",
-  );
-  expect(requests.every((item) => item.path.startsWith("/"))).toBe(true);
+  await cancelEnrollment();
+  expect(allDeployments()).toEqual([]);
+  expect(draftOrigin()).toBe(ORIGIN);
+});
+
+test("going back keeps an enrollment that the deployment has", async () => {
+  replies[ENROLL] = [
+    { status: 200, body: { jwt: "a.b.c", approvecode: "APPROVE1" } },
+  ];
+  await enrollWithDeviceKey(invite);
+  setDraftOrigin(ORIGIN);
+  await cancelEnrollment();
+  expect(allDeployments().map((item) => item.id)).toEqual([ID]);
 });
 
 test("a failure before the enroll request removes a new deployment", async () => {
