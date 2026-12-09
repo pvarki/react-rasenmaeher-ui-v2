@@ -213,6 +213,10 @@ pub fn open(
             })
             .ok_or(EnrollmentError::KeyUnavailable)?
     };
+    // The PIN prompt of a security key comes before the window, not in the
+    // middle of a TLS handshake.
+    #[cfg(target_os = "macos")]
+    crate::keys::unlock(&key_reference)?;
     // One device can hold an administrator and a user of the same deployment.
     let title = format!("{} · {callsign}", label(&deployment));
     let permits = |url: &str| is_deployment_url(deployment.origin.clone(), url.into());
