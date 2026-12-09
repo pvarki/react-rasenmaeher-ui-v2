@@ -1057,6 +1057,7 @@
       "deleted": "Nyckeln raderades.",
       "deleteFailed": "Appen kunde inte radera nyckeln. Kontrollera PIN-koden och försök igen.",
       "adopt": "Använd på den här enheten",
+      "adoptHelp": "Använd den här nyckeln på den här enheten: lägg till dess driftmiljö utan att registrera på nytt.",
       "adoptTitle": "Använda nyckeln för {{callsign}} på den här enheten?",
       "adoptDescription": "En annan enhet registrerade den här nyckeln. Ange adressen till dess driftmiljö. Appen kontrollerar att certifikatet på säkerhetsnyckeln hör till den driftmiljön. Om du senare tar bort driftmiljön från den här enheten stannar nyckeln kvar på säkerhetsnyckeln.",
       "adoptAddressLabel": "Driftmiljöns adress",
