@@ -493,21 +493,7 @@ async fn install_chain(
             let _ = stored;
         }
         #[cfg(windows)]
-        {
-            let label = if deployment.name.is_empty() {
-                deployment.origin.trim_start_matches("https://").to_owned()
-            } else {
-                deployment.name
-            };
-            let (container, provider) =
-                keys::container(&Store::key_name(&deployment.id), &credentials.key_reference)?;
-            certstore::install(
-                &credentials.certificate_chain,
-                &container,
-                provider,
-                &format!("OpenDefence {label} {}", credentials.common_name),
-            )?;
-        }
+        install_certificate(deployment, &credentials)?;
         #[cfg(target_os = "linux")]
         let _ = deployment;
         // The app keeps the certificate in its state. Check that the key fits it.
@@ -524,6 +510,29 @@ async fn install_chain(
         Ok(status_json(&status))
     })
     .await
+}
+
+/// Add the certificate to the Personal store of the user and link it to its
+/// key, so WebView2 can give it to the deployment.
+#[cfg(windows)]
+fn install_certificate(
+    deployment: Deployment,
+    credentials: &enrollment_core::Credentials,
+) -> Answer<()> {
+    let label = if deployment.name.is_empty() {
+        deployment.origin.trim_start_matches("https://").to_owned()
+    } else {
+        deployment.name
+    };
+    let (container, provider) =
+        keys::container(&Store::key_name(&deployment.id), &credentials.key_reference)?;
+    certstore::install(
+        &credentials.certificate_chain,
+        &container,
+        provider,
+        &format!("OpenDefence {label} {}", credentials.common_name),
+    )?;
+    Ok(())
 }
 
 /// The common names of the subject and the issuer of a certificate. The
@@ -632,7 +641,8 @@ async fn adopt_security_key_slot(
                     .ok_or(EnrollmentError::InvalidCertificate)?;
                 Ok((card.public_key(&slot)?, leaf, slot))
             })?;
-            let status = store.identity(&id)?.adopt(
+            let identity = store.identity(&id)?;
+            let status = identity.adopt(
                 keys::piv_reference(&slot),
                 KeySecurity::SecurityKey,
                 public_key,
@@ -640,6 +650,8 @@ async fn adopt_security_key_slot(
                 intermediates_pem,
                 root_pem,
             )?;
+            #[cfg(windows)]
+            install_certificate(store.deployment(&id)?, &identity.credentials()?)?;
             Ok(status_json(&status))
         }
         #[cfg(target_os = "macos")]
