@@ -9,6 +9,7 @@ import type {
   BrowserCloseReason,
   DeploymentBrowserPlugin,
   DeviceIdentityPlugin,
+  IdentityStatus,
   PrivacyCoverPlugin,
 } from "./definitions";
 
@@ -86,6 +87,14 @@ export class DeviceIdentityDesktop
   }
   async clearSecurityKeySlot(options: { slot: string }) {
     await call("clear_security_key_slot", options);
+  }
+  adoptSecurityKeySlot(options: {
+    id: string;
+    slot: string;
+    intermediatesPem: string;
+    rootPem: string;
+  }) {
+    return call<IdentityStatus>("adopt_security_key_slot", options);
   }
   getSession(options: { id: string }) {
     return call<{ value?: string }>("get_session", options);

@@ -11,11 +11,7 @@ export interface Deployment {
 }
 
 export type KeySecurity =
-  | "secureEnclave"
-  | "strongBox"
-  | "securityKey"
-  | "tee"
-  | "software";
+  "secureEnclave" | "strongBox" | "securityKey" | "tee" | "software";
 
 export interface IdentityStatus {
   phase: "none" | "csrReady" | "ready";
@@ -96,6 +92,18 @@ export interface DeviceIdentityPlugin {
    * A security key before firmware 5.7 gets a new key over the old one.
    */
   clearSecurityKeySlot(options: { slot: string }): Promise<void>;
+
+  /**
+   * Desktop only: give an entry the key and the certificate in a slot that
+   * another device enrolled. The certificate must lead to the root of the
+   * entry's deployment. Removing the entry leaves the key on the security key.
+   */
+  adoptSecurityKeySlot(options: {
+    id: string;
+    slot: string;
+    intermediatesPem: string;
+    rootPem: string;
+  }): Promise<IdentityStatus>;
 
   /** One protected text value for each deployment. The web UI owns the format. */
   getSession(options: { id: string }): Promise<{ value?: string }>;
