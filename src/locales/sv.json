@@ -473,7 +473,9 @@
     },
     "tooltips": {
       "cannotRemove": "Du kan inte ta bort dig själv",
-      "cannotDemote": "Du kan inte degradera dig själv"
+      "cannotDemote": "Du kan inte degradera dig själv",
+      "cannotPromoteAdmins": "Urvalet innehåller administratörer. Avmarkera dem för att befordra.",
+      "cannotDemoteNonAdmins": "Välj minst en administratör att degradera."
     },
     "confirmModals": {
       "promote": {
