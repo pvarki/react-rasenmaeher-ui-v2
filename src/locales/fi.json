@@ -1068,7 +1068,12 @@
       "adopted": "Palvelinympäristö lisättiin. Avaa se kirjautuaksesi turva-avaimella.",
       "adoptAddress": "Tarkista palvelinympäristön osoite.",
       "adoptOtherDeployment": "Turva-avaimen varmenne ei kuulu tähän palvelinympäristöön, tai se ei ole enää voimassa.",
-      "adoptFailed": "Sovellus ei voinut käyttää avainta. Tarkista osoite ja turva-avain ja yritä uudelleen."
+      "adoptFailed": "Sovellus ei voinut käyttää avainta. Tarkista osoite ja turva-avain ja yritä uudelleen.",
+      "setupTitle": "Ota YubiKey käyttöön",
+      "setupDescription": "YubiKeyn käyttö vaatii tähän tietokoneeseen Yubico PIV Toolin ja YubiKey Smart Card Minidriverin. Sovellus lataa ne Yubicolta ja asentaa ne. Windows pyytää järjestelmänvalvojan oikeuksia.",
+      "setupInstall": "Asenna",
+      "setupDone": "Yubicon ohjelmisto on asennettu. Irrota YubiKey ja liitä se uudelleen.",
+      "setupFailed": "Yubicon ohjelmistoa ei asennettu. Yritä uudelleen tai pyydä järjestelmänvalvojaa asentamaan se."
     },
     "deployments": {
       "keyMissing": "Liitä turva-avain, jolla tämän laitteen avain on.",

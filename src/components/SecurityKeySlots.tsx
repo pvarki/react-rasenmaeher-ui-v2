@@ -73,6 +73,19 @@ export function SecurityKeySlots({
     }
   };
 
+  const install = async () => {
+    setBusy(true);
+    try {
+      await DeviceIdentity.installSecurityKeySupport();
+      toast.success(t("native.securityKey.setupDone"));
+    } catch {
+      toast.error(t("native.securityKey.setupFailed"));
+    } finally {
+      setBusy(false);
+      void load();
+    }
+  };
+
   const adopt = async (slot: SecurityKeySlot) => {
     setBusy(true);
     try {
@@ -96,6 +109,30 @@ export function SecurityKeySlots({
       void load();
     }
   };
+
+  if (key?.setupNeeded) {
+    return (
+      <section
+        data-testid="security-key-setup"
+        className="flex flex-col gap-2 rounded-xl border p-4"
+      >
+        <h2 className="text-lg font-semibold">
+          {t("native.securityKey.setupTitle")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t("native.securityKey.setupDescription")}
+        </p>
+        <Button
+          className="self-start"
+          disabled={busy}
+          onClick={() => void install()}
+        >
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          {t("native.securityKey.setupInstall")}
+        </Button>
+      </section>
+    );
+  }
 
   if (!key?.present || key.slots.length === 0) return null;
 

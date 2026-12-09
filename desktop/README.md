@@ -37,8 +37,12 @@ sections "macOS" and "Linux" give the differences on those systems.
 A YubiKey with PIV can keep the key, as on Linux. The app uses the retired
 slots 82 to 95 only.
 
-- Install the Yubico PIV Tool and the YubiKey Smart Card Minidriver. Then
-  remove the YubiKey and put it in again.
+- The YubiKey needs the Yubico PIV Tool and the YubiKey Smart Card
+  Minidriver. When a YubiKey is plugged in and one of them is missing, the
+  app offers to install them. It downloads the installers from Yubico and
+  checks the SHA-256 that the app pins for each one. Windows asks for
+  administrator rights one time. Then remove the YubiKey and put it in again.
+- An administrator can install the same software with these commands:
 
   ```powershell
   winget install --id Yubico.PIVTool --exact

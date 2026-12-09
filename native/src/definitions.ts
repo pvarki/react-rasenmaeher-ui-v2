@@ -47,6 +47,8 @@ export interface SecurityKeySlot {
 export interface SecurityKey {
   present: boolean;
   slots: SecurityKeySlot[];
+  /** Windows only: a YubiKey is plugged in, but its Yubico software is missing. */
+  setupNeeded?: boolean;
 }
 
 export interface DeviceIdentityPlugin {
@@ -88,6 +90,12 @@ export interface DeviceIdentityPlugin {
 
   /** Desktop only: the plugged-in security key and its retired slots in use. */
   securityKey(): Promise<SecurityKey>;
+
+  /**
+   * Windows only: install the Yubico software that the plugged-in YubiKey
+   * needs. Windows asks the user for administrator rights once.
+   */
+  installSecurityKeySupport(): Promise<void>;
 
   /**
    * Desktop only: clear a retired slot that no deployment on this device uses.
