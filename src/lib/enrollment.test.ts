@@ -56,7 +56,7 @@ const device = vi.hoisted(() => {
 });
 
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => true },
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => "ios" },
 }));
 vi.mock("@opendefence/native", () => ({
   DeviceIdentity: device.plugin,
