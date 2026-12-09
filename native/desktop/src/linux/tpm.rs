@@ -78,9 +78,43 @@ pub fn directory() -> Result<&'static Path, EnrollmentError> {
 
 fn context() -> Result<&'static Pkcs11, EnrollmentError> {
     CONTEXT
-        .get_or_init(|| p11::load(MODULE))
+        .get_or_init(|| {
+            make_store();
+            p11::load(MODULE)
+        })
         .as_ref()
         .ok_or(EnrollmentError::HardwareUnavailable)
+}
+
+/// Ubuntu's tpm2-pkcs11 1.9.1 cannot make its store, but it accepts an empty
+/// store file in a folder that it searches, and adds the tables to it.
+fn make_store() {
+    const FILE: &str = "tpm2_pkcs11.sqlite3";
+    if std::env::var_os("TPM2_PKCS11_STORE").is_some() {
+        return;
+    }
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return;
+    };
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share"));
+    let folder = data.join("tpm2-pkcs11");
+    let searched = [
+        PathBuf::from("/etc/tpm2_pkcs11"),
+        folder.clone(),
+        home.join(".tpm2_pkcs11"),
+    ];
+    if searched.iter().any(|path| path.join(FILE).exists()) {
+        return;
+    }
+    // Other builds do not search this folder, and make their own store.
+    let _ = fs::create_dir_all(&folder);
+    let _ = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(folder.join(FILE));
 }
 
 /// The token of the app, with a session where the user is logged in.
