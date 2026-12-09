@@ -5,7 +5,7 @@ interface DeactivateInviteCodeResponse {
   success: boolean;
 }
 
-async function deactivateInviteCode(inviteCode: string) {
+export async function deactivateInviteCode(inviteCode: string) {
   console.log("Deactivating invite code:", inviteCode);
 
   const res = await fetch(apiUrl("/api/v1/enrollment/invitecode/deactivate"), {

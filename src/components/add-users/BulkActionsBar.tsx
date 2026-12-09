@@ -6,6 +6,7 @@ interface BulkActionsBarProps {
   onEnable: () => void;
   onDisable: () => void;
   onDelete: () => void;
+  disabled?: boolean;
 }
 
 export function BulkActionsBar({
@@ -13,6 +14,7 @@ export function BulkActionsBar({
   onEnable,
   onDisable,
   onDelete,
+  disabled,
 }: BulkActionsBarProps) {
   const { t } = useTranslation();
 
@@ -27,6 +29,7 @@ export function BulkActionsBar({
         variant="outline"
         size="sm"
         onClick={onEnable}
+        disabled={disabled}
         data-testid="bulk-enable-button"
       >
         {t("addUsers.enable")}
@@ -35,6 +38,7 @@ export function BulkActionsBar({
         variant="outline"
         size="sm"
         onClick={onDisable}
+        disabled={disabled}
         data-testid="bulk-disable-button"
       >
         {t("addUsers.disable")}
@@ -43,6 +47,7 @@ export function BulkActionsBar({
         variant="destructive"
         size="sm"
         onClick={onDelete}
+        disabled={disabled}
         data-testid="bulk-delete-button"
       >
         {t("addUsers.delete")}
