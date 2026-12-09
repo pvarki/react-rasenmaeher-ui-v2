@@ -5,7 +5,7 @@ vi.mock("@/config/themes", () => ({
   setThemeConfig: () => {},
 }));
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => true },
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => "ios" },
 }));
 vi.mock("@opendefence/native", () => ({}));
 
