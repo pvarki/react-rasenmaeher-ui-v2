@@ -68,9 +68,9 @@ pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: S
             }
             // A TPM key URI has the PIN. A security key asks the user for it.
             AuthenticationScheme::ClientCertificatePinRequested => {
-                let pin = (deployment() && keys::piv_slot(&key_reference).is_some())
-                    .then(|| piv::try_with(|card| card.checked_pin()).ok())
-                    .flatten();
+                let pin = keys::piv_slot(&key_reference)
+                    .filter(|_| deployment())
+                    .and_then(|slot| piv::try_with(|card| card.checked_pin(&slot)).ok());
                 match pin {
                     Some(pin) => answer(
                         request,
