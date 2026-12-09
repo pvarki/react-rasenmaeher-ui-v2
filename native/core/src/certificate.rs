@@ -61,20 +61,22 @@ pub enum KeyProtection {
     Software,
 }
 
-/// Key choices in order of preference. RSA-4096 comes before P-384, and P-384
-/// before RSA-2048. For each algorithm, a security chip comes before a TEE.
+/// Key choices in order of preference. P-384 comes before RSA-4096, and RSA-4096
+/// before RSA-2048: a security key or a TPM signs much faster with P-384, and each
+/// new TLS connection needs a signature. For each algorithm, a security chip comes
+/// before a TEE.
 /// Any hardware key comes before a software key: deployments are short-lived,
 /// so a hardware RSA-2048 key is stronger in practice than an exportable one.
 /// RSA-2048 is never a software key.
 pub const KEY_PREFERENCE: [(KeyAlgorithm, KeyProtection); 8] = [
-    (KeyAlgorithm::Rsa4096, KeyProtection::SecureElement),
-    (KeyAlgorithm::Rsa4096, KeyProtection::Tee),
     (KeyAlgorithm::EcdsaP384, KeyProtection::SecureElement),
     (KeyAlgorithm::EcdsaP384, KeyProtection::Tee),
+    (KeyAlgorithm::Rsa4096, KeyProtection::SecureElement),
+    (KeyAlgorithm::Rsa4096, KeyProtection::Tee),
     (KeyAlgorithm::Rsa2048, KeyProtection::SecureElement),
     (KeyAlgorithm::Rsa2048, KeyProtection::Tee),
-    (KeyAlgorithm::Rsa4096, KeyProtection::Software),
     (KeyAlgorithm::EcdsaP384, KeyProtection::Software),
+    (KeyAlgorithm::Rsa4096, KeyProtection::Software),
 ];
 
 #[derive(uniffi::Record)]
