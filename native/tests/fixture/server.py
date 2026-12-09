@@ -237,6 +237,9 @@ if __name__ == "__main__":
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(DATA / "server.pem", DATA / "server.key")
     tls.load_verify_locations(ROOT)
+    # The desktop app on macOS sends the leaf only, as the deployments expect.
+    tls.load_verify_locations(ISSUER)
+    tls.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
     tls.verify_mode = ssl.CERT_OPTIONAL
     server = ThreadingHTTPServer(("0.0.0.0", 8443), Handler)
     server.socket = tls.wrap_socket(server.socket, server_side=True)
