@@ -395,6 +395,11 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     if !verified, (error as? URLError)?.code != .cancelled { fail() }
   }
 
+  // Without this, the page stays blank when its process stops. Return to the deployment list.
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    if !closed { openDeployments() }
+  }
+
   // window.open() comes here without a policy check. Treat it like a link: deployment pages open here.
   func webView(
     _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
