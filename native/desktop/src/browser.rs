@@ -260,13 +260,24 @@ pub fn open(
     }));
     // A removed security key ends the session: forget the PIN, delete the web
     // session of the deployment and close its windows.
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     if let Some(slot) = crate::keys::piv_slot(&key_reference) {
         let (app, flow) = (app.clone(), flow.clone());
         std::thread::spawn(move || {
+            // On macOS the app signs on the card in this process, and a check
+            // missed the card one time while the card was in use.
+            let limit = if cfg!(target_os = "macos") { 2 } else { 1 };
+            let mut missed = 0;
             while flow.lock().is_ok_and(|flow| !flow.closed) {
-                if !crate::piv::present(&slot) {
+                missed = if crate::piv::present(&slot) {
+                    0
+                } else {
+                    missed + 1
+                };
+                if missed == limit {
                     crate::piv::forget();
+                    // shortcut: on macOS the web session stays in the data store, clear it when the server sessions outlive the TLS connection.
+                    #[cfg(target_os = "linux")]
                     for (label, window) in app.webview_windows() {
                         if label == WINDOW || label.starts_with(POPUP) {
                             let _ = window.with_webview(|webview| {
