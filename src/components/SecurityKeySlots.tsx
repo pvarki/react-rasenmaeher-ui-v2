@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, MonitorDown, Trash2 } from "lucide-react";
 import {
   DeviceIdentity,
   type SecurityKey,
@@ -19,6 +19,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Label } from "@/components/ui/label";
 import { adoptSecurityKey } from "@/lib/enrollment";
 
@@ -119,18 +124,26 @@ export function SecurityKeySlots({
               </p>
             </div>
             {!slot.inUse && slot.callsign && (
-              <Button
-                variant="outline"
-                size="sm"
-                data-testid="security-key-adopt"
-                disabled={busy}
-                onClick={() => {
-                  setAddress("");
-                  setAdopting(slot);
-                }}
-              >
-                {t("native.securityKey.adopt")}
-              </Button>
+              <Tooltip delayDuration={700}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("native.securityKey.adopt")}
+                    data-testid="security-key-adopt"
+                    disabled={busy}
+                    onClick={() => {
+                      setAddress("");
+                      setAdopting(slot);
+                    }}
+                  >
+                    <MonitorDown className="size-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {t("native.securityKey.adoptHelp")}
+                </TooltipContent>
+              </Tooltip>
             )}
             {!slot.inUse && (
               <Button
