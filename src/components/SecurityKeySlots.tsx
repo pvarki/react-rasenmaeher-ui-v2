@@ -123,42 +123,44 @@ export function SecurityKeySlots({
                   : (slot.issuer ?? t("native.securityKey.noCertificate"))}
               </p>
             </div>
-            {!slot.inUse && slot.callsign && (
-              <Tooltip delayDuration={700}>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("native.securityKey.adopt")}
-                    data-testid="security-key-adopt"
-                    disabled={busy}
-                    onClick={() => {
-                      setAddress("");
-                      setAdopting(slot);
-                    }}
-                  >
-                    <MonitorDown className="size-5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t("native.securityKey.adoptHelp")}
-                </TooltipContent>
-              </Tooltip>
-            )}
-            {!slot.inUse && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("native.securityKey.delete", {
-                  slot: slot.slot,
-                })}
-                data-testid="security-key-delete"
-                disabled={busy}
-                onClick={() => setClearing(slot)}
-              >
-                <Trash2 className="size-5" />
-              </Button>
-            )}
+            <div className="flex shrink-0 items-center gap-1">
+              {!slot.inUse && slot.callsign && (
+                <Tooltip delayDuration={700}>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("native.securityKey.adopt")}
+                      data-testid="security-key-adopt"
+                      disabled={busy}
+                      onClick={() => {
+                        setAddress("");
+                        setAdopting(slot);
+                      }}
+                    >
+                      <MonitorDown className="size-5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t("native.securityKey.adoptHelp")}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {!slot.inUse && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("native.securityKey.delete", {
+                    slot: slot.slot,
+                  })}
+                  data-testid="security-key-delete"
+                  disabled={busy}
+                  onClick={() => setClearing(slot)}
+                >
+                  <Trash2 className="size-5" />
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
