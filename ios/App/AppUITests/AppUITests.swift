@@ -134,6 +134,9 @@ final class AppUITests: XCTestCase {
     field.typeText(callsign)
     hideKeyboard()
     web.buttons["Continue"].tap()
+    // Without hardware key storage (as on a simulator), the app asks to use a software key.
+    let softwareKey = web.buttons["Continue with a software key"]
+    if softwareKey.waitForExistence(timeout: 5) { softwareKey.tap() }
     // The test server approves by itself. A real deployment needs an admin: print the code for the approver.
     if !row(callsign).waitForExistence(timeout: 8),
       web.buttons["Details"].exists
