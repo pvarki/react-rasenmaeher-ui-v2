@@ -65,16 +65,6 @@ export function applyThemeVariables() {
   });
 }
 
-let runtimeLocalization: Record<string, unknown> = {};
-
-export function setRuntimeLocalization(localization: Record<string, unknown>) {
-  runtimeLocalization = localization;
-}
-
-export function getRuntimeLocalization() {
-  return runtimeLocalization;
-}
-
 export const themes: Record<string, typeof THEME_CONFIG> = {
   default: THEME_CONFIG,
 };
