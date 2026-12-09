@@ -102,8 +102,8 @@ different:
 
 - The app makes the private key in the Secure Enclave. The key is a P-384
   key, because the Secure Enclave makes no RSA key. The app reports the key as
-  "secureEnclave". A Mac without a Secure Enclave gets no key, and the
-  enrollment fails.
+  "secureEnclave". A Mac without a Secure Enclave and without a security key
+  gets no key, and the enrollment fails.
 - The app adds nothing to a keychain. The Secure Enclave gives each key as a
   blob that only this Mac can use. The app keeps the blob and the certificate
   in its state, and it gives the certificate to the deployment window itself.
@@ -130,6 +130,46 @@ Limits on macOS:
   app with a provisioning profile can keep the keys in the data protection
   keychain. The app has no such profile yet.
 - The app is not signed for distribution and not notarized.
+
+## Security keys on macOS
+
+A YubiKey with PIV can keep the key, as on Linux. The app uses the retired
+slots 82 to 95 only. The key order is the same as on Linux and Windows: P-384,
+then RSA-4096, then RSA-2048. The app does not use P-256 keys.
+
+- The YubiKey needs ykcs11 from the Yubico PIV Tool. Install it with this
+  command:
+
+  ```sh
+  brew install yubico-piv-tool
+  ```
+
+- The app looks for `libykcs11.dylib` in `/opt/homebrew/lib` and in
+  `/usr/local/lib`.
+- The app makes the key, signs the CSR and signs each TLS handshake through
+  ykcs11. The app asks for the PIN in a dialog of its own. It asks before it
+  opens the deployment window, and it keeps the PIN only while the card
+  session is open.
+- The smart card driver of macOS cannot sign with the retired slots. It
+  offers them for key management only. Thus the app adds nothing to a
+  keychain, and Safari and other browsers do not get the key. They use the
+  sign-in links.
+- The app gives WKWebView a key object of its own, which sends each signature
+  request to the YubiKey. The Security framework does the hashing and the
+  padding.
+- "Use on this device" adopts a slot that another computer enrolled, as on
+  Linux. Removing such a deployment leaves the key on the security key.
+- When the user removes the security key, the app closes the deployment
+  windows.
+
+Limits of security keys on macOS:
+
+- The key object uses `SecKeyCreate`, which is in a private header of the
+  Security framework. The unit tests of `mac/cardkey.rs` fail when a new macOS
+  changes it. A signed app with a provisioning profile can use a
+  CryptoTokenKit extension instead.
+- Homebrew libraries belong to the user, not to the system. A signed app must
+  bundle ykcs11.
 
 ## Linux
 
