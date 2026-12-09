@@ -37,7 +37,7 @@ function AddUsersPage() {
     bulkMode,
     bulkDeleteOpen,
     setBulkDeleteOpen,
-    bulkBusy,
+    bulkDeleting,
     walkthroughOpen,
     setWalkthroughOpen,
     inviteCodes,
@@ -101,7 +101,6 @@ function AddUsersPage() {
           onEnable={handleBulkEnable}
           onDisable={handleBulkDisable}
           onDelete={() => setBulkDeleteOpen(true)}
-          disabled={bulkBusy}
         />
       )}
 
@@ -113,7 +112,7 @@ function AddUsersPage() {
           count: selectedCodes.length,
         })}
         onConfirm={handleBulkDelete}
-        isLoading={bulkBusy}
+        isLoading={bulkDeleting}
         isDangerous
       />
 

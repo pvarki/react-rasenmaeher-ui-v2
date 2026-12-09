@@ -8,14 +8,8 @@ import {
   deleteInviteCode,
   useDeleteInviteCode,
 } from "@/hooks/api/inviteCode/useDeleteInviteCode";
-import {
-  deactivateInviteCode,
-  useDeactivateInviteCode,
-} from "@/hooks/api/inviteCode/useDeactivateInviteCode";
-import {
-  reactivateInviteCode,
-  useReactivateInviteCode,
-} from "@/hooks/api/inviteCode/useReactivateInviteCode";
+import { useDeactivateInviteCode } from "@/hooks/api/inviteCode/useDeactivateInviteCode";
+import { useReactivateInviteCode } from "@/hooks/api/inviteCode/useReactivateInviteCode";
 import { useUserType } from "@/hooks/auth/useUserType";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 
@@ -32,7 +26,7 @@ export function useInviteCodeManagement() {
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
 
   const {
@@ -158,25 +152,25 @@ export function useInviteCodeManagement() {
     setManageDialogOpen(true);
   };
 
-  const runBulk = async (
-    request: (code: string) => Promise<unknown>,
-    successKey: string,
-    errorKey: string,
-  ) => {
-    if (bulkBusy) return;
-    setBulkBusy(true);
+  const handleBulkDelete = async () => {
+    if (bulkDeleting) return;
+    setBulkDeleting(true);
     try {
-      // Plain request functions: the hook callbacks would toast per code.
+      // Plain request function: the hook callbacks would toast per code.
       for (const code of selectedCodes) {
-        await request(code);
+        await deleteInviteCode(code);
       }
-      toast.success(t(successKey, { count: selectedCodes.length }));
+      toast.success(
+        t("addUsers.messages.codesDeleted", { count: selectedCodes.length }),
+      );
       setSelectedCodes([]);
       setBulkMode(false);
     } catch (error) {
-      toast.error(t(errorKey, { error: (error as Error).message }));
+      toast.error(
+        t("addUsers.messages.deleteError", { error: (error as Error).message }),
+      );
     } finally {
-      setBulkBusy(false);
+      setBulkDeleting(false);
       setBulkDeleteOpen(false);
       refetch();
     }
@@ -227,7 +221,7 @@ export function useInviteCodeManagement() {
     bulkMode,
     bulkDeleteOpen,
     setBulkDeleteOpen,
-    bulkBusy,
+    bulkDeleting,
     walkthroughOpen,
     setWalkthroughOpen,
     // Data
