@@ -17,7 +17,7 @@ sections "macOS" and "Linux" give the differences on those systems.
 - The start script sends cross-origin HTTPS requests through the app. The
   deployment API sends no CORS headers.
 - The app makes the private key in the TPM with the Microsoft Platform
-  Crypto Provider. It tries RSA-4096, then P-384, then RSA-2048. A new TPM
+  Crypto Provider. It tries P-384, then RSA-4096, then RSA-2048. A new TPM
   key must sign a SHA-384 test message, because some TPMs make keys that they
   cannot use. The app reports a TPM key as "tee".
 - Without a usable TPM, the app makes the key in the Microsoft Software Key
@@ -104,7 +104,7 @@ The app has the same windows and the same sequence on Linux. These items are
 different:
 
 - The app makes the private key in the TPM through tpm2-pkcs11, in a token
-  of its own. It tries RSA-4096, then P-384, then RSA-2048, and each new key
+  of its own. It tries P-384, then RSA-4096, then RSA-2048, and each new key
   signs a SHA-384 test message, as on Windows. The app reports a TPM key as
   "tee". The token PIN is in `state/token.pin`, which only the user can read.
 - Without tpm2-pkcs11 or access to the TPM, the app makes a software P-384
