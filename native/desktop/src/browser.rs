@@ -297,152 +297,161 @@ pub fn open(
             }
         });
     }
-    *store
-        .browser
-        .0
-        .lock()
-        .map_err(|_| EnrollmentError::NativeFailure)? = Some(flow.clone());
+    // A failure from here on must close the window, the card check and the menu.
+    let shown = (|| -> Answer<()> {
+        *store
+            .browser
+            .0
+            .lock()
+            .map_err(|_| EnrollmentError::NativeFailure)? = Some(flow.clone());
 
-    let native = |_| PluginError::from(EnrollmentError::NativeFailure);
-    let main = app
-        .get_webview_window(MAIN_WINDOW)
-        .ok_or(EnrollmentError::NativeFailure)?;
-    let scale = main.scale_factor().map_err(native)?;
-    let size: LogicalSize<f64> = main.inner_size().map_err(native)?.to_logical(scale);
-    let position: LogicalPosition<f64> = main.outer_position().map_err(native)?.to_logical(scale);
-    let maximized = main.is_maximized().unwrap_or(false);
-    let back = MenuItem::with_id(
-        app,
-        DEPLOYMENTS_ITEM,
-        format!("← {}", bar_label.as_deref().unwrap_or("Deployments")),
-        true,
-        // Windows shows the accelerator text inside a menu bar item, and the
-        // accelerator does not work there. Alt and Enter reach the item.
-        cfg!(target_os = "macos").then_some("CmdOrCtrl+Shift+D"),
-    )
-    .map_err(native)?;
-    #[cfg(not(target_os = "macos"))]
-    let menu = Menu::with_items(app, &[&back]).map_err(native)?;
-    // macOS has one menu bar for the app. The item goes in a menu of its own
-    // after the default menus, which have the copy and paste commands.
-    #[cfg(target_os = "macos")]
-    {
-        let title = bar_label.as_deref().unwrap_or("Deployments");
-        let menu = Menu::default(app).map_err(native)?;
-        let deployments =
-            tauri::menu::Submenu::with_items(app, title, true, &[&back]).map_err(native)?;
-        menu.append(&deployments).map_err(native)?;
-        app.set_menu(menu).map_err(native)?;
-    }
-
-    let builder = WebviewWindowBuilder::new(
-        app,
-        WINDOW,
-        WebviewUrl::External(
-            "about:blank"
-                .parse()
-                .map_err(|_| EnrollmentError::NativeFailure)?,
-        ),
-    )
-    .title(title)
-    .inner_size(size.width, size.height)
-    .position(position.x, position.y)
-    .min_inner_size(800.0, 600.0)
-    .maximized(maximized)
-    .visible(false);
-    #[cfg(not(target_os = "macos"))]
-    let builder = builder
-        .menu(menu)
-        .on_menu_event({
-            let (app, flow) = (app.clone(), flow.clone());
-            move |_, event| {
-                if event.id() == DEPLOYMENTS_ITEM {
-                    shut(&app, &flow, Some("deployments"), closed());
-                }
-            }
-        })
-        .data_directory(data_directory(store, &deployment.id));
-    #[cfg(target_os = "macos")]
-    let builder = builder
-        .profile_identifier(data_store(&deployment.id)?)
-        .user_agent(USER_AGENT);
-    let window = builder
-        .on_navigation({
-            let (app, flow) = (app.clone(), flow.clone());
-            move |url| navigation(&app, &flow, url)
-        })
-        .on_new_window({
-            let (app, flow) = (app.clone(), flow.clone());
-            move |url, features| new_window(&app, &flow, url, features)
-        })
-        .on_page_load({
-            let (app, flow) = (app.clone(), flow.clone());
-            move |window, payload| {
-                if payload.event() == PageLoadEvent::Finished {
-                    page_loaded(&app, &flow, &window, payload.url().clone());
-                }
-            }
-        })
-        .build()
-        .map_err(native)?;
-    crate::caption::paint(&window, deployment.color);
-
-    window.on_window_event({
-        let (app, flow) = (app.clone(), flow.clone());
-        move |event| {
-            if let WindowEvent::Destroyed = event {
-                destroyed(&app, &flow);
-            }
-        }
-    });
-    window
-        .with_webview({
-            let origin = deployment.origin.clone();
-            move |webview| {
-                // Without the handler, WebView2 asks the user to pick a certificate.
-                #[cfg(windows)]
-                let _ = unsafe { select_certificate(&webview, leaf, origin) };
-                // SAFETY: the web view of the new window is live.
-                #[cfg(target_os = "macos")]
-                let _ = unsafe {
-                    crate::webview::attach(webview.inner(), origin, &leaf, &key_reference)
-                };
-                #[cfg(target_os = "linux")]
-                crate::webview::attach(&webview.inner(), origin, leaf, key_reference);
-            }
-        })
-        .map_err(native)?;
-    // This browser always has the certificate, so the deployment must not show its
-    // sign-in handoff page here.
-    #[cfg(unix)]
-    {
-        let (set, done) = mpsc::channel();
-        window
-            .with_webview(move |webview| {
-                // SAFETY: the web view of the new window is live.
-                #[cfg(target_os = "macos")]
-                unsafe {
-                    crate::webview::skip_handoff(webview.inner(), &domain, set)
-                };
-                #[cfg(target_os = "linux")]
-                crate::webview::skip_handoff(&webview.inner(), &domain, set);
-            })
-            .map_err(native)?;
-        // The first page can be a sign-in page, so the cookie must be there first.
-        let _ = done.recv_timeout(Duration::from_secs(5));
-    }
-    #[cfg(windows)]
-    window
-        .set_cookie(
-            Cookie::build(("od_skip_handoff", "1"))
-                .domain(domain)
-                .path("/")
-                .secure(true)
-                .same_site(SameSite::Lax)
-                .build(),
+        let native = |_| PluginError::from(EnrollmentError::NativeFailure);
+        let main = app
+            .get_webview_window(MAIN_WINDOW)
+            .ok_or(EnrollmentError::NativeFailure)?;
+        let scale = main.scale_factor().map_err(native)?;
+        let size: LogicalSize<f64> = main.inner_size().map_err(native)?.to_logical(scale);
+        let position: LogicalPosition<f64> =
+            main.outer_position().map_err(native)?.to_logical(scale);
+        let maximized = main.is_maximized().unwrap_or(false);
+        let back = MenuItem::with_id(
+            app,
+            DEPLOYMENTS_ITEM,
+            format!("← {}", bar_label.as_deref().unwrap_or("Deployments")),
+            true,
+            // Windows shows the accelerator text inside a menu bar item, and the
+            // accelerator does not work there. Alt and Enter reach the item.
+            cfg!(target_os = "macos").then_some("CmdOrCtrl+Shift+D"),
         )
         .map_err(native)?;
-    window.navigate(first).map_err(native)?;
+        #[cfg(not(target_os = "macos"))]
+        let menu = Menu::with_items(app, &[&back]).map_err(native)?;
+        // macOS has one menu bar for the app. The item goes in a menu of its own
+        // after the default menus, which have the copy and paste commands.
+        #[cfg(target_os = "macos")]
+        {
+            let title = bar_label.as_deref().unwrap_or("Deployments");
+            let menu = Menu::default(app).map_err(native)?;
+            let deployments =
+                tauri::menu::Submenu::with_items(app, title, true, &[&back]).map_err(native)?;
+            menu.append(&deployments).map_err(native)?;
+            app.set_menu(menu).map_err(native)?;
+        }
+
+        let builder = WebviewWindowBuilder::new(
+            app,
+            WINDOW,
+            WebviewUrl::External(
+                "about:blank"
+                    .parse()
+                    .map_err(|_| EnrollmentError::NativeFailure)?,
+            ),
+        )
+        .title(title)
+        .inner_size(size.width, size.height)
+        .position(position.x, position.y)
+        .min_inner_size(800.0, 600.0)
+        .maximized(maximized)
+        .visible(false);
+        #[cfg(not(target_os = "macos"))]
+        let builder = builder
+            .menu(menu)
+            .on_menu_event({
+                let (app, flow) = (app.clone(), flow.clone());
+                move |_, event| {
+                    if event.id() == DEPLOYMENTS_ITEM {
+                        shut(&app, &flow, Some("deployments"), closed());
+                    }
+                }
+            })
+            .data_directory(data_directory(store, &deployment.id));
+        #[cfg(target_os = "macos")]
+        let builder = builder
+            .profile_identifier(data_store(&deployment.id)?)
+            .user_agent(USER_AGENT);
+        let window = builder
+            .on_navigation({
+                let (app, flow) = (app.clone(), flow.clone());
+                move |url| navigation(&app, &flow, url)
+            })
+            .on_new_window({
+                let (app, flow) = (app.clone(), flow.clone());
+                move |url, features| new_window(&app, &flow, url, features)
+            })
+            .on_page_load({
+                let (app, flow) = (app.clone(), flow.clone());
+                move |window, payload| {
+                    if payload.event() == PageLoadEvent::Finished {
+                        page_loaded(&app, &flow, &window, payload.url().clone());
+                    }
+                }
+            })
+            .build()
+            .map_err(native)?;
+        crate::caption::paint(&window, deployment.color);
+
+        window.on_window_event({
+            let (app, flow) = (app.clone(), flow.clone());
+            move |event| {
+                if let WindowEvent::Destroyed = event {
+                    destroyed(&app, &flow);
+                }
+            }
+        });
+        window
+            .with_webview({
+                let origin = deployment.origin.clone();
+                move |webview| {
+                    // Without the handler, WebView2 asks the user to pick a certificate.
+                    #[cfg(windows)]
+                    let _ = unsafe { select_certificate(&webview, leaf, origin) };
+                    // SAFETY: the web view of the new window is live.
+                    #[cfg(target_os = "macos")]
+                    let _ = unsafe {
+                        crate::webview::attach(webview.inner(), origin, &leaf, &key_reference)
+                    };
+                    #[cfg(target_os = "linux")]
+                    crate::webview::attach(&webview.inner(), origin, leaf, key_reference);
+                }
+            })
+            .map_err(native)?;
+        // This browser always has the certificate, so the deployment must not show its
+        // sign-in handoff page here.
+        #[cfg(unix)]
+        {
+            let (set, done) = mpsc::channel();
+            window
+                .with_webview(move |webview| {
+                    // SAFETY: the web view of the new window is live.
+                    #[cfg(target_os = "macos")]
+                    unsafe {
+                        crate::webview::skip_handoff(webview.inner(), &domain, set)
+                    };
+                    #[cfg(target_os = "linux")]
+                    crate::webview::skip_handoff(&webview.inner(), &domain, set);
+                })
+                .map_err(native)?;
+            // The first page can be a sign-in page, so the cookie must be there first.
+            let _ = done.recv_timeout(Duration::from_secs(5));
+        }
+        #[cfg(windows)]
+        window
+            .set_cookie(
+                Cookie::build(("od_skip_handoff", "1"))
+                    .domain(domain)
+                    .path("/")
+                    .secure(true)
+                    .same_site(SameSite::Lax)
+                    .build(),
+            )
+            .map_err(native)?;
+        window.navigate(first).map_err(native)?;
+        Ok(())
+    })();
+    if let Err(error) = shown {
+        shut(app, &flow, None, closed());
+        return Err(error);
+    }
 
     match answer.recv_timeout(Duration::from_secs(120)) {
         Ok(answer) => answer,
