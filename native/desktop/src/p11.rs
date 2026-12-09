@@ -202,16 +202,14 @@ pub fn public_key(session: &Session, id: &[u8]) -> Result<Vec<u8>, EnrollmentErr
     }
 }
 
-/// Sign with SHA-384. Return an ASN.1 DER ECDSA signature or an RSA PKCS#1
-/// v1.5 signature.
-pub fn sign(session: &Session, id: &[u8], message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+/// The private key with this id, and whether it is an RSA key.
+fn private_key(session: &Session, id: &[u8]) -> Result<(ObjectHandle, bool), EnrollmentError> {
     let key = find(
         session,
         ObjectClass::PRIVATE_KEY,
         Attribute::Id(id.to_vec()),
     )
     .ok_or(EnrollmentError::KeyUnavailable)?;
-    let digest = ring::digest::digest(&ring::digest::SHA384, message);
     let rsa = session
         .get_attributes(key, &[AttributeType::KeyType])
         .ok()
@@ -219,18 +217,31 @@ pub fn sign(session: &Session, id: &[u8], message: &[u8]) -> Result<Vec<u8>, Enr
         .is_some_and(
             |attribute| matches!(attribute, Attribute::KeyType(kind) if kind == KeyType::RSA),
         );
+    Ok((key, rsa))
+}
+
+/// An ASN.1 DER ECDSA signature of a digest.
+fn ecdsa(session: &Session, key: ObjectHandle, digest: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+    let signature = session
+        .sign(&Mechanism::Ecdsa, key, digest)
+        .map_err(|_| EnrollmentError::KeyUnavailable)?;
+    // PKCS#11 returns r || s.
+    let (r, s) = signature.split_at(signature.len() / 2);
+    Ok(der(0x30, &[der_integer(r), der_integer(s)].concat()))
+}
+
+/// Sign with SHA-384. Return an ASN.1 DER ECDSA signature or an RSA PKCS#1
+/// v1.5 signature.
+pub fn sign(session: &Session, id: &[u8], message: &[u8]) -> Result<Vec<u8>, EnrollmentError> {
+    let (key, rsa) = private_key(session, id)?;
+    let digest = ring::digest::digest(&ring::digest::SHA384, message);
     if rsa {
         let info = [&SHA384_INFO[..], digest.as_ref()].concat();
         return session
             .sign(&Mechanism::RsaPkcs, key, &info)
             .map_err(|_| EnrollmentError::KeyUnavailable);
     }
-    let signature = session
-        .sign(&Mechanism::Ecdsa, key, digest.as_ref())
-        .map_err(|_| EnrollmentError::KeyUnavailable)?;
-    // PKCS#11 returns r || s.
-    let (r, s) = signature.split_at(signature.len() / 2);
-    Ok(der(0x30, &[der_integer(r), der_integer(s)].concat()))
+    ecdsa(session, key, digest.as_ref())
 }
 
 /// The `id` attribute of a PKCS#11 URI.
