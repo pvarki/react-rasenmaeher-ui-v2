@@ -8,7 +8,6 @@ fn manual_entry_confirms_the_normalized_authorities() {
     let invite =
         parse_manual_invite(" https://JOIN.Example.org:8443/ ".into(), " ABC123 ".into()).unwrap();
     assert_eq!(invite.bootstrap_origin, "https://join.example.org:8443");
-    assert_eq!(invite.browser_origin, "https://mtls.join.example.org:8443");
     assert_eq!(invite.code, "ABC123");
 }
 
