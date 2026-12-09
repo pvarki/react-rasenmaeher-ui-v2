@@ -13,6 +13,13 @@ fn manual_entry_confirms_the_normalized_authorities() {
 }
 
 #[test]
+fn manual_entry_adds_a_missing_https_scheme_only() {
+    let invite = parse_manual_invite(" join.example.org ".into(), "ABC".into()).unwrap();
+    assert_eq!(invite.bootstrap_origin, "https://join.example.org");
+    assert!(parse_manual_invite("http://join.example.org".into(), "ABC".into()).is_err());
+}
+
+#[test]
 fn printed_invites_allow_the_guides_option_and_preserve_the_code() {
     let invite =
         parse_invite_link("https://join.example.org/login?code=AbC%2B123&guides=off".into())
