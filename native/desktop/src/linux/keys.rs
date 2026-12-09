@@ -48,7 +48,7 @@ pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
         // The URI carries the PIN that the card took, as the TPM URI does: each new
         // connection logs the PIN out of the card, and WebSockets cannot ask for it.
         // Opening the card also adds ykcs11 to p11-kit for the WebKit network process.
-        let pin = piv::try_with(|card| card.checked_pin())?;
+        let pin = piv::try_with(|card| card.checked_pin(&slot))?;
         let pin: String = pin
             .bytes()
             .map(|byte| match byte {
@@ -70,7 +70,7 @@ pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
 /// window opens. The TLS handshake then does not wait for the user.
 pub fn unlock(reference: &str) -> Result<(), EnrollmentError> {
     match piv_slot(reference) {
-        Some(_) => piv::with(|card| card.checked_pin()).map(drop),
+        Some(slot) => piv::with(|card| card.checked_pin(&slot)).map(drop),
         None => Ok(()),
     }
 }
