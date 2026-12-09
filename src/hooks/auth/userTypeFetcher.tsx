@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { UserTypeContext } from "./userTypeContext";
+import { NO_LOGIN_PATHS } from "@/lib/authPaths";
 import { useNavigate } from "@tanstack/react-router";
 
 interface AuthResponse {
@@ -53,13 +54,7 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
           setIsLoading(false);
           setUserType(null);
           setIsValidUser(false);
-          // Only redirect if not already on login or auth pages
-          const currentPath = window.location.pathname;
-          if (
-            !currentPath.startsWith("/login") &&
-            !currentPath.startsWith("/waiting-room") &&
-            !currentPath.startsWith("/mtls-install")
-          ) {
+          if (!NO_LOGIN_PATHS.includes(window.location.pathname)) {
             navigate({ to: "/login" });
           }
           return;
@@ -101,12 +96,7 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
             setIsLoading(false);
             setUserType(null);
             setIsValidUser(false);
-            const currentPath = window.location.pathname;
-            if (
-              !currentPath.startsWith("/login") &&
-              !currentPath.startsWith("/waiting-room") &&
-              !currentPath.startsWith("/mtls-install")
-            ) {
+            if (!NO_LOGIN_PATHS.includes(window.location.pathname)) {
               navigate({ to: "/login" });
             }
           }
@@ -123,12 +113,7 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
         setIsLoading(false);
         setUserType(null);
         setIsValidUser(false);
-        const currentPath = window.location.pathname;
-        if (
-          !currentPath.startsWith("/login") &&
-          !currentPath.startsWith("/waiting-room") &&
-          !currentPath.startsWith("/mtls-install")
-        ) {
+        if (!NO_LOGIN_PATHS.includes(window.location.pathname)) {
           navigate({ to: "/login" });
         }
       }

@@ -17,6 +17,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsTablet } from "@/hooks/use-tablet";
+import { NO_LOGIN_PATHS } from "@/lib/authPaths";
 
 export const Route = createRootRoute({
   component: RootLayoutWrapper,
@@ -81,12 +82,9 @@ function RootLayout() {
     }
   }, [location.pathname, isMobile, isTablet]);
 
+  // /approve-user has no app frame, but it needs an admin login.
   const isAuthPage =
-    location.pathname === "/login" ||
-    location.pathname === "/waiting-room" ||
-    location.pathname === "/mtls-install" ||
-    location.pathname === "/callsign-setup" ||
-    location.pathname === "/error" ||
+    NO_LOGIN_PATHS.includes(location.pathname) ||
     location.pathname === "/approve-user";
 
   const isProductPage = location.pathname.startsWith("/product/");
