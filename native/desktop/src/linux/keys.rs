@@ -42,12 +42,13 @@ pub fn piv_slot(reference: &str) -> Option<piv::Slot> {
     piv::Slot::parse(reference.strip_prefix(PIV)?)
 }
 
+/// The GTK thread calls this in the TLS handshake, so it does not wait for the card.
 pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
     if let Some(slot) = piv_slot(reference) {
         // The URI carries the PIN that the card took, as the TPM URI does: each new
         // connection logs the PIN out of the card, and WebSockets cannot ask for it.
         // Opening the card also adds ykcs11 to p11-kit for the WebKit network process.
-        let pin = piv::with(|card| card.checked_pin())?;
+        let pin = piv::try_with(|card| card.checked_pin())?;
         let pin: String = pin
             .bytes()
             .map(|byte| match byte {
@@ -63,6 +64,15 @@ pub fn open(reference: &str) -> Result<Key, EnrollmentError> {
     decode(reference, SOFTWARE)
         .map(Key::Pkcs8)
         .ok_or(EnrollmentError::KeyUnavailable)
+}
+
+/// Ask for the PIN of a key on a security key now, before the deployment
+/// window opens. The TLS handshake then does not wait for the user.
+pub fn unlock(reference: &str) -> Result<(), EnrollmentError> {
+    match piv_slot(reference) {
+        Some(_) => piv::with(|card| card.checked_pin()).map(drop),
+        None => Ok(()),
+    }
 }
 
 fn software(pkcs8: &[u8]) -> Result<EcdsaKeyPair, EnrollmentError> {

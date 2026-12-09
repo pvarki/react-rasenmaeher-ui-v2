@@ -13,7 +13,7 @@
 //! reads that key itself when the SO logs in with the PIN. Signatures need the
 //! PIN. The app asks for it, and keeps it only while the card session is open.
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use cryptoki::{
     context::Pkcs11,
@@ -137,7 +137,22 @@ pub struct Card {
 pub fn with<T>(
     work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
 ) -> Result<T, EnrollmentError> {
-    let mut open = OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?;
+    run(OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?, work)
+}
+
+/// Run work with the card, or fail if other work holds it. The GTK thread
+/// must not wait for the card: the work there can wait for a GTK dialog.
+#[cfg(target_os = "linux")]
+pub fn try_with<T>(
+    work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
+) -> Result<T, EnrollmentError> {
+    run(OPEN.try_lock().map_err(|_| EnrollmentError::KeyUnavailable)?, work)
+}
+
+fn run<T>(
+    mut open: MutexGuard<Option<Card>>,
+    work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
+) -> Result<T, EnrollmentError> {
     if open.is_none() {
         *open = Some(Card::open()?);
     }
