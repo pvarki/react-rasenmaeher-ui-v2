@@ -73,3 +73,6 @@ __blobstorage__/
 
 # Cargo build output of every Rust package
 target/
+
+# TanStack router plugin temp files
+.tanstack/
