@@ -263,7 +263,19 @@ impl Card {
                 ])
                 .map(|_| ())
                 .map_err(|_| EnrollmentError::KeyUnavailable)
-        })
+        })?;
+        self.slots_changed();
+        Ok(())
+    }
+
+    /// Make Windows read the slots again. The minidriver then shows the
+    /// certificate of a new slot and drops a cleared slot. A failure leaves the
+    /// slot as it is: the app then finds no key for the certificate.
+    fn slots_changed(&self) {
+        #[cfg(windows)]
+        if crate::chuid::renew(&self.serial, self.pin.as_deref()).is_err() {
+            eprintln!("The app could not write a new CHUID to the security key.");
+        }
     }
 
     fn login(&mut self, kind: UserType, pin: &str) -> Result<(), EnrollmentError> {
@@ -381,7 +393,9 @@ impl Card {
                 .map_err(|_| EnrollmentError::KeyUnavailable)?;
             // Key generation also writes a certificate.
             destroy(session, ObjectClass::CERTIFICATE, id)
-        })
+        })?;
+        self.slots_changed();
+        Ok(())
     }
 }
 
