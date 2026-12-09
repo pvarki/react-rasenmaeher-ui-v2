@@ -293,7 +293,6 @@
       "deleteError": "Kunde inte ta bort kod: {{error}}",
       "deactivateError": "Kunde inte inaktivera kod: {{error}}",
       "activateError": "Kunde inte aktivera kod: {{error}}",
-      "forbiddenError": "403 Förbjudet: Adminbehörighet krävs",
       "noCallsignError": "Ingen anropssignal hittades. Logga in."
     }
   },

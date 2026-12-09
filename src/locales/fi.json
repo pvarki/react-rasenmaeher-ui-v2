@@ -293,7 +293,6 @@
       "deleteError": "Kutsukoodin poisto epäonnistui: {{error}}",
       "deactivateError": "Koodin käytöstä poisto epäonnistui: {{error}}",
       "activateError": "Koodin käyttöönotto epäonnistui: {{error}}",
-      "forbiddenError": "403 Kielletty: Ylläpito-oikeudet vaaditaan",
       "noCallsignError": "Kutsutunnusta ei löytynyt. Kirjaudu sisään."
     }
   },

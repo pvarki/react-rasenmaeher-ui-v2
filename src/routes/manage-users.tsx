@@ -87,13 +87,6 @@ function ManageUsersPage() {
     }
   }, [userTypeLoading, callsign, autoOpen]);
 
-  useEffect(() => {
-    if (!userTypeLoading && userType !== "admin") {
-      toast.error(t("manageUsers.forbidden"));
-      navigate({ to: "/" });
-    }
-  }, [userType, userTypeLoading, navigate, t]);
-
   const handleAdministratorsOpen = (open: boolean) => {
     setAdministratorsOpen(open);
     if (open) setFightersOpen(false);
