@@ -11,7 +11,7 @@ use crate::{
     EnrollmentError, KeyAlgorithm, KeyProvider, KeySecurity, StateStorage,
     certificate::{
         DeviceKey, certificates, create_csr, leaf_key, not_after_millis, strongest_key,
-        trusted_root, validate_identity_der,
+        trusted_root, validate_identity,
     },
 };
 
@@ -288,7 +288,7 @@ impl Record {
     }
 
     fn validate(&self, chain: &[CertificateDer<'_>]) -> Result<Vec<Vec<u8>>, EnrollmentError> {
-        validate_identity_der(
+        validate_identity(
             chain,
             &CertificateDer::from(self.root.as_slice()),
             &self.common_name,
