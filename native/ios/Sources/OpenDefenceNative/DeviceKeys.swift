@@ -68,6 +68,25 @@ final class DeviceKeys: KeyProvider {
     }
   }
 
+  /// The references of all saved private keys that start with the prefix.
+  static func references(prefix: String) throws -> [String] {
+    let lookup: [String: Any] = [
+      kSecClass as String: kSecClassKey,
+      kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+      kSecMatchLimit as String: kSecMatchLimitAll,
+      kSecReturnAttributes as String: true,
+    ]
+    var items: CFTypeRef?
+    let status = SecItemCopyMatching(lookup as CFDictionary, &items)
+    if status == errSecItemNotFound { return [] }
+    guard status == errSecSuccess, let items = items as? [[String: Any]] else {
+      throw EnrollmentError.KeyUnavailable
+    }
+    return items.compactMap { item in
+      (item[kSecAttrApplicationTag as String] as? Data).map { String(decoding: $0, as: UTF8.self) }
+    }.filter { $0.hasPrefix(prefix) }
+  }
+
   private var query: [String: Any] {
     [
       kSecClass as String: kSecClassKey,
