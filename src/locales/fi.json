@@ -244,6 +244,7 @@
     "enable": "Ota käyttöön",
     "disable": "Poista käytöstä",
     "delete": "Poista",
+    "bulkDeleteConfirm": "Olet poistamassa {{count}} kutsukoodia. Tätä ei voi perua. Jatketaanko?",
     "filterPlaceholder": "Suodata kutsukoodeja",
     "active": "aktiivinen",
     "inactive": "ei aktiivinen",

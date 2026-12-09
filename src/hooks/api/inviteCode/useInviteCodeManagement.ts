@@ -4,7 +4,10 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useInviteCodeList } from "@/hooks/api/inviteCode/useInviteCodeList";
 import { useCreateInviteCode } from "@/hooks/api/inviteCode/useCreateInviteCode";
-import { useDeleteInviteCode } from "@/hooks/api/inviteCode/useDeleteInviteCode";
+import {
+  deleteInviteCode,
+  useDeleteInviteCode,
+} from "@/hooks/api/inviteCode/useDeleteInviteCode";
 import { useDeactivateInviteCode } from "@/hooks/api/inviteCode/useDeactivateInviteCode";
 import { useReactivateInviteCode } from "@/hooks/api/inviteCode/useReactivateInviteCode";
 import { useUserType } from "@/hooks/auth/useUserType";
@@ -22,6 +25,8 @@ export function useInviteCodeManagement() {
   const [manageDialogOpen, setManageDialogOpen] = useState(false);
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [bulkMode, setBulkMode] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
 
   const {
@@ -155,15 +160,27 @@ export function useInviteCodeManagement() {
   };
 
   const handleBulkDelete = async () => {
-    for (const code of selectedCodes) {
-      await deleteInviteCodeMutation.mutateAsync(code);
+    if (bulkDeleting) return;
+    setBulkDeleting(true);
+    try {
+      // Plain request function: the hook callbacks would toast per code.
+      for (const code of selectedCodes) {
+        await deleteInviteCode(code);
+      }
+      toast.success(
+        t("addUsers.messages.codesDeleted", { count: selectedCodes.length }),
+      );
+      setSelectedCodes([]);
+      setBulkMode(false);
+    } catch (error) {
+      toast.error(
+        t("addUsers.messages.deleteError", { error: (error as Error).message }),
+      );
+    } finally {
+      setBulkDeleting(false);
+      setBulkDeleteOpen(false);
+      refetch();
     }
-    toast.success(
-      t("addUsers.messages.codesDeleted", { count: selectedCodes.length }),
-    );
-    setSelectedCodes([]);
-    setBulkMode(false);
-    refetch();
   };
 
   const handleBulkDisable = async () => {
@@ -212,6 +229,9 @@ export function useInviteCodeManagement() {
     setManageDialogOpen,
     selectedCodes,
     bulkMode,
+    bulkDeleteOpen,
+    setBulkDeleteOpen,
+    bulkDeleting,
     walkthroughOpen,
     setWalkthroughOpen,
     // Data
