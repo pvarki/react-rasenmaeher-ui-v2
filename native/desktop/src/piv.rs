@@ -448,6 +448,24 @@ impl Card {
         self.clear(slot.id)
     }
 
+    /// Remove the key of a slot file that no saved key confirms, such as after an
+    /// aborted enrollment. A slot with a deployment certificate stays: another
+    /// deployment can have taken the slot since.
+    pub fn remove_unconfirmed(&mut self, slot: &Slot) -> Result<(), EnrollmentError> {
+        self.check(slot)?;
+        let enrolled = self.used().into_iter().any(|(id, certificate)| {
+            id == slot.id
+                && certificate
+                    .as_deref()
+                    .and_then(crate::certificate_names)
+                    .is_some()
+        });
+        if enrolled {
+            return Ok(());
+        }
+        self.clear(slot.id)
+    }
+
     /// Clear a retired slot. ykcs11 deletes only the certificate of a key, not
     /// the key, so the app writes a new key over it, and the old key is gone.
     pub fn clear(&mut self, id: u8) -> Result<(), EnrollmentError> {
