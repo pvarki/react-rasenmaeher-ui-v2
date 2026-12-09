@@ -242,18 +242,6 @@ impl SigningKey for DeviceSigner<'_> {
 }
 
 pub fn validate_identity(
-    pem: &[u8],
-    trust_pem: &[u8],
-    common_name: &str,
-    expected_spki: &[u8],
-    now: SystemTime,
-) -> Result<Vec<Vec<u8>>, EnrollmentError> {
-    let root = trusted_root(trust_pem)?;
-    let chain = certificates(pem)?;
-    validate_identity_der(&chain, &root, common_name, expected_spki, now)
-}
-
-pub(crate) fn validate_identity_der(
     chain: &[CertificateDer<'_>],
     root: &CertificateDer<'_>,
     common_name: &str,
