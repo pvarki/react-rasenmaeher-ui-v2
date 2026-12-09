@@ -380,6 +380,11 @@ impl Card {
         p11::public_key(&self.session, &[slot.id])
     }
 
+    /// Whether the slot still holds this key, given as an SPKI or a raw key.
+    pub fn holds(&self, slot: &Slot, key: &[u8]) -> Result<bool, EnrollmentError> {
+        Ok(enrollment_core::same_key(&self.public_key(slot)?, key))
+    }
+
     /// Log in as the user. The first login of a session asks for the PIN.
     fn unlock(&mut self) -> Result<(), EnrollmentError> {
         if !self.user {

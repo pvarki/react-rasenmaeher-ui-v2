@@ -213,11 +213,24 @@ impl Store {
         browser::close_for(app, self, id);
         use enrollment_core::StateStorage;
         let identity = self.identity(id)?;
+        // Not `credentials`: it fails before approval and after expiry.
+        let saved = identity.saved_key().ok().flatten();
         #[cfg(windows)]
-        if let Ok(credentials) = identity.credentials()
-            && let Some(leaf) = credentials.certificate_chain.first()
-        {
+        if let Some(leaf) = saved.as_ref().and_then(|saved| saved.leaf.as_deref()) {
             certstore::remove(leaf);
+        }
+        if let Some(saved) = &saved
+            && let Some(slot) = keys::piv_slot(&saved.key_reference)
+            && matches!(piv::with(|card| card.holds(&slot, &saved.spki)), Ok(false))
+        {
+            // Another key is in the slot now, such as after another computer
+            // cleared it. Without its slot file, the key provider keeps that key.
+            let file = self.directory.join(format!("{}.piv", Self::key_name(id)));
+            if let Err(error) = std::fs::remove_file(file)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(EnrollmentError::StorageUnavailable.into());
+            }
         }
         identity.remove()?;
         self.session(id)?.remove()?;
@@ -555,18 +568,18 @@ fn certificate_names(der: &[u8]) -> Option<(String, String)> {
     (subject != issuer && issuer != "Yubico PIV Attestation").then_some((subject, issuer))
 }
 
-/// The security key slots of the deployments on this device, as `serial:id`.
-fn security_key_slots_in_use(store: &Store) -> Result<Vec<piv::Slot>, EnrollmentError> {
-    Ok(store
-        .catalog
-        .current()?
-        .deployments
-        .iter()
-        .filter_map(|deployment| {
-            let credentials = store.identity(&deployment.id).ok()?.credentials().ok()?;
-            keys::piv_slot(&credentials.key_reference)
-        })
-        .collect())
+/// The security key slots of the deployments on this device, with the id of
+/// each deployment. A slot counts also before approval and after expiry.
+fn security_key_slots_in_use(store: &Store) -> Answer<Vec<(piv::Slot, String)>> {
+    let mut slots = Vec::new();
+    for deployment in store.catalog.current()?.deployments {
+        if let Some(saved) = store.identity(&deployment.id)?.saved_key()?
+            && let Some(slot) = keys::piv_slot(&saved.key_reference)
+        {
+            slots.push((slot, deployment.id));
+        }
+    }
+    Ok(slots)
 }
 
 /// The plugged-in security key and its retired slots in use. Each slot tells
@@ -585,17 +598,29 @@ async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> 
         }
         let in_use = security_key_slots_in_use(store)?;
         let (serial, used) = piv::with(|card| Ok((card.serial().to_owned(), card.used())))?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |time| time.as_millis());
         let slots: Vec<Value> = used
             .into_iter()
             .map(|(id, certificate)| {
-                let mut slot = json!({
-                    "slot": piv::slot_name(id),
-                    "inUse": in_use.iter().any(|used| used.serial == serial && used.id == id),
-                });
-                if let Some((callsign, issuer)) = certificate.as_deref().and_then(certificate_names)
+                let owner = in_use
+                    .iter()
+                    .find(|(used, _)| used.serial == serial && used.id == id)
+                    .map(|(_, deployment)| deployment);
+                let mut slot = json!({ "slot": piv::slot_name(id), "inUse": owner.is_some() });
+                if let Some(deployment) = owner {
+                    slot["deployment"] = json!(deployment);
+                }
+                if let Some(der) = certificate.as_deref()
+                    && let Some((callsign, issuer)) = certificate_names(der)
                 {
                     slot["callsign"] = json!(callsign);
                     slot["issuer"] = json!(issuer);
+                    slot["expired"] = json!(
+                        enrollment_core::not_after_millis(der)
+                            .is_some_and(|end| u128::from(end) < now)
+                    );
                 }
                 slot
             })
@@ -636,7 +661,7 @@ async fn adopt_security_key_slot(
                 serial: card.serial().to_owned(),
                 id: number,
             };
-            if in_use.contains(&slot) {
+            if in_use.iter().any(|(used, _)| *used == slot) {
                 return Err(EnrollmentError::KeyUnavailable);
             }
             let leaf = card
@@ -676,7 +701,7 @@ async fn clear_security_key_slot(
         piv::with(|card| {
             if in_use
                 .iter()
-                .any(|used| used.serial == card.serial() && used.id == id)
+                .any(|(used, _)| used.serial == card.serial() && used.id == id)
             {
                 return Err(EnrollmentError::KeyUnavailable);
             }
