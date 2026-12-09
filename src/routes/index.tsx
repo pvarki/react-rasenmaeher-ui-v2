@@ -4,7 +4,10 @@ import type React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useUserType } from "@/hooks/auth/useUserType";
-import { useGetProductDescriptions } from "@/hooks/api/useGetProductDescriptions";
+import {
+  type ProductDescription,
+  useGetProductDescriptions,
+} from "@/hooks/api/useGetProductDescriptions";
 import { MtlsInfoModal } from "@/components/MtlsInfoModal";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -13,7 +16,6 @@ import {
   ExitConfirmDialog,
   HomeGreeting,
   AdminToolsSection,
-  type Product,
 } from "@/components/home";
 
 export const Route = createFileRoute("/")({
@@ -55,7 +57,7 @@ function HomePage() {
     navigate({ to: "/login" });
   }
 
-  const handleProductClick = (product: Product) => {
+  const handleProductClick = (product: ProductDescription) => {
     if (!isValidUser) return;
 
     if (product.component.type === "link") {
@@ -99,7 +101,7 @@ function HomePage() {
         data-testid="product-grid"
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
       >
-        {products.map((product: Product) => (
+        {products.map((product) => (
           <ProductCard
             key={product.shortname}
             product={product}

@@ -3,13 +3,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Product } from "./productUtils";
+import type { ProductDescription } from "@/hooks/api/useGetProductDescriptions";
 import { getProductIcon, getCleanProductTitle } from "./productUtils";
 
 interface ProductCardProps {
-  product: Product;
+  product: ProductDescription;
   isValidUser: boolean;
-  onProductClick: (product: Product) => void;
+  onProductClick: (product: ProductDescription) => void;
   onDocsClick: (docsUrl: string | null, e: React.MouseEvent) => void;
 }
 
