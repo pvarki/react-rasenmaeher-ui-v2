@@ -2,6 +2,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   pre-commit:
     runs-on: ubuntu-latest
@@ -12,7 +15,7 @@ jobs:
         with:
           node-version: "24"
           pnpm-version: "11"
-      - uses: j178/prek-action@v2
+      - uses: j178/prek-action@5337cb91e0fa35a7ff31b9ca345126d8bbbcdf16 # v2.0.6
 
   bumpversion-check:
     runs-on: ubuntu-latest
