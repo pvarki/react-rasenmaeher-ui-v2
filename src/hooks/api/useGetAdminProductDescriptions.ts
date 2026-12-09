@@ -1,17 +1,5 @@
 import { useQuery, type UseQueryOptions } from "react-query";
-
-export interface AdminProductDescription {
-  shortname: string;
-  title: string;
-  icon: string | null;
-  description: string;
-  language: string;
-  docs: string | null;
-  component: {
-    type: "component" | "markdown" | "link";
-    ref: string;
-  };
-}
+import type { ProductDescription } from "@/hooks/api/useGetProductDescriptions";
 
 async function getAdminProductDescriptions(language: string) {
   const res = await fetch(`/api/v2/admin/descriptions/${language}`);
@@ -21,16 +9,11 @@ async function getAdminProductDescriptions(language: string) {
   }
 
   const data = await res.json();
-  return data as AdminProductDescription[];
+  return data as ProductDescription[];
 }
 
 type UseGetAdminProductDescriptionsOptions = Omit<
-  UseQueryOptions<
-    AdminProductDescription[],
-    Error,
-    AdminProductDescription[],
-    string[]
-  >,
+  UseQueryOptions<ProductDescription[], Error, ProductDescription[], string[]>,
   "queryKey" | "queryFn"
 >;
 
