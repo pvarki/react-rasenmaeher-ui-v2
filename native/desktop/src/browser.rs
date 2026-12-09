@@ -130,6 +130,11 @@ fn identity_failed() -> PluginError {
     )
 }
 
+/// The browser closed before the first deployment page, as on Android and iOS.
+fn closed() -> PluginError {
+    PluginError::new("Closed", "The deployment browser closed.")
+}
+
 fn invalid_url() -> PluginError {
     PluginError::new("InvalidUrl", "The URL is not inside the deployment domain.")
 }
@@ -185,7 +190,7 @@ pub fn listen_to_menu(app: &AppHandle) {
         {
             let flow = store.browser.0.lock().ok().and_then(|open| open.clone());
             if let Some(flow) = flow {
-                shut(app, &flow, Some("deployments"));
+                shut(app, &flow, Some("deployments"), closed());
             }
         }
     });
@@ -285,7 +290,7 @@ pub fn open(
                             });
                         }
                     }
-                    shut(&app, &flow, Some("keyRemoved"));
+                    shut(&app, &flow, Some("keyRemoved"), closed());
                     break;
                 }
                 std::thread::sleep(Duration::from_secs(1));
@@ -352,7 +357,7 @@ pub fn open(
             let (app, flow) = (app.clone(), flow.clone());
             move |_, event| {
                 if event.id() == DEPLOYMENTS_ITEM {
-                    shut(&app, &flow, Some("deployments"));
+                    shut(&app, &flow, Some("deployments"), closed());
                 }
             }
         })
@@ -460,7 +465,7 @@ pub fn close(app: &AppHandle, store: &Store) {
         .ok()
         .and_then(|mut current| current.take());
     if let Some(flow) = flow {
-        shut(app, &flow, None);
+        shut(app, &flow, None, closed());
     }
 }
 
@@ -477,15 +482,15 @@ pub fn close_for(app: &AppHandle, store: &Store, id: &str) {
 }
 
 /// Mark the flow closed, show the main window and destroy the deployment window.
-/// With a reason, tell the web UI.
-fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>) {
+/// With a reason, tell the web UI. A waiting `open` gets the error.
+fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>, error: PluginError) {
     let id = {
         let Ok(mut flow) = flow.lock() else { return };
         if flow.closed {
             return;
         }
         flow.closed = true;
-        flow.finish(Err(identity_failed()));
+        flow.finish(Err(error));
         flow.id.clone()
     };
     if let Some(store) = app.try_state::<Arc<Store>>()
@@ -524,12 +529,12 @@ fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>) {
 }
 
 fn fail(app: &AppHandle, flow: &Shared) {
-    shut(app, flow, None);
+    shut(app, flow, None, identity_failed());
 }
 
 /// The user closed the window: open the deployment list.
 fn destroyed(app: &AppHandle, flow: &Shared) {
-    shut(app, flow, Some("deployments"));
+    shut(app, flow, Some("deployments"), closed());
 }
 
 fn navigation(app: &AppHandle, flow: &Shared, url: &Url) -> bool {
@@ -548,7 +553,7 @@ fn navigation(app: &AppHandle, flow: &Shared, url: &Url) -> bool {
         if leaves {
             drop(state);
             open_external(url);
-            shut(app, flow, Some("signInEnd"));
+            shut(app, flow, Some("signInEnd"), closed());
         }
         return !leaves;
     }
