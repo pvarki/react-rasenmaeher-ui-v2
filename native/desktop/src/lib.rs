@@ -588,6 +588,57 @@ async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> 
     .await
 }
 
+/// Give a deployment entry the key and the certificate in a slot of the
+/// security key, as another device enrolled them. The app writes no slot file
+/// for the key, so removing the entry leaves the key on the security key.
+#[tauri::command(rename_all = "camelCase")]
+async fn adopt_security_key_slot(
+    webview: Webview,
+    store: StoreState<'_>,
+    id: String,
+    slot: String,
+    intermediates_pem: String,
+    root_pem: String,
+) -> Answer<Value> {
+    run(webview, &store, move |store| {
+        #[cfg(target_os = "linux")]
+        {
+            let number = piv::slot_id(&slot).ok_or(EnrollmentError::KeyUnavailable)?;
+            let in_use = security_key_slots_in_use(store)?;
+            let (public_key, leaf, slot) = piv::with(|card| {
+                let slot = piv::Slot {
+                    serial: card.serial().to_owned(),
+                    id: number,
+                };
+                if in_use.contains(&slot) {
+                    return Err(EnrollmentError::KeyUnavailable);
+                }
+                let leaf = card
+                    .used()
+                    .into_iter()
+                    .find_map(|(id, certificate)| (id == number).then_some(certificate)?)
+                    .ok_or(EnrollmentError::InvalidCertificate)?;
+                Ok((card.public_key(&slot)?, leaf, slot))
+            })?;
+            let status = store.identity(&id)?.adopt(
+                keys::piv_reference(&slot),
+                KeySecurity::SecurityKey,
+                public_key,
+                leaf,
+                intermediates_pem,
+                root_pem,
+            )?;
+            Ok(status_json(&status))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (store, id, slot, intermediates_pem, root_pem);
+            Err(EnrollmentError::HardwareUnavailable.into())
+        }
+    })
+    .await
+}
+
 /// Clear a retired slot of the security key that no deployment on this device
 /// uses.
 #[tauri::command(rename_all = "camelCase")]
@@ -870,5 +921,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         set_window_color,
         security_key,
         clear_security_key_slot,
+        adopt_security_key_slot,
     ]
 }

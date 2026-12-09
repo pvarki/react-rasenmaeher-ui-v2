@@ -32,6 +32,11 @@ fn decode(reference: &str, prefix: &str) -> Option<Vec<u8>> {
     STANDARD.decode(reference.strip_prefix(prefix)?).ok()
 }
 
+/// The key reference of a security key slot.
+pub fn piv_reference(slot: &piv::Slot) -> String {
+    format!("{PIV}{}", slot.text())
+}
+
 /// The security key slot of a saved key reference.
 pub fn piv_slot(reference: &str) -> Option<piv::Slot> {
     piv::Slot::parse(reference.strip_prefix(PIV)?)
