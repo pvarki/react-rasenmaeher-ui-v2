@@ -249,7 +249,7 @@ function AdminToolsPage() {
 
   useEffect(() => {
     if (!userTypeLoading && userType !== "admin") {
-      toast.error(t("adminTools.forbiddenAdminAccess"));
+      toast.error(t("common.forbiddenAdminAccess"));
       navigate({ to: "/" });
     }
   }, [userType, userTypeLoading, navigate, t]);
@@ -262,7 +262,7 @@ function AdminToolsPage() {
       >
         <h1 className="text-6xl font-bold text-destructive">403</h1>
         <p className="text-xl text-muted-foreground">
-          {t("adminTools.forbiddenAdminAccess")}
+          {t("common.forbiddenAdminAccess")}
         </p>
       </div>
     );
