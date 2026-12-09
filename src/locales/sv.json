@@ -1080,8 +1080,8 @@
       "keyUnavailable": "Enhetens nyckel är inte tillgänglig. Lås upp enheten och försök igen, eller kontakta administratören för din driftmiljö.",
       "remove": "Ta bort driftmiljön",
       "removeTitle": "Ta bort {{deployment}}?",
-      "removeDescription": "Detta raderar enhetsnyckeln, certifikatet och webbplatsdata för den här driftmiljön från den här enheten. Om du vill använda driftmiljön igen måste du registrera dig igen.",
-      "removeAdoptedDescription": "Detta tar bort certifikatet och webbplatsdata för den här driftmiljön från den här enheten. Nyckeln och dess certifikat stannar kvar på säkerhetsnyckeln, så du kan använda driftmiljön på den här enheten igen.",
+      "removeDescription": "<b>Detta raderar enhetsnyckeln</b>, certifikatet och webbplatsdata för den här driftmiljön från den här enheten. Om du vill använda driftmiljön igen <b>måste du registrera dig igen</b>.",
+      "removeAdoptedDescription": "Detta tar bort certifikatet och webbplatsdata för den här driftmiljön från den här enheten. <b>Nyckeln och dess certifikat stannar kvar på säkerhetsnyckeln</b>, så du kan använda driftmiljön på den här enheten igen.",
       "removeFailed": "Appen kunde inte ta bort driftmiljön."
     },
     "keySecurity": {

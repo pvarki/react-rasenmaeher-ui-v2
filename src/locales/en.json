@@ -1080,8 +1080,8 @@
       "keyUnavailable": "The device key is not available. Unlock the device and try again, or contact your deployment operator.",
       "remove": "Remove the deployment",
       "removeTitle": "Remove {{deployment}}?",
-      "removeDescription": "This deletes the device key, the certificate and the website data of this deployment from this device. To use the deployment again, you must enroll again.",
-      "removeAdoptedDescription": "This removes the certificate and the website data of this deployment from this device. The key and its certificate stay on the security key, so you can use the deployment on this device again.",
+      "removeDescription": "<b>This deletes the device key</b>, the certificate and the website data of this deployment from this device. To use the deployment again, <b>you must enroll again</b>.",
+      "removeAdoptedDescription": "This removes the certificate and the website data of this deployment from this device. <b>The key and its certificate stay on the security key</b>, so you can use the deployment on this device again.",
       "removeFailed": "The app could not remove the deployment."
     },
     "keySecurity": {
