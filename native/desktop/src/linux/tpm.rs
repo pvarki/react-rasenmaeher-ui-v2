@@ -108,6 +108,7 @@ impl Token {
                 .ok()
                 .map(|info| (info.label().trim().to_owned(), info.token_initialized()))
         };
+        let had_pin_file = saved.is_some();
         let found = saved.and_then(|(label, pin)| {
             let slot = slots
                 .iter()
@@ -117,6 +118,9 @@ impl Token {
         });
         let (slot, label, pin) = match found {
             Some(found) => found,
+            // The token can be missing only for now, as when the TPM is full. A new
+            // token would overwrite its PIN, and the state that its key protects is lost.
+            None if had_pin_file => return Err(EnrollmentError::HardwareUnavailable),
             // A token without its PIN file is of no use. The app makes a new one.
             None => {
                 let slot = slots
