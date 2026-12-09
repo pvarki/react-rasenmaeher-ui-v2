@@ -108,7 +108,13 @@ different:
   signs a SHA-384 test message, as on Windows. The app reports a TPM key as
   "tee". The token PIN is in `state/token.pin`, which only the user can read.
 - Without tpm2-pkcs11 or access to the TPM, the app makes a software P-384
-  key. The identity state keeps the key.
+  key. The identity state keeps the key. The app asks the user before it
+  sends the request of a software key.
+- The app finds tpm2-pkcs11 in the p11-kit module folder, such as
+  `/usr/lib/x86_64-linux-gnu/pkcs11`.
+- tpm2-pkcs11 1.9.1 on Ubuntu cannot make its store. When there is no store,
+  the app makes an empty store file in `~/.local/share/tpm2-pkcs11`, and
+  tpm2-pkcs11 fills it.
 - The user needs access to `/dev/tpmrm0`. On most distributions, the user
   must be in the `tss` group.
 - An AES-256-GCM key encrypts the state files. An RSA key in the TPM
@@ -134,8 +140,10 @@ Limits on Linux:
 - tpm2-pkcs11 1.9 can return objects that do not match a search, and the
   objects of an old key for a new one. The app checks each object again, and
   it does not use a key that it did not make.
-- The app is tested in WSL with swtpm behind `tpm2-abrmd`, not on a computer
-  with a hardware TPM. Sign-in links are not tested.
+- The app is tested in WSL with swtpm behind `tpm2-abrmd`, and on Ubuntu
+  26.04 with an Infineon SLB9670 TPM. Sign-in links are not tested.
+- The Infineon SLB9670 cannot make an RSA-4096 key or a P-384 key. With it,
+  the app uses a TPM RSA-2048 key.
 
 ## Limits
 
