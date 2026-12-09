@@ -238,7 +238,7 @@ function DeploymentsPage() {
                       <p className="truncate text-lg font-semibold">
                         {rowTitle({ deployment, status })}
                       </p>
-                      <p className="truncate text-sm text-muted-foreground">
+                      <p className="break-words text-sm text-muted-foreground">
                         {ready
                           ? status.keyMissing
                             ? t("native.deployments.keyMissing")
