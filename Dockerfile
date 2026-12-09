@@ -14,14 +14,9 @@ RUN apt-get update && apt-get install -y \
         bash \
         build-essential \
         tini \
-        openssh-client \
-        cargo \
         jq \
-        python3-pip \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/* \
-    # githublab ssh
-    && mkdir -p -m 0700 ~/.ssh && ssh-keyscan gitlab.com github.com | sort > ~/.ssh/known_hosts \
     && true
 
 ENV PNPM_HOME="/pnpm"
@@ -37,6 +32,8 @@ SHELL ["/bin/bash", "-lc"]
 FROM builder_base AS production_build
 COPY ./docker/entrypoint.sh /docker-entrypoint.sh
 WORKDIR /app
+COPY ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml /app/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . /app
 
 # Set the VITE_THEME environment variable during the build
@@ -47,8 +44,7 @@ ENV VITE_THEME=$VITE_THEME
 ARG VITE_RELEASE_TAG=Developing
 ENV VITE_RELEASE_TAG=$VITE_RELEASE_TAG
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile \
-    && chmod a+x /docker-entrypoint.sh \
+RUN chmod a+x /docker-entrypoint.sh \
     && pnpm run build \
     && true
 
@@ -56,7 +52,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 #########################
 # Main production build #
 #########################
-FROM bash:latest AS production
+FROM bash:5 AS production
 WORKDIR /app
 COPY --from=production_build /docker-entrypoint.sh /docker-entrypoint.sh
 COPY --from=production_build /app/dist /dist
