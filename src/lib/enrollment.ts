@@ -3,6 +3,7 @@ import { apiUrl } from "./api";
 import {
   allDeployments,
   deploymentOrigin,
+  draftOrigin,
   identityStatus,
   loadNativeState,
   restartAt,
@@ -15,7 +16,7 @@ import { loadSession, saveSession, sessionValue } from "./session";
  * App mode: the enrollment sequence with a CSR from the device key.
  *
  * - "rejected": the deployment refused the callsign or the code. The user
- *   can try again.
+ *   can try again with the same key, or go back to remove the key.
  * - "unreachable": the deployment did not answer, and it has no request
  *   from this device. The user can try again.
  * - "uncertain": the reply to the request is lost. The deployment can have
@@ -97,15 +98,7 @@ async function enroll({
   // The session in memory must be the session of this deployment.
   await loadSession();
 
-  // An empty deployment must not stay in the list.
-  const discard = async () => {
-    await DeviceIdentity.removeDeployment({ id });
-    // The plugin selects another deployment, but a new attempt goes to this one.
-    await DeviceIdentity.selectDeployment({});
-    setDraftOrigin(origin);
-    await loadNativeState();
-    await loadSession();
-  };
+  const discard = () => removeEntry(id, origin);
 
   let csr: string;
   let software: boolean;
@@ -191,12 +184,41 @@ async function enroll({
   } catch (error) {
     if (!(error instanceof EnrollmentError)) throw error;
     if (error.kind === "rejected") {
-      await discard();
+      // Keep the entry and its key for a new attempt: cancelEnrollment removes them.
+      await saveSession({ pending: null });
       throw error;
     }
     // The deployment can have the request. Keep the key and the pending state.
     throw new EnrollmentError("uncertain", { statusCode: error.statusCode });
   }
+}
+
+/** An empty deployment must not stay in the list. */
+async function removeEntry(id: string, origin: string) {
+  await DeviceIdentity.removeDeployment({ id });
+  // The plugin selects another deployment, but a new attempt goes to this one.
+  await DeviceIdentity.selectDeployment({});
+  setDraftOrigin(origin);
+  await loadNativeState();
+  await loadSession();
+}
+
+/**
+ * The user leaves the callsign page. Remove the entry and the key of an
+ * enrollment that the deployment does not have.
+ */
+export async function cancelEnrollment(): Promise<void> {
+  const current = selectedDeployment();
+  if (
+    !current ||
+    current.origin !== draftOrigin() ||
+    identityStatus().phase === "ready" ||
+    sessionValue("pending") ||
+    sessionValue("token") ||
+    sessionValue("exchangeCode")
+  )
+    return;
+  await removeEntry(current.id, current.origin);
 }
 
 /** Exchange the saved code of a new administrator for the token. */
