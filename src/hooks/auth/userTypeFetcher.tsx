@@ -94,22 +94,19 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
             setCallsign(validUserData.userid);
             setUserType("user");
 
+            // A failed admin check keeps a valid user signed in as "user".
             const adminResponse = await fetch(
               apiUrl("/api/v1/check-auth/validuser/admin"),
               {
                 headers,
                 credentials: "include",
               },
-            );
+            ).catch(() => null);
 
-            if (adminResponse.ok) {
+            if (adminResponse?.ok) {
               setUserType("admin");
-            } else if (adminResponse.status === 403) {
-              // Not an admin, keep as user
-            } else {
-              throw new Error(
-                `Unexpected status code: ${adminResponse.status}`,
-              );
+            } else if (adminResponse?.status !== 403) {
+              console.warn("Admin check failed:", adminResponse?.status);
             }
             setIsLoading(false);
           } else {
