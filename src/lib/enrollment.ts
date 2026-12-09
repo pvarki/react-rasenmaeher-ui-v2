@@ -100,6 +100,8 @@ async function enroll({
   // An empty deployment must not stay in the list.
   const discard = async () => {
     await DeviceIdentity.removeDeployment({ id });
+    // The plugin selects another deployment, but a new attempt goes to this one.
+    await DeviceIdentity.selectDeployment({});
     setDraftOrigin(origin);
     await loadNativeState();
     await loadSession();
