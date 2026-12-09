@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     EnrollmentError, KeyAlgorithm, KeyProvider, KeySecurity, StateStorage,
     certificate::{
-        certificates, create_csr, not_after_millis, strongest_key, trusted_root,
+        DeviceKey, certificates, create_csr, not_after_millis, strongest_key, trusted_root,
         validate_identity_der,
     },
 };
@@ -90,19 +90,30 @@ impl Identity {
         root_pem: String,
     ) -> Result<PreparedCsr, EnrollmentError> {
         let _operation = self.lock()?;
-        if let Some(record) = self.load()? {
+        let saved = self.load()?;
+        if let Some(record) = &saved {
             if record.chain.is_some() {
                 return Err(EnrollmentError::ActiveEnrollment);
             }
             if record.common_name == common_name {
                 return Ok(PreparedCsr {
                     status: record.status(),
-                    csr_pem: record.csr,
+                    csr_pem: record.csr.clone(),
                 });
             }
         }
         let root = trusted_root(root_pem.as_bytes())?;
-        let key = strongest_key(self.keys.as_ref())?;
+        // A new common name, such as after a refused callsign, keeps the key: it
+        // has no certificate yet, and a security key takes long to make one.
+        let key = match saved {
+            Some(record) => DeviceKey {
+                reference: record.key_reference,
+                algorithm: record.algorithm,
+                public_key: record.spki,
+                security: record.key_security,
+            },
+            None => strongest_key(self.keys.as_ref())?,
+        };
         let csr = create_csr(&common_name, &key, self.keys.as_ref())?;
         let record = Record {
             version: STATE_VERSION,
