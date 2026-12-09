@@ -313,7 +313,11 @@ function DeploymentsPage() {
               })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("native.deployments.removeDescription")}
+              {t(
+                removing?.status.adopted
+                  ? "native.deployments.removeAdoptedDescription"
+                  : "native.deployments.removeDescription",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

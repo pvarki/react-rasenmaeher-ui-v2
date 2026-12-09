@@ -23,6 +23,8 @@ export interface IdentityStatus {
   notAfter?: number;
   /** Desktop only: the security key that holds the device key is not plugged in. */
   keyMissing?: boolean;
+  /** Desktop only: the key came with its certificate from another device. Removing the entry keeps the key. */
+  adopted?: boolean;
 }
 
 /**
