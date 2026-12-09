@@ -1055,7 +1055,16 @@
       "overwrite": "The app writes a new key over the old one, so the old key is gone and the slot is free again.",
       "confirmDelete": "Delete",
       "deleted": "The key was deleted.",
-      "deleteFailed": "The app could not delete the key. Check the PIN and try again."
+      "deleteFailed": "The app could not delete the key. Check the PIN and try again.",
+      "adopt": "Use on this device",
+      "adoptTitle": "Use the key of {{callsign}} on this device?",
+      "adoptDescription": "Another device enrolled this key. Enter the address of its deployment. The app checks that the certificate on the security key belongs to that deployment. Removing the deployment from this device later leaves the key on the security key.",
+      "adoptAddressLabel": "Deployment address",
+      "adoptConfirm": "Use the key",
+      "adopted": "The deployment was added. Open it to sign in with the security key.",
+      "adoptAddress": "Check the deployment address.",
+      "adoptOtherDeployment": "The certificate on the security key does not belong to this deployment, or it is no longer valid.",
+      "adoptFailed": "The app could not use the key. Check the address and the security key, and try again."
     },
     "deployments": {
       "keyMissing": "Plug in the security key that holds the key of this device.",

@@ -13,6 +13,8 @@ const device = vi.hoisted(() => {
     sessions: {} as Record<string, string | undefined>,
     csrs: [] as string[],
     failCsr: undefined as string | undefined,
+    failAdopt: undefined as string | undefined,
+    adopted: [] as object[],
     keySecurity: "tee",
     phase: "csrReady",
     added: 0,
@@ -47,6 +49,21 @@ const device = vi.hoisted(() => {
         state.selected = id;
       },
       status: async () => ({ phase: state.phase }),
+      parseInvite: async ({ deployment }: { deployment: string }) => ({
+        origin: `https://${deployment}`,
+        code: "adopt",
+        guidesOff: false,
+      }),
+      adoptSecurityKeySlot: async (options: {
+        id: string;
+        slot: string;
+        rootPem: string;
+        intermediatesPem: string;
+      }) => {
+        state.adopted.push(options);
+        if (state.failAdopt) throw { code: state.failAdopt };
+        return { phase: "ready", commonName: "Otter1" };
+      },
       getSession: async ({ id }: { id: string }) => ({
         value: state.sessions[id],
       }),
@@ -66,6 +83,7 @@ vi.mock("@opendefence/native", () => ({
 }));
 
 import {
+  adoptSecurityKey,
   cancelEnrollment,
   enrollWithDeviceKey,
   openInvite,
@@ -105,6 +123,8 @@ beforeEach(() => {
     sessions: {},
     csrs: [],
     failCsr: undefined,
+    failAdopt: undefined,
+    adopted: [],
     keySecurity: "tee",
     phase: "csrReady",
     added: 0,
@@ -347,4 +367,23 @@ test("the approval poll stops only when the deployment refuses the token", () =>
     false,
     false,
   ]);
+});
+
+test("adopting a security key slot gives the entry the CA files of its deployment", async () => {
+  replies["/ca/public/intermediate_ca.pem"] = [{ status: 200, body: "INTER" }];
+  expect(await adoptSecurityKey("join.example.org", "8a")).toBe(ID);
+  expect(device.state.adopted).toEqual([
+    { id: ID, slot: "8a", rootPem: "ROOT", intermediatesPem: "INTER" },
+  ]);
+  expect(allDeployments().map((item) => item.origin)).toEqual([ORIGIN]);
+  expect(sessionValue("callsign")).toBe("Otter1");
+});
+
+test("a slot of another deployment leaves no entry", async () => {
+  replies["/ca/public/intermediate_ca.pem"] = [{ status: 200, body: "INTER" }];
+  device.state.failAdopt = "InvalidCertificate";
+  await expect(
+    adoptSecurityKey("join.example.org", "8a"),
+  ).rejects.toMatchObject({ code: "InvalidCertificate" });
+  expect(allDeployments()).toEqual([]);
 });
