@@ -27,7 +27,7 @@ export interface IdentityStatus {
  * InvalidInvite, InvalidCommonName, HardwareUnavailable, KeyUnavailable,
  * InvalidCertificate, NativeFailure, Busy, ActiveEnrollment,
  * StorageUnavailable, InvalidSignInLink, UnknownDeployment, WebViewTooOld,
- * InvalidUrl, IdentityFailed.
+ * InvalidUrl, IdentityFailed, Closed.
  */
 export interface DeviceIdentityPlugin {
   /** A link in either field, or a URL and a code. */
@@ -81,6 +81,7 @@ export interface DeploymentBrowserPlugin {
    * The call resolves when the first deployment page is visible. It rejects
    * with IdentityFailed when the probe reply does not match, and with
    * KeyUnavailable when the device key or the certificate is not usable.
+   * It rejects with Closed when the browser closes before that page.
    */
   open(options: {
     id: string;

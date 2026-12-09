@@ -31,6 +31,8 @@ import java.security.cert.X509Certificate
 class DeploymentBrowserPlugin : Plugin() {
     private val store get() = Store.get(context)
     private var browser: DeploymentBrowser? = null
+    /** The open or signIn call of the browser until its first page is visible. */
+    private var pending: PluginCall? = null
     private var back: OnBackPressedCallback? = null
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
     private lateinit var fileChooser: ActivityResultLauncher<Intent>
@@ -131,6 +133,7 @@ class DeploymentBrowserPlugin : Plugin() {
             destroy()
             // WebView remembers the answer to a certificate request. Forget the last identity.
             WebView.clearClientCertPreferences {
+                pending = call
                 browser = DeploymentBrowser(
                     activity,
                     deployment,
@@ -145,9 +148,11 @@ class DeploymentBrowserPlugin : Plugin() {
                         // A screen reader must not read the bundle page under the browser.
                         bridge.webView.importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        pending = null
                         call.resolve()
                     },
                     onFailure = {
+                        pending = null
                         destroy()
                         call.reject(
                             "The deployment did not confirm the identity of this device.",
@@ -184,6 +189,8 @@ class DeploymentBrowserPlugin : Plugin() {
     }
 
     private fun destroy() {
+        pending?.reject("The deployment browser closed.", "Closed")
+        pending = null
         back?.remove()
         back = null
         pendingFiles?.onReceiveValue(null)

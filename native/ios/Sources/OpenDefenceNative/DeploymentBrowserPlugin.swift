@@ -16,6 +16,8 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   ]
   private let store = Store.shared
   private var browser: DeploymentBrowser?
+  /// The open or signIn call of the browser until its first page is visible.
+  private var pending: CAPPluginCall?
 
   @objc func open(_ call: CAPPluginCall) {
     call.attempt {
@@ -104,8 +106,12 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       let browser = DeploymentBrowser(
         deployment: deployment, dataStore: WKWebsiteDataStore(forIdentifier: uuid),
         identity: identity, entry: entry, probe: probe, signIn: signIn, barLabel: barLabel,
-        onReady: { call.resolve() },
+        onReady: {
+          self.pending = nil
+          call.resolve()
+        },
         onFailure: {
+          self.pending = nil
           self.destroy()
           call.reject(
             "The deployment did not confirm the identity of this device.", "IdentityFailed")
@@ -133,6 +139,7 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       host.view.addSubview(browser.view)
       browser.didMove(toParent: host)
       self.browser = browser
+      self.pending = call
     }
   }
 
@@ -142,6 +149,8 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   @MainActor private func destroy() {
+    pending?.reject("The deployment browser closed.", "Closed")
+    pending = nil
     browser?.destroy()
     browser = nil
   }

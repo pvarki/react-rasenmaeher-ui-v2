@@ -133,6 +133,8 @@ function DeploymentsPage() {
         });
       } catch (error) {
         const code = (error as { code?: string }).code;
+        // The user closed the browser before its first page was visible.
+        if (code === "Closed") return;
         toast.error(
           t(
             code === "IdentityFailed"
