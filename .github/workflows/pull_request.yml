@@ -49,8 +49,6 @@ jobs:
         theme: [default, fdf]
     steps:
       - uses: actions/checkout@v6
-        with:
-          submodules: recursive
       - name: Publish Docker image
         uses: pvarki/config-ci-library/.github/actions/publish-image@main
         with:
@@ -78,8 +76,6 @@ jobs:
         theme: [default, fdf]
     steps:
       - uses: actions/checkout@v6
-        with:
-          submodules: recursive
       - name: Publish Docker image
         uses: pvarki/config-ci-library/.github/actions/publish-image@main
         with:
