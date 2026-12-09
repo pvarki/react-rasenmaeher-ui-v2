@@ -53,31 +53,37 @@ function ProductPage() {
     useGetProductInstructions(shortname);
 
   const product = products.find((p) => p.shortname === shortname);
+  const markdownUrl =
+    product?.component?.type === "markdown" ? product.component.ref : null;
 
   useEffect(() => {
-    if (productsLoading) {
-      return;
-    }
-
     if (!productsLoading && !product) {
       navigate({ to: "/" });
-      return;
     }
+  }, [product, navigate, productsLoading]);
 
-    if (product?.component?.type === "markdown") {
-      setMarkdownLoading(true);
-      fetch(product.component.ref)
-        .then((res) => res.text())
-        .then((text) => {
-          setMarkdownContent(text);
-          setMarkdownLoading(false);
-        })
-        .catch((err) => {
-          console.error("Failed to load markdown:", err);
-          setMarkdownLoading(false);
-        });
-    }
-  }, [product, navigate, productsLoading, products]);
+  useEffect(() => {
+    if (!markdownUrl) return;
+    // A slow response for the previous product must not replace this one.
+    let ignore = false;
+    setMarkdownContent("");
+    setMarkdownLoading(true);
+    fetch(markdownUrl)
+      .then((res) => res.text())
+      .then((text) => {
+        if (ignore) return;
+        setMarkdownContent(text);
+        setMarkdownLoading(false);
+      })
+      .catch((err) => {
+        if (ignore) return;
+        console.error("Failed to load markdown:", err);
+        setMarkdownLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [markdownUrl]);
 
   // Do not mount the remote with empty data before the instructions arrive.
   if (
