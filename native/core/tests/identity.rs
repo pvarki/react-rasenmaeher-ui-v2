@@ -140,6 +140,7 @@ fn adopts_a_key_with_a_certificate_of_this_deployment() {
     assert_eq!(ready.common_name.as_deref(), Some("Otter1"));
     assert_eq!(ready.algorithm, Some(KeyAlgorithm::EcdsaP384));
     assert_eq!(ready.key_security, Some(KeySecurity::SecurityKey));
+    assert!(ready.adopted);
     assert_eq!(identity.credentials().unwrap().key_reference, "piv:123:7");
     assert_eq!(keys.created(), 0);
     // An entry adopts one key only.
