@@ -81,7 +81,9 @@ export function SignInHandoff() {
       link: request.link,
       id,
       barLabel: t("native.deployments.title"),
-    }).catch(() => toast.error(t("native.signIn.invalid")));
+    }).catch((error: { code?: string }) => {
+      if (error.code !== "Closed") toast.error(t("native.signIn.invalid"));
+    });
   };
 
   return (
