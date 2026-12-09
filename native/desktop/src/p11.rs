@@ -1,5 +1,6 @@
 //! The PKCS#11 calls that the TPM token and the security keys share.
 
+#[cfg(target_os = "linux")]
 use std::fmt::Write as _;
 
 use cryptoki::{
@@ -9,6 +10,7 @@ use cryptoki::{
     session::Session,
 };
 use enrollment_core::{EnrollmentError, KeyAlgorithm};
+#[cfg(target_os = "linux")]
 use ring::rand::{SecureRandom, SystemRandom};
 
 use crate::der::{der, der_integer};
@@ -25,6 +27,7 @@ pub fn unavailable<T>(_: T) -> EnrollmentError {
     EnrollmentError::HardwareUnavailable
 }
 
+#[cfg(target_os = "linux")]
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         let _ = write!(text, "{byte:02x}");
@@ -32,6 +35,7 @@ pub fn hex(bytes: &[u8]) -> String {
     })
 }
 
+#[cfg(target_os = "linux")]
 pub fn random(length: usize) -> Result<Vec<u8>, EnrollmentError> {
     let mut bytes = vec![0; length];
     SystemRandom::new()
@@ -42,19 +46,60 @@ pub fn random(length: usize) -> Result<Vec<u8>, EnrollmentError> {
 
 /// Load and initialize a PKCS#11 module.
 pub fn load(module: &str) -> Option<Pkcs11> {
+    let context = candidates(module)
+        .into_iter()
+        .find_map(|path| Pkcs11::new(path).ok())?;
+    context.initialize(CInitializeArgs::OsThreads).ok()?;
+    Some(context)
+}
+
+/// The paths where a module can be.
+#[cfg(target_os = "linux")]
+fn candidates(module: &str) -> Vec<String> {
     // Debian and Ubuntu put tpm2-pkcs11 only in the p11-kit module folder,
     // which is not on the library path.
     let arch = std::env::consts::ARCH;
-    let context = [
+    vec![
         module.to_owned(),
         format!("/usr/lib/{arch}-linux-gnu/pkcs11/{module}"),
         format!("/usr/lib64/pkcs11/{module}"),
         format!("/usr/lib/pkcs11/{module}"),
     ]
-    .into_iter()
-    .find_map(|path| Pkcs11::new(path).ok())?;
-    context.initialize(CInitializeArgs::OsThreads).ok()?;
-    Some(context)
+}
+
+/// The paths where a module can be. The Yubico PIV Tool installer puts
+/// ykcs11 in its `bin` folder, next to the DLLs that ykcs11 needs. Windows
+/// does not look for those DLLs in that folder, so the app first loads the
+/// module with that folder in the search path. The second load by the same
+/// path then finds the loaded module.
+#[cfg(windows)]
+fn candidates(module: &str) -> Vec<String> {
+    use windows_sys::Win32::System::LibraryLoader::{
+        LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW,
+    };
+    let mut paths: Vec<String> = std::env::var_os("ProgramFiles")
+        .map(|folder| {
+            std::path::Path::new(&folder)
+                .join(r"Yubico\Yubico PIV Tool\bin")
+                .join(module)
+                .to_string_lossy()
+                .into_owned()
+        })
+        .into_iter()
+        .collect();
+    for path in &paths {
+        let wide = crate::wide(path);
+        // The module stays loaded for the life of the app.
+        unsafe {
+            LoadLibraryExW(
+                wide.as_ptr(),
+                std::ptr::null_mut(),
+                LOAD_WITH_ALTERED_SEARCH_PATH,
+            )
+        };
+    }
+    paths.push(module.to_owned());
+    paths
 }
 
 /// The objects that have all these attributes. tpm2-pkcs11 1.9 can return
@@ -189,6 +234,7 @@ pub fn sign(session: &Session, id: &[u8], message: &[u8]) -> Result<Vec<u8>, Enr
 }
 
 /// The `id` attribute of a PKCS#11 URI.
+#[cfg(target_os = "linux")]
 pub fn uri_id(id: &[u8]) -> String {
     id.iter().fold(String::new(), |mut text, byte| {
         let _ = write!(text, "%{byte:02x}");
