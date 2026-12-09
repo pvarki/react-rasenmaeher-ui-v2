@@ -8,6 +8,9 @@ description = "The DeviceIdentity, DeploymentBrowser and PrivacyCover plugins fo
 [dependencies]
 enrollment-core = { path = "../core" }
 base64 = "0.22"
+# Keys on a security key through ykcs11. On Linux also the device key and the
+# state key in the TPM, through tpm2-pkcs11.
+cryptoki = "0.10"
 ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -18,6 +21,8 @@ url = "2"
 x509-parser = "0.18.1"
 
 [target.'cfg(windows)'.dependencies]
+# The CHUID of a security key through libykpiv. The version that cryptoki uses.
+libloading = "0.8"
 # The versions that Tauri's WebView2 runtime uses.
 webview2-com = "0.39"
 windows-core = "0.62"
@@ -32,13 +37,6 @@ windows-sys = { version = "0.61", features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
-
-[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
-# Keys on a security key through ykcs11. On Linux also the device key and the
-# state key in the TPM, through tpm2-pkcs11.
-cryptoki = "0.10"
-# The CHUID of a security key through libykpiv. The version that cryptoki uses.
-libloading = "0.8"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The versions that Tauri's WKWebView runtime uses.
