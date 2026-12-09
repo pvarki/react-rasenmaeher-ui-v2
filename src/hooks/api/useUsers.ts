@@ -28,13 +28,8 @@ async function getUsers() {
   return data.callsign_list;
 }
 
-type UseEnrolledUsersOptions = UseQueryOptions<
-  User[],
-  Error,
-  User[],
-  "enrollmentList"
->;
+type UseEnrolledUsersOptions = UseQueryOptions<User[], Error, User[], "users">;
 
 export function useUsers(options?: UseEnrolledUsersOptions) {
-  return useQuery("enrollmentList", () => getUsers(), options);
+  return useQuery("users", () => getUsers(), options);
 }
