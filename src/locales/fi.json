@@ -1060,6 +1060,7 @@
       "deleted": "Avain poistettiin.",
       "deleteFailed": "Sovellus ei voinut poistaa avainta. Tarkista PIN ja yritä uudelleen.",
       "adopt": "Käytä tällä laitteella",
+      "adoptHelp": "Käytä tätä avainta tällä laitteella: lisää sen palvelinympäristö ilman uutta rekisteröintiä.",
       "adoptTitle": "Käytetäänkö kutsumerkin {{callsign}} avainta tällä laitteella?",
       "adoptDescription": "Toinen laite on rekisteröinyt tämän avaimen. Anna sen palvelinympäristön osoite. Sovellus tarkistaa, että turva-avaimen varmenne kuuluu siihen palvelinympäristöön. Jos poistat palvelinympäristön myöhemmin tältä laitteelta, avain jää turva-avaimeen.",
       "adoptAddressLabel": "Palvelinympäristön osoite",
