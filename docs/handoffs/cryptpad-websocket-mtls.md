@@ -82,7 +82,7 @@ current status, as now.
    - the JWT signature is valid, `aud` is `cryptpad-ws` and `exp` is not past;
    - `Origin` is `https://cryptpad.<domain>`;
    - `lookup_status(serial)` for the serial in the JWT is `GOOD`.
-   Otherwise it answers 403, which Traefik returns to the client.
+     Otherwise it answers 403, which Traefik returns to the client.
 5. After 59 s the server closes the socket with 1012, and the client reconnects
    at once. Step 4 runs again, so a revoked certificate loses the WebSocket
    within a minute, the same as now.
@@ -103,6 +103,7 @@ current status, as now.
 
 **pvarki/python-rasenmaeher-api**: new router next to
 `web/api/internal/callsign_validity.py`, mounted under `/api/v1/internal/cryptpad-ws`:
+
 - `ticket`: reuse `parse_leaf`, `common_name` and `lookup_status`. If the
   certificate is `GOOD`, issue a JWT with `Issuer.singleton()`: `sub` = callsign,
   `serial` = certificate serial as a string, `aud` = `cryptpad-ws`, lifetime
@@ -116,6 +117,7 @@ current status, as now.
 
 **pvarki/opendefence-platform** (`k8s/traefik/middleware/base/`,
 `k8s/app-cryptpad/overlays/{cloud,local}/`):
+
 - Middleware `cryptpad-ws-ticket` (forwardAuth to the ticket URL,
   `authRequestHeaders: [X-Forwarded-Tls-Client-Cert, X-Forwarded-Host]`,
   `addAuthCookiesToResponse: [od_cpws]`).
