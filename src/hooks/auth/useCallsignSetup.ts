@@ -22,6 +22,15 @@ export function useCallsignSetup({ code, codeType }: UseCallsignSetupOptions) {
   const { t } = useTranslation();
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [softwareKeyAnswer, setSoftwareKeyAnswer] =
+    useState<(accept: boolean) => void>();
+
+  const confirmSoftwareKey = () =>
+    new Promise<boolean>((resolve) => setSoftwareKeyAnswer(() => resolve));
+  const answerSoftwareKey = (accept: boolean) => {
+    softwareKeyAnswer?.(accept);
+    setSoftwareKeyAnswer(undefined);
+  };
 
   const handleCommonError = (error: StatusCodeError) => {
     setIsSubmitting(false);
@@ -59,7 +68,12 @@ export function useCallsignSetup({ code, codeType }: UseCallsignSetupOptions) {
   const enrollNative = async (callsign: string) => {
     if (codeType !== "admin" && codeType !== "user") return;
     try {
-      const next = await enrollWithDeviceKey({ code, codeType, callsign });
+      const next = await enrollWithDeviceKey({
+        code,
+        codeType,
+        callsign,
+        confirmSoftwareKey,
+      });
       if (!next) return;
       // The invite code must not stay in the form. Clear it after this page
       // closes, because this page goes to /login when it has no code.
@@ -102,5 +116,7 @@ export function useCallsignSetup({ code, codeType }: UseCallsignSetupOptions) {
     isLoading,
     submitCallsign,
     clearError,
+    askSoftwareKey: !!softwareKeyAnswer,
+    answerSoftwareKey,
   };
 }

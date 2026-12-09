@@ -13,6 +13,7 @@ const device = vi.hoisted(() => {
     sessions: {} as Record<string, string | undefined>,
     csrs: [] as string[],
     failCsr: undefined as string | undefined,
+    keySecurity: "tee",
     phase: "csrReady",
     added: 0,
   };
@@ -39,7 +40,7 @@ const device = vi.hoisted(() => {
         // The same common name gives the same request.
         const csrPem = `CSR for ${commonName}`;
         state.csrs.push(csrPem);
-        return { phase: "csrReady", csrPem };
+        return { phase: "csrReady", csrPem, keySecurity: state.keySecurity };
       },
       selectDeployment: async ({ id }: { id?: string }) => {
         state.selected = id;
@@ -78,6 +79,7 @@ const invite = {
   code: "INVITE01",
   codeType: "user" as const,
   callsign: "Otter1",
+  confirmSoftwareKey: async () => true,
 };
 
 type Reply = { status: number; body?: unknown } | "offline";
@@ -97,6 +99,7 @@ beforeEach(() => {
     sessions: {},
     csrs: [],
     failCsr: undefined,
+    keySecurity: "tee",
     phase: "csrReady",
     added: 0,
   });
@@ -192,6 +195,29 @@ test("a failure before the enroll request removes a new deployment", async () =>
   expect(requests.map((request) => request.path)).toEqual([
     "/ca/public/root_ca.pem",
   ]);
+});
+
+test("a refused software key sends nothing and leaves no deployment", async () => {
+  device.state.keySecurity = "software";
+  let asked = 0;
+  const refuse = async () => (asked++, false);
+  expect(
+    await enrollWithDeviceKey({ ...invite, confirmSoftwareKey: refuse }),
+  ).toBeUndefined();
+  expect(asked).toBe(1);
+  expect(requests.map((item) => item.path)).not.toContain(ENROLL);
+  expect(device.state.deployments).toEqual([]);
+});
+
+test("a hardware key does not ask", async () => {
+  replies[ENROLL] = [
+    { status: 200, body: { jwt: "a.b.c", approvecode: "A1" } },
+  ];
+  const ask = vi.fn(async () => false);
+  expect(
+    await enrollWithDeviceKey({ ...invite, confirmSoftwareKey: ask }),
+  ).toBe("/waiting-room");
+  expect(ask).not.toHaveBeenCalled();
 });
 
 test("an unreachable deployment saves nothing", async () => {
