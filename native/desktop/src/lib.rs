@@ -221,11 +221,15 @@ impl Store {
         }
         if let Some(saved) = &saved
             && let Some(slot) = keys::piv_slot(&saved.key_reference)
-            && matches!(piv::with(|card| card.holds(&slot, &saved.spki)), Ok(false))
+            && let Ok(held) = piv::with(|card| card.holds(&slot, &saved.spki))
         {
-            // Another key is in the slot now, such as after another computer
-            // cleared it. Without its slot file, the key provider keeps that key.
+            // The saved key confirms the slot, so clear it here: the key provider
+            // keeps a slot with a deployment certificate. Another key in the slot,
+            // such as after another computer cleared it, stays.
             let file = self.directory.join(format!("{}.piv", Self::key_name(id)));
+            if held && file.exists() {
+                let _ = piv::with(|card| card.remove(&slot));
+            }
             if let Err(error) = std::fs::remove_file(file)
                 && error.kind() != std::io::ErrorKind::NotFound
             {

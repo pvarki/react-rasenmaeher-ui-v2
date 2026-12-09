@@ -216,7 +216,7 @@ impl KeyProvider for LinuxKeys {
             .and_then(|text| piv::Slot::parse(&text))
         {
             // shortcut: an unplugged security key keeps its key, ask the user to plug it in before a release.
-            let _ = piv::with(|card| card.remove(&slot));
+            let _ = piv::with(|card| card.remove_unconfirmed(&slot));
             std::fs::remove_file(&file).map_err(|_| EnrollmentError::StorageUnavailable)?;
         }
         // Without the token, there is no TPM key to remove.
