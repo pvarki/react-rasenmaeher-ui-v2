@@ -137,7 +137,10 @@ pub struct Card {
 pub fn with<T>(
     work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
 ) -> Result<T, EnrollmentError> {
-    run(OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?, work)
+    run(
+        OPEN.lock().map_err(|_| EnrollmentError::NativeFailure)?,
+        work,
+    )
 }
 
 /// Run work with the card, or fail if other work holds it. The GTK thread
@@ -146,7 +149,11 @@ pub fn with<T>(
 pub fn try_with<T>(
     work: impl FnOnce(&mut Card) -> Result<T, EnrollmentError>,
 ) -> Result<T, EnrollmentError> {
-    run(OPEN.try_lock().map_err(|_| EnrollmentError::KeyUnavailable)?, work)
+    run(
+        OPEN.try_lock()
+            .map_err(|_| EnrollmentError::KeyUnavailable)?,
+        work,
+    )
 }
 
 fn run<T>(
