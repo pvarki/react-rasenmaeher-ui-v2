@@ -20,5 +20,7 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12 and later: the app icon on the dark background of the web UI. -->
+        <item name="windowSplashScreenBackground">#1A1A1A</item>
     </style>
 </resources>
