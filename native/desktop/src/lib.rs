@@ -359,6 +359,9 @@ fn status_json(status: &IdentityStatus) -> Value {
     if let Some(not_after) = status.not_after {
         value["notAfter"] = json!(not_after);
     }
+    if status.adopted {
+        value["adopted"] = json!(true);
+    }
     value
 }
 
