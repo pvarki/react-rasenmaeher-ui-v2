@@ -59,6 +59,8 @@ mod tpm;
 #[cfg_attr(target_os = "linux", path = "linux/webview.rs")]
 #[cfg(unix)]
 mod webview;
+#[cfg(windows)]
+mod yubico;
 
 /// Sets the Capacitor platform and the fetch bridge in the bundle only.
 pub const INIT_SCRIPT: &str = include_str!("init.js");
@@ -574,6 +576,10 @@ fn security_key_slots_in_use(store: &Store) -> Result<Vec<piv::Slot>, Enrollment
 #[tauri::command(rename_all = "camelCase")]
 async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> {
     run(webview, &store, |store| {
+        #[cfg(windows)]
+        if yubico::setup_needed() {
+            return Ok(json!({ "present": false, "slots": [], "setupNeeded": true }));
+        }
         #[cfg(not(target_os = "macos"))]
         {
             if !piv::card_present() {
@@ -607,6 +613,17 @@ async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> 
         }
     })
     .await
+}
+
+/// Install the Yubico software that a plugged-in YubiKey needs, with one UAC
+/// prompt. Windows only.
+#[tauri::command(rename_all = "camelCase")]
+async fn install_security_key_support(webview: Webview, store: StoreState<'_>) -> Answer<()> {
+    #[cfg(windows)]
+    let install = yubico::install;
+    #[cfg(not(windows))]
+    let install = || Err(EnrollmentError::HardwareUnavailable);
+    run_parallel(webview, &store, move |_| Ok(install()?)).await
 }
 
 /// Give a deployment entry the key and the certificate in a slot of the
@@ -946,5 +963,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         security_key,
         clear_security_key_slot,
         adopt_security_key_slot,
+        install_security_key_support,
     ]
 }
