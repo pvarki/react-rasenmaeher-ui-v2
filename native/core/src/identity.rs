@@ -40,6 +40,9 @@ pub struct IdentityStatus {
     pub key_security: Option<KeySecurity>,
     /// End of the certificate validity in milliseconds since the Unix epoch.
     pub not_after: Option<u64>,
+    /// The key came with its certificate from another device, so removing the
+    /// entry leaves the key where it is.
+    pub adopted: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -189,6 +192,7 @@ impl Identity {
                 algorithm: None,
                 key_security: None,
                 not_after: None,
+                adopted: false,
             },
             |record| record.status(),
         ))
@@ -259,6 +263,8 @@ impl Record {
             algorithm: Some(self.algorithm),
             key_security: Some(self.key_security),
             not_after: leaf.and_then(|der| not_after_millis(der)),
+            // Only `adopt` saves a certificate without a request.
+            adopted: leaf.is_some() && self.csr.is_empty(),
         }
     }
 

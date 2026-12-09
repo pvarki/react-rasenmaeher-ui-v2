@@ -1084,6 +1084,7 @@
       "remove": "Poista palvelinympäristö",
       "removeTitle": "Poistetaanko {{deployment}}?",
       "removeDescription": "Tämä poistaa tämän palvelinympäristön laiteavaimen, varmenteen ja verkkosivudatan tältä laitteelta. Jos haluat käyttää palvelinympäristöä uudelleen, sinun on rekisteröidyttävä uudelleen.",
+      "removeAdoptedDescription": "Tämä poistaa tämän palvelinympäristön varmenteen ja verkkosivustotiedot tältä laitteelta. Avain ja sen varmenne jäävät turva-avaimeen, joten voit käyttää palvelinympäristöä tällä laitteella uudelleen.",
       "removeFailed": "Sovellus ei voinut poistaa palvelinympäristöä."
     },
     "keySecurity": {
