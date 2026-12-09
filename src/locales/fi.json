@@ -311,6 +311,11 @@
   },
   "callsignSetup": {
     "makingKey": "Laitteen avainta luodaan. Turva-avaimella tämä voi kestää minuutin, ja sen valo vilkkuu sillä aikaa. Se on normaalia: pidä avain kiinni laitteessa.",
+    "softwareKey": {
+      "title": "Ei laitteistopohjaista avainten tallennusta",
+      "description": "Sovellus ei voinut luoda avainta turvasiruun tai turva-avaimeen. Avain tallennetaan ohjelmistoon. Jatka vain, jos odotat tätä tällä laitteella.",
+      "continue": "Jatka ohjelmistoavaimella"
+    },
     "title": "Aseta kutsutunnuksesi",
     "usingAdmin": "Ylläpitokoodi käytössä: {{code}}",
     "usingInvite": "Kutsukoodi käytössä: {{code}}",

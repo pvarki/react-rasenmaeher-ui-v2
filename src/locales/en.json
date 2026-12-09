@@ -311,6 +311,11 @@
   },
   "callsignSetup": {
     "makingKey": "Creating the key of this device. On a security key this can take up to a minute, and its light blinks meanwhile. That is normal: keep it plugged in.",
+    "softwareKey": {
+      "title": "No hardware key storage",
+      "description": "The app could not make the key in a security chip or on a security key. The key is kept in software. Continue only if you expect this on this device.",
+      "continue": "Continue with a software key"
+    },
     "title": "Setup Your Callsign",
     "usingAdmin": "Using admin code: {{code}}",
     "usingInvite": "Using invite code: {{code}}",
