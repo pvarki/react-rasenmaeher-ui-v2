@@ -203,12 +203,12 @@ fn picks_the_strongest_key_that_each_platform_offers() {
     let chosen =
         |platform: &Platform| strongest_key(platform).map(|key| (key.algorithm, key.security));
 
-    // StrongBox has neither algorithm, so Android uses RSA-4096 in the TEE.
+    // StrongBox has neither algorithm, so Android uses P-384 in the TEE.
     let android = platform(&[
         (Rsa4096, Tee, KeySecurity::Tee),
         (EcdsaP384, Tee, KeySecurity::Tee),
     ]);
-    assert_eq!(chosen(&android).unwrap(), (Rsa4096, KeySecurity::Tee));
+    assert_eq!(chosen(&android).unwrap(), (EcdsaP384, KeySecurity::Tee));
 
     // A Secure Enclave key beats a software RSA key.
     let iphone = platform(&[
@@ -221,11 +221,7 @@ fn picks_the_strongest_key_that_each_platform_offers() {
     );
     assert_eq!(
         *iphone.attempts.lock().unwrap(),
-        [
-            (Rsa4096, SecureElement),
-            (Rsa4096, Tee),
-            (EcdsaP384, SecureElement)
-        ]
+        [(EcdsaP384, SecureElement)]
     );
 
     // A software key returned for a TEE request does not count as a TEE key.
