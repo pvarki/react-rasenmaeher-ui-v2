@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useCallsignSetup } from "@/hooks/auth/useCallsignSetup";
 import { isNative } from "@/lib/native";
+import { cancelEnrollment } from "@/lib/enrollment";
 import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/callsign-setup")({
@@ -78,7 +79,10 @@ function CallsignSetupPage() {
           <CardContent>
             <CallsignForm
               onSubmit={submitCallsign}
-              onBack={() => navigate({ to: "/login" })}
+              onBack={async () => {
+                if (isNative) await cancelEnrollment().catch(() => {});
+                await navigate({ to: "/login" });
+              }}
               errorMessage={errorMessage}
               onErrorClear={clearError}
               isLoading={isLoading}
