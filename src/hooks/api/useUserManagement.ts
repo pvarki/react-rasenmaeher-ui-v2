@@ -2,9 +2,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useUsers } from "@/hooks/api/useUsers";
-import { usePromoteUser } from "@/hooks/api/usePromoteUser";
-import { useDemoteUser } from "@/hooks/api/useDemoteUser";
-import { useDeleteUser } from "@/hooks/api/useDeleteUser";
+import { promoteUser, usePromoteUser } from "@/hooks/api/usePromoteUser";
+import { demoteUser, useDemoteUser } from "@/hooks/api/useDemoteUser";
+import { deleteUser, useDeleteUser } from "@/hooks/api/useDeleteUser";
 
 export interface User {
   callsign: string;
@@ -31,6 +31,7 @@ export function useUserManagement({
   const [demoteConfirmOpen, setDemoteConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   const {
     data: users,
@@ -173,21 +174,32 @@ export function useUserManagement({
   };
 
   const confirmBulkAction = async () => {
-    for (const callsign of selectedUsers) {
-      if (bulkAction === "promote") {
-        await promoteUserMutation.mutateAsync({ callsign });
-      } else if (bulkAction === "demote") {
-        await demoteUserMutation.mutateAsync({ callsign });
-      } else if (bulkAction === "remove") {
-        await deleteUserMutation.mutateAsync(callsign);
+    if (!bulkAction || bulkLoading) return;
+    setBulkLoading(true);
+    try {
+      // Plain request functions: the hook callbacks would toast per user.
+      for (const callsign of selectedUsers) {
+        if (bulkAction === "promote") await promoteUser({ callsign });
+        else if (bulkAction === "demote") await demoteUser({ callsign });
+        else await deleteUser(callsign);
       }
+      toast.success(
+        t("manageUsers.messages.bulkSuccess", { count: selectedUsers.length }),
+      );
+      setSelectedUsers([]);
+      setBulkMode(false);
+      setBulkConfirmOpen(false);
+      setBulkAction(null);
+    } catch (error) {
+      toast.error(
+        t(`manageUsers.messages.${bulkAction}Failed`, {
+          error: (error as Error).message,
+        }),
+      );
+    } finally {
+      setBulkLoading(false);
+      refetch();
     }
-    toast.success(t(`manageUsers.messages.bulk${bulkAction}Success`));
-    setSelectedUsers([]);
-    setBulkMode(false);
-    setBulkConfirmOpen(false);
-    setBulkAction(null);
-    refetch();
   };
 
   const toggleBulkMode = () => {
@@ -219,6 +231,7 @@ export function useUserManagement({
     setDeleteConfirmOpen,
     bulkConfirmOpen,
     setBulkConfirmOpen,
+    bulkLoading,
 
     // Mutations
     promoteUserMutation,
