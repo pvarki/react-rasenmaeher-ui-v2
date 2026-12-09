@@ -179,9 +179,11 @@ pub fn parse_sign_in_link(
         return Err(invalid);
     }
     let url = Url::parse(&target).map_err(|_| invalid)?;
+    // The most specific deployment wins: rm.example.org before example.org.
     let origin = origins
         .into_iter()
-        .find(|origin| is_deployment_url(origin.clone(), url.to_string()))
+        .filter(|origin| is_deployment_url(origin.clone(), url.to_string()))
+        .max_by_key(String::len)
         .ok_or(invalid)?;
     let redirect_uri = url
         .query_pairs()
