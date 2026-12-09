@@ -1058,7 +1058,16 @@
       "overwrite": "Sovellus kirjoittaa vanhan avaimen päälle uuden, joten vanha avain häviää ja paikka vapautuu.",
       "confirmDelete": "Poista",
       "deleted": "Avain poistettiin.",
-      "deleteFailed": "Sovellus ei voinut poistaa avainta. Tarkista PIN ja yritä uudelleen."
+      "deleteFailed": "Sovellus ei voinut poistaa avainta. Tarkista PIN ja yritä uudelleen.",
+      "adopt": "Käytä tällä laitteella",
+      "adoptTitle": "Käytetäänkö kutsumerkin {{callsign}} avainta tällä laitteella?",
+      "adoptDescription": "Toinen laite on rekisteröinyt tämän avaimen. Anna sen palvelinympäristön osoite. Sovellus tarkistaa, että turva-avaimen varmenne kuuluu siihen palvelinympäristöön. Jos poistat palvelinympäristön myöhemmin tältä laitteelta, avain jää turva-avaimeen.",
+      "adoptAddressLabel": "Palvelinympäristön osoite",
+      "adoptConfirm": "Käytä avainta",
+      "adopted": "Palvelinympäristö lisättiin. Avaa se kirjautuaksesi turva-avaimella.",
+      "adoptAddress": "Tarkista palvelinympäristön osoite.",
+      "adoptOtherDeployment": "Turva-avaimen varmenne ei kuulu tähän palvelinympäristöön, tai se ei ole enää voimassa.",
+      "adoptFailed": "Sovellus ei voinut käyttää avainta. Tarkista osoite ja turva-avain ja yritä uudelleen."
     },
     "deployments": {
       "keyMissing": "Liitä turva-avain, jolla tämän laitteen avain on.",
