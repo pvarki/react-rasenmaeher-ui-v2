@@ -393,8 +393,9 @@ pub fn open(
         window.on_window_event({
             let (app, flow) = (app.clone(), flow.clone());
             move |event| {
+                // The user closed the window: open the deployment list.
                 if let WindowEvent::Destroyed = event {
-                    destroyed(&app, &flow);
+                    shut(&app, &flow, Some("deployments"), closed());
                 }
             }
         });
@@ -537,15 +538,6 @@ fn shut(app: &AppHandle, flow: &Shared, reason: Option<&str>, error: PluginError
     });
 }
 
-fn fail(app: &AppHandle, flow: &Shared) {
-    shut(app, flow, None, identity_failed());
-}
-
-/// The user closed the window: open the deployment list.
-fn destroyed(app: &AppHandle, flow: &Shared) {
-    shut(app, flow, Some("deployments"), closed());
-}
-
 fn navigation(app: &AppHandle, flow: &Shared, url: &Url) -> bool {
     if url.as_str() == "about:blank" {
         return true;
@@ -576,7 +568,7 @@ fn navigation(app: &AppHandle, flow: &Shared, url: &Url) -> bool {
         open_external(url);
     } else {
         drop(state);
-        fail(app, flow);
+        shut(app, flow, None, identity_failed());
     }
     false
 }
@@ -712,12 +704,12 @@ fn read_probe(
                 Some(entry) => {
                     let _ = window.navigate(entry);
                 }
-                None => fail(&app, &flow),
+                None => shut(&app, &flow, None, identity_failed()),
             }
         }
     });
     if read.is_err() {
-        fail(app, flow);
+        shut(app, flow, None, identity_failed());
     }
 }
 
@@ -752,7 +744,7 @@ fn read_probe(
                     Some(entry) => {
                         let _ = window.navigate(entry);
                     }
-                    None => fail(&app, &flow),
+                    None => shut(&app, &flow, None, identity_failed()),
                 }
                 Ok(())
             }
@@ -766,11 +758,11 @@ fn read_probe(
             })
         };
         if started.is_err() {
-            fail(&app, &flow);
+            shut(&app, &flow, None, identity_failed());
         }
     });
     if read.is_err() {
-        fail(&failed.0, &failed.1);
+        shut(&failed.0, &failed.1, None, identity_failed());
     }
 }
 
