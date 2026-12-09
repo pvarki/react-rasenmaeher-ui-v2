@@ -40,13 +40,6 @@ function ApproveUsersPage() {
     }
   }, [callsign, userTypeLoading, navigate, t]);
 
-  useEffect(() => {
-    if (!userTypeLoading && userType !== "admin") {
-      toast.error(t("approveUsers.forbidden"));
-      navigate({ to: "/" });
-    }
-  }, [userType, userTypeLoading, navigate, t]);
-
   const {
     data: enrollmentList,
     isLoading,
