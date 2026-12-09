@@ -71,7 +71,7 @@ export interface DeviceIdentityPlugin {
 
   /**
    * Same id and common name: return the saved CSR and keep the key.
-   * New common name: make a new key and a new CSR.
+   * New common name: keep the key and make a new CSR.
    * Phase "ready": reject. Remove the deployment first.
    */
   prepareCsr(options: {
