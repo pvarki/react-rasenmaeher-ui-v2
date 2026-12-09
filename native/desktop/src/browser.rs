@@ -215,7 +215,7 @@ pub fn open(
     };
     // The PIN prompt of a security key comes before the window, not in the
     // middle of a TLS handshake.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     crate::keys::unlock(&key_reference)?;
     // One device can hold an administrator and a user of the same deployment.
     let title = format!("{} · {callsign}", label(&deployment));
