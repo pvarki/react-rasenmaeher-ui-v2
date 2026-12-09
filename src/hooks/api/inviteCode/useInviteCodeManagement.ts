@@ -103,13 +103,6 @@ export function useInviteCodeManagement() {
     }
   }, [callsign, userTypeLoading, navigate, t]);
 
-  useEffect(() => {
-    if (!userTypeLoading && userType !== "admin") {
-      toast.error(t("addUsers.messages.forbiddenError"));
-      navigate({ to: "/" });
-    }
-  }, [userType, userTypeLoading, navigate, t]);
-
   // Walkthrough on first visit
   useEffect(() => {
     // The help button still opens this; only the uninvited appearance stops.
