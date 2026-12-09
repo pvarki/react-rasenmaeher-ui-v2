@@ -42,7 +42,17 @@ pub fn random(length: usize) -> Result<Vec<u8>, EnrollmentError> {
 
 /// Load and initialize a PKCS#11 module.
 pub fn load(module: &str) -> Option<Pkcs11> {
-    let context = Pkcs11::new(module).ok()?;
+    // Debian and Ubuntu put tpm2-pkcs11 only in the p11-kit module folder,
+    // which is not on the library path.
+    let arch = std::env::consts::ARCH;
+    let context = [
+        module.to_owned(),
+        format!("/usr/lib/{arch}-linux-gnu/pkcs11/{module}"),
+        format!("/usr/lib64/pkcs11/{module}"),
+        format!("/usr/lib/pkcs11/{module}"),
+    ]
+    .into_iter()
+    .find_map(|path| Pkcs11::new(path).ok())?;
     context.initialize(CInitializeArgs::OsThreads).ok()?;
     Some(context)
 }
