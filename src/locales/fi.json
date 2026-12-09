@@ -473,7 +473,9 @@
     },
     "tooltips": {
       "cannotRemove": "Et voi poistaa itseäsi",
-      "cannotDemote": "Et voi alentaa itseäsi"
+      "cannotDemote": "Et voi alentaa itseäsi",
+      "cannotPromoteAdmins": "Valinnassa on ylläpitäjiä. Poista heidät valinnasta ylentääksesi.",
+      "cannotDemoteNonAdmins": "Valitse vähintään yksi ylläpitäjä alennettavaksi."
     },
     "confirmModals": {
       "promote": {
