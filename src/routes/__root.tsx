@@ -20,6 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { APP_ROUTES, startRoute } from "@/lib/appStart";
 import { isNative } from "@/lib/native";
+import { NO_LOGIN_PATHS } from "@/lib/authPaths";
 import { sessionValue } from "@/lib/session";
 
 export const Route = createRootRoute({
@@ -85,12 +86,9 @@ function RootLayout() {
     }
   }, [location.pathname, isMobile, isTablet]);
 
+  // /approve-user has no app frame, but it needs an admin login.
   const isAuthPage =
-    location.pathname === "/login" ||
-    location.pathname === "/waiting-room" ||
-    location.pathname === "/mtls-install" ||
-    location.pathname === "/callsign-setup" ||
-    location.pathname === "/error" ||
+    NO_LOGIN_PATHS.includes(location.pathname) ||
     location.pathname === "/approve-user";
 
   const isProductPage = location.pathname.startsWith("/product/");
