@@ -73,15 +73,26 @@ const initializeApp = async () => {
   );
 };
 
+// A start failure, such as unreadable native state, shows its message instead of a blank page.
+const showStartError = (error: unknown) => {
+  console.error("Failed to initialize app:", error);
+  const root = document.getElementById("root") as HTMLElement;
+  const alert = document.createElement("div");
+  alert.setAttribute("role", "alert");
+  alert.style.padding = "2rem";
+  const title = document.createElement("h1");
+  title.textContent = i18n.t("error.default.title");
+  const message = document.createElement("p");
+  message.textContent = error instanceof Error ? error.message : String(error);
+  alert.append(title, message);
+  root.replaceChildren(alert);
+};
+
 // Ensure DOM is ready before initializing
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => {
-    initializeApp().catch((error) => {
-      console.error("Failed to initialize app:", error);
-    });
+    initializeApp().catch(showStartError);
   });
 } else {
-  initializeApp().catch((error) => {
-    console.error("Failed to initialize app:", error);
-  });
+  initializeApp().catch(showStartError);
 }
