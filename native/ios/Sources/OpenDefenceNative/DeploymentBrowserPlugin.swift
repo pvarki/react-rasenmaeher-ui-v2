@@ -18,8 +18,19 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   private var browser: DeploymentBrowser?
   /// The open or signIn call of the browser until its first page is visible.
   private var pending: CAPPluginCall?
+  /// Each open, signIn and close takes a new number. Only the newest may show a browser.
+  private var generation = 0
+  private let lock = NSLock()
+
+  private func nextGeneration() -> Int {
+    lock.withLock {
+      generation += 1
+      return generation
+    }
+  }
 
   @objc func open(_ call: CAPPluginCall) {
+    let ticket = nextGeneration()
     call.attempt {
       let deployment = try self.store.deployment(try call.required("id"))
       let url = try call.required("url")
@@ -38,12 +49,13 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       // Resolve the call when the first page is visible. Reject it if the server does
       // not confirm the identity.
       try self.show(
-        call, deployment, entry,
+        call, ticket, deployment, entry,
         probeUrl.flatMap(URL.init(string:)).map { Probe(url: $0, expect: expect) }, nil)
     }
   }
 
   @objc func close(_ call: CAPPluginCall) {
+    _ = nextGeneration()
     DispatchQueue.main.async {
       self.destroy()
       call.resolve()
@@ -62,6 +74,7 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   @objc func signIn(_ call: CAPPluginCall) {
+    let ticket = nextGeneration()
     call.attempt {
       // Check the link again. The first check was for the confirmation text only.
       let (deployments, link) = try self.signInTargets(try call.required("link"))
@@ -72,12 +85,14 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       guard let entry = URL(string: link.url) else {
         throw PluginError(code: "InvalidUrl", message: "The sign-in URL is not valid.")
       }
-      try self.show(call, deployment, entry, nil, link)
+      try self.show(call, ticket, deployment, entry, nil, link)
     }
   }
 
   /// Close the browser of a deployment that the user removes. Call it on the main thread.
   @MainActor func closeFor(_ id: String) {
+    // Also stop a browser of this deployment that is not visible yet.
+    _ = nextGeneration()
     if browser?.deployment.id == id { destroy() }
   }
 
@@ -90,8 +105,8 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   private func show(
-    _ call: CAPPluginCall, _ deployment: Deployment, _ entry: URL, _ probe: Probe?,
-    _ signIn: SignInLink?
+    _ call: CAPPluginCall, _ ticket: Int, _ deployment: Deployment, _ entry: URL,
+    _ probe: Probe?, _ signIn: SignInLink?
   ) throws {
     // The website data store of a deployment is named by its id. Never fall back to the default store.
     guard let uuid = UUID(uuidString: deployment.id) else {
@@ -102,6 +117,11 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       try store.identity(deployment.id).credentials(), keys: store.keys(deployment.id))
     let barLabel = call.getString("barLabel") ?? "Deployments"
     DispatchQueue.main.async {
+      // A newer open, signIn or close came while the key was loading.
+      guard self.lock.withLock({ self.generation }) == ticket else {
+        call.reject("The deployment browser closed.", "Closed")
+        return
+      }
       self.destroy()
       let browser = DeploymentBrowser(
         deployment: deployment, dataStore: WKWebsiteDataStore(forIdentifier: uuid),
