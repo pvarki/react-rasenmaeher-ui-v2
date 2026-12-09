@@ -29,11 +29,13 @@ mod browser;
 #[cfg_attr(target_os = "macos", path = "mac/caption.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/caption.rs")]
 mod caption;
+#[cfg(target_os = "macos")]
+#[path = "mac/cardkey.rs"]
+mod cardkey;
 #[cfg(windows)]
 mod certstore;
 #[cfg(windows)]
 mod chuid;
-#[cfg(not(target_os = "macos"))]
 mod der;
 #[cfg(target_os = "macos")]
 #[path = "mac/enclave.rs"]
@@ -41,12 +43,10 @@ mod enclave;
 #[cfg_attr(target_os = "macos", path = "mac/keys.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/keys.rs")]
 mod keys;
-#[cfg(not(target_os = "macos"))]
 mod p11;
+#[cfg_attr(target_os = "macos", path = "mac/pin.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/pin.rs")]
-#[cfg(not(target_os = "macos"))]
 mod pin;
-#[cfg(not(target_os = "macos"))]
 mod piv;
 mod scheme;
 #[cfg_attr(target_os = "macos", path = "mac/state.rs")]
@@ -124,7 +124,7 @@ impl Store {
             .map_err(|_| PluginError::from(EnrollmentError::StorageUnavailable))?;
         #[cfg(target_os = "linux")]
         tpm::configure(&directory);
-        #[cfg(windows)]
+        #[cfg(not(target_os = "linux"))]
         keys::configure(&directory);
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::NativeTls)
@@ -483,7 +483,6 @@ async fn install_chain(
         // A key on a security key gets the certificate in its slot, so the slot
         // shows its callsign and deployment even after this app loses its data.
         // On Windows, the smart card minidriver also finds the key by it.
-        #[cfg(not(target_os = "macos"))]
         if let (Some(slot), Some(leaf)) = (
             keys::piv_slot(&credentials.key_reference),
             credentials.certificate_chain.first(),
@@ -507,7 +506,7 @@ async fn install_chain(
                 .certificate_chain
                 .first()
                 .ok_or(EnrollmentError::InvalidCertificate)?;
-            enclave::identity(leaf, &*keys::open(&credentials.key_reference)?)?;
+            enclave::identity(leaf, &*keys::open(&credentials.key_reference, leaf)?)?;
         }
         Ok(status_json(&status))
     })
@@ -540,7 +539,6 @@ fn install_certificate(
 /// The common names of the subject and the issuer of a certificate. The
 /// placeholder certificate of a PIV key generation names itself, and an
 /// attestation names no deployment.
-#[cfg(not(target_os = "macos"))]
 fn certificate_names(der: &[u8]) -> Option<(String, String)> {
     use x509_parser::prelude::FromDer;
     let (_, certificate) = x509_parser::certificate::X509Certificate::from_der(der).ok()?;
@@ -556,7 +554,6 @@ fn certificate_names(der: &[u8]) -> Option<(String, String)> {
 }
 
 /// The security key slots of the deployments on this device, as `serial:id`.
-#[cfg(not(target_os = "macos"))]
 fn security_key_slots_in_use(store: &Store) -> Result<Vec<piv::Slot>, EnrollmentError> {
     Ok(store
         .catalog
@@ -580,37 +577,28 @@ async fn security_key(webview: Webview, store: StoreState<'_>) -> Answer<Value> 
         if yubico::setup_needed() {
             return Ok(json!({ "present": false, "slots": [], "setupNeeded": true }));
         }
-        #[cfg(not(target_os = "macos"))]
-        {
-            if !piv::card_present() {
-                piv::forget();
-                return Ok(json!({ "present": false, "slots": [] }));
-            }
-            let in_use = security_key_slots_in_use(store)?;
-            let (serial, used) = piv::with(|card| Ok((card.serial().to_owned(), card.used())))?;
-            let slots: Vec<Value> = used
-                .into_iter()
-                .map(|(id, certificate)| {
-                    let mut slot = json!({
-                        "slot": piv::slot_name(id),
-                        "inUse": in_use.iter().any(|used| used.serial == serial && used.id == id),
-                    });
-                    if let Some((callsign, issuer)) =
-                        certificate.as_deref().and_then(certificate_names)
-                    {
-                        slot["callsign"] = json!(callsign);
-                        slot["issuer"] = json!(issuer);
-                    }
-                    slot
-                })
-                .collect();
-            Ok(json!({ "present": true, "slots": slots }))
+        if !piv::card_present() {
+            piv::forget();
+            return Ok(json!({ "present": false, "slots": [] }));
         }
-        #[cfg(target_os = "macos")]
-        {
-            let _ = store;
-            Ok(json!({ "present": false, "slots": [] }))
-        }
+        let in_use = security_key_slots_in_use(store)?;
+        let (serial, used) = piv::with(|card| Ok((card.serial().to_owned(), card.used())))?;
+        let slots: Vec<Value> = used
+            .into_iter()
+            .map(|(id, certificate)| {
+                let mut slot = json!({
+                    "slot": piv::slot_name(id),
+                    "inUse": in_use.iter().any(|used| used.serial == serial && used.id == id),
+                });
+                if let Some((callsign, issuer)) = certificate.as_deref().and_then(certificate_names)
+                {
+                    slot["callsign"] = json!(callsign);
+                    slot["issuer"] = json!(issuer);
+                }
+                slot
+            })
+            .collect();
+        Ok(json!({ "present": true, "slots": slots }))
     })
     .await
 }
@@ -639,43 +627,35 @@ async fn adopt_security_key_slot(
     root_pem: String,
 ) -> Answer<Value> {
     run(webview, &store, move |store| {
-        #[cfg(not(target_os = "macos"))]
-        {
-            let number = piv::slot_id(&slot).ok_or(EnrollmentError::KeyUnavailable)?;
-            let in_use = security_key_slots_in_use(store)?;
-            let (public_key, leaf, slot) = piv::with(|card| {
-                let slot = piv::Slot {
-                    serial: card.serial().to_owned(),
-                    id: number,
-                };
-                if in_use.contains(&slot) {
-                    return Err(EnrollmentError::KeyUnavailable);
-                }
-                let leaf = card
-                    .used()
-                    .into_iter()
-                    .find_map(|(id, certificate)| (id == number).then_some(certificate)?)
-                    .ok_or(EnrollmentError::InvalidCertificate)?;
-                Ok((card.public_key(&slot)?, leaf, slot))
-            })?;
-            let identity = store.identity(&id)?;
-            let status = identity.adopt(
-                keys::piv_reference(&slot),
-                KeySecurity::SecurityKey,
-                public_key,
-                leaf,
-                intermediates_pem,
-                root_pem,
-            )?;
-            #[cfg(windows)]
-            install_certificate(store.deployment(&id)?, &identity.credentials()?)?;
-            Ok(status_json(&status))
-        }
-        #[cfg(target_os = "macos")]
-        {
-            let _ = (store, id, slot, intermediates_pem, root_pem);
-            Err(EnrollmentError::HardwareUnavailable.into())
-        }
+        let number = piv::slot_id(&slot).ok_or(EnrollmentError::KeyUnavailable)?;
+        let in_use = security_key_slots_in_use(store)?;
+        let (public_key, leaf, slot) = piv::with(|card| {
+            let slot = piv::Slot {
+                serial: card.serial().to_owned(),
+                id: number,
+            };
+            if in_use.contains(&slot) {
+                return Err(EnrollmentError::KeyUnavailable);
+            }
+            let leaf = card
+                .used()
+                .into_iter()
+                .find_map(|(id, certificate)| (id == number).then_some(certificate)?)
+                .ok_or(EnrollmentError::InvalidCertificate)?;
+            Ok((card.public_key(&slot)?, leaf, slot))
+        })?;
+        let identity = store.identity(&id)?;
+        let status = identity.adopt(
+            keys::piv_reference(&slot),
+            KeySecurity::SecurityKey,
+            public_key,
+            leaf,
+            intermediates_pem,
+            root_pem,
+        )?;
+        #[cfg(windows)]
+        install_certificate(store.deployment(&id)?, &identity.credentials()?)?;
+        Ok(status_json(&status))
     })
     .await
 }
@@ -689,26 +669,18 @@ async fn clear_security_key_slot(
     slot: String,
 ) -> Answer<Value> {
     run(webview, &store, move |store| {
-        #[cfg(not(target_os = "macos"))]
-        {
-            let id = piv::slot_id(&slot).ok_or(EnrollmentError::KeyUnavailable)?;
-            let in_use = security_key_slots_in_use(store)?;
-            piv::with(|card| {
-                if in_use
-                    .iter()
-                    .any(|used| used.serial == card.serial() && used.id == id)
-                {
-                    return Err(EnrollmentError::KeyUnavailable);
-                }
-                card.clear(id)
-            })?;
-            Ok(json!({}))
-        }
-        #[cfg(target_os = "macos")]
-        {
-            let _ = (store, slot);
-            Err(EnrollmentError::HardwareUnavailable.into())
-        }
+        let id = piv::slot_id(&slot).ok_or(EnrollmentError::KeyUnavailable)?;
+        let in_use = security_key_slots_in_use(store)?;
+        piv::with(|card| {
+            if in_use
+                .iter()
+                .any(|used| used.serial == card.serial() && used.id == id)
+            {
+                return Err(EnrollmentError::KeyUnavailable);
+            }
+            card.clear(id)
+        })?;
+        Ok(json!({}))
     })
     .await
 }
@@ -717,9 +689,7 @@ async fn clear_security_key_slot(
 async fn status(webview: Webview, store: StoreState<'_>, id: String) -> Answer<Value> {
     run(webview, &store, move |store| {
         let identity = store.identity(&id)?;
-        #[allow(unused_mut)]
         let mut value = status_json(&identity.status()?);
-        #[cfg(not(target_os = "macos"))]
         if let Ok(credentials) = identity.credentials()
             && keys::piv_slot(&credentials.key_reference).is_some_and(|slot| !piv::present(&slot))
         {

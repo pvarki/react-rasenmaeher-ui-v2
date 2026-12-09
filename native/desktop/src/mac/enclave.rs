@@ -68,6 +68,7 @@ unsafe extern "C" {
         error: *mut *mut c_void,
     ) -> *mut NSData;
     fn SecCertificateCreateWithData(allocator: *const c_void, data: &NSData) -> *mut AnyObject;
+    fn SecCertificateCopyKey(certificate: &AnyObject) -> *mut AnyObject;
     fn SecIdentityCreate(
         allocator: *const c_void,
         certificate: &AnyObject,
@@ -82,7 +83,7 @@ fn owned<T: objc2::Message>(object: *mut T) -> Result<Retained<T>, EnrollmentErr
     unsafe { Retained::from_raw(object) }.ok_or(EnrollmentError::KeyUnavailable)
 }
 
-fn attributes(entries: &[(&NSString, &AnyObject)]) -> Retained<Attributes> {
+pub fn attributes(entries: &[(&NSString, &AnyObject)]) -> Retained<Attributes> {
     let (keys, values): (Vec<_>, Vec<_>) = entries.iter().copied().unzip();
     NSDictionary::from_slices(&keys, &values)
 }
@@ -205,6 +206,18 @@ pub fn unseal(key: &AnyObject, sealed: &[u8]) -> Result<Vec<u8>, EnrollmentError
         )
     };
     Ok(owned(data)?.to_vec())
+}
+
+/// The public key of a certificate.
+pub fn certificate_key(leaf: &[u8]) -> Result<Object, EnrollmentError> {
+    // SAFETY: the arguments are valid objects.
+    unsafe {
+        let certificate = owned(SecCertificateCreateWithData(
+            ptr::null(),
+            &NSData::with_bytes(leaf),
+        ))?;
+        owned(SecCertificateCopyKey(&certificate))
+    }
 }
 
 /// The certificate and its private key, for a TLS client certificate request.
