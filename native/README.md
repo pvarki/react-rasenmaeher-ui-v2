@@ -50,6 +50,28 @@ agent or `window.Capacitor` in other files.
 4. Each method that starts a long operation takes the deployment `id`.
 5. In a browser, Capacitor rejects each call.
 
+## Device keys
+
+The core sets the key order in `KEY_PREFERENCE` (`core/src/certificate.rs`).
+All platforms use the same order and the same check. A hardware key comes
+before a software key. The app does not use P-256 keys.
+
+On an iPhone, expect a software key:
+
+- The app asks the Secure Enclave for a P-384 key.
+- Apple documents P-256 as the only key type of the Secure Enclave. Thus the
+  request usually fails.
+- Then the app makes a software key in the keychain. The key is
+  `WhenUnlockedThisDeviceOnly`, and no API exports it.
+- `keySecurity` tells where the key is on the device.
+
+Keep the Secure Enclave code. The Secure Enclave supports post-quantum
+signature keys from iOS 26. When TLS also supports them, the app can use them
+with the same check.
+
+Hardware protection on an iPhone needs an external smart card, for example a
+YubiKey. The app does not support a smart card on an iPhone yet.
+
 ## Build
 
 Install [Rustup](https://rustup.rs/), Node.js 24 and pnpm 11. The Rust
