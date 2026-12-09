@@ -60,6 +60,14 @@ pub struct Credentials {
     pub certificate_chain: Vec<Vec<u8>>,
 }
 
+/// The saved key of a deployment, also before approval and after expiry.
+pub struct SavedKey {
+    pub key_reference: String,
+    pub spki: Vec<u8>,
+    /// The saved leaf certificate, checked or not.
+    pub leaf: Option<Vec<u8>>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Record {
     version: u32,
@@ -225,6 +233,17 @@ impl Identity {
 }
 
 impl Identity {
+    /// The saved key without a check of the chain, so the caller knows which
+    /// key this deployment owns while it waits for approval or has expired.
+    pub fn saved_key(&self) -> Result<Option<SavedKey>, EnrollmentError> {
+        let _operation = self.lock()?;
+        Ok(self.load()?.map(|record| SavedKey {
+            leaf: record.chain.and_then(|chain| chain.into_iter().next()),
+            key_reference: record.key_reference,
+            spki: record.spki,
+        }))
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, ()>, EnrollmentError> {
         self.operation.try_lock().map_err(|error| match error {
             TryLockError::WouldBlock => EnrollmentError::Busy,

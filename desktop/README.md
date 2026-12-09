@@ -218,6 +218,16 @@ different:
   the certificate. The deployment window probe then checks that the
   deployment accepts the key. Removing such a deployment leaves the key on the
   security key.
+- The list of keys on the security key shows the slot of each deployment on
+  this device as in use. This includes a deployment that waits for approval
+  and a deployment with an expired certificate. The app does not clear or
+  reuse such a slot. For an expired deployment, the list offers to remove the
+  deployment. For an expired certificate of another computer, the list does
+  not offer "Use on this device".
+- Before the app removes the key of a deployment, it compares the public key
+  in the slot with the saved public key of the deployment. If they are not the
+  same, the app keeps the key in the slot and removes only the deployment.
+  This applies on Windows and macOS too.
 
 Limits on Linux:
 

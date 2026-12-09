@@ -183,6 +183,11 @@ fn raw_public_key(encoded: &[u8]) -> Vec<u8> {
     }
 }
 
+/// Whether two public keys are the same key. Each is an SPKI or a raw key.
+pub fn same_key(first: &[u8], second: &[u8]) -> bool {
+    raw_public_key(first) == raw_public_key(second)
+}
+
 fn has_algorithm(spki: &[u8], algorithm: KeyAlgorithm) -> bool {
     let Ok((rest, info)) = SubjectPublicKeyInfo::from_der(spki) else {
         return false;
@@ -311,7 +316,7 @@ pub(crate) fn validate_identity_der(
 }
 
 /// End of the validity of a certificate in milliseconds since the Unix epoch.
-pub(crate) fn not_after_millis(der: &[u8]) -> Option<u64> {
+pub fn not_after_millis(der: &[u8]) -> Option<u64> {
     let seconds = x509(der).ok()?.validity().not_after.timestamp();
     u64::try_from(seconds).ok()?.checked_mul(1000)
 }
@@ -351,7 +356,7 @@ pub(crate) fn leaf_key(
     let invalid = EnrollmentError::InvalidCertificate;
     let cert = x509(leaf)?;
     let spki = cert.public_key().raw.to_vec();
-    if raw_public_key(&spki) != raw_public_key(public_key) {
+    if !same_key(&spki, public_key) {
         return Err(EnrollmentError::KeyUnavailable);
     }
     let name = cert
