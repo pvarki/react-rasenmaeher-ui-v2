@@ -247,6 +247,13 @@ function AdminToolsPage() {
     }
   }, [callsign, userTypeLoading, navigate, t]);
 
+  useEffect(() => {
+    if (!userTypeLoading && userType !== "admin") {
+      toast.error(t("common.forbiddenAdminAccess"));
+      navigate({ to: "/" });
+    }
+  }, [userType, userTypeLoading, navigate, t]);
+
   if (!userTypeLoading && userType !== "admin") {
     return (
       <div
