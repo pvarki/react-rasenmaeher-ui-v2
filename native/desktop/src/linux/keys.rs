@@ -84,8 +84,8 @@ pub fn provider(name: String) -> Box<dyn KeyProvider> {
 impl LinuxKeys {
     /// Whether this enrollment keeps the key on the security key: when one is
     /// plugged in at the first key request. The answer holds for every
-    /// algorithm that the core tries, so an older security key without RSA-4096
-    /// still gets a P-384 key before the TPM gets an RSA-4096 key.
+    /// algorithm that the core tries, so a security key that cannot make one
+    /// algorithm gets the next one before the TPM gets a key.
     // shortcut: a plugged-in security key always wins, make it a choice of the user or the deployment before a release.
     fn on_card(&self) -> bool {
         let Ok(mut choice) = self.on_card.lock() else {
