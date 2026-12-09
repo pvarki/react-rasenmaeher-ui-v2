@@ -44,6 +44,8 @@ interface Request {
   code: string;
   codeType: "admin" | "user";
   callsign: string;
+  /** Asked when the device can make only a software key. False stops here. */
+  confirmSoftwareKey: () => Promise<boolean>;
 }
 
 // A one-time admin code gives its token only once. Keep the token for a
@@ -68,7 +70,12 @@ export async function enrollWithDeviceKey(
   }
 }
 
-async function enroll({ code, codeType, callsign }: Request) {
+async function enroll({
+  code,
+  codeType,
+  callsign,
+  confirmSoftwareKey,
+}: Request) {
   const origin = deploymentOrigin();
   if (!origin) throw new EnrollmentError("device");
 
@@ -99,6 +106,7 @@ async function enroll({ code, codeType, callsign }: Request) {
   };
 
   let csr: string;
+  let software: boolean;
   try {
     const prepared = await DeviceIdentity.prepareCsr({
       id,
@@ -106,11 +114,17 @@ async function enroll({ code, codeType, callsign }: Request) {
       rootPem,
     });
     csr = prepared.csrPem;
+    software = prepared.keySecurity === "software";
   } catch (error) {
     const code = (error as { code?: string }).code;
     // A certificate is installed: keep the deployment.
     if (code !== "ActiveEnrollment") await discard();
     throw new EnrollmentError("device", { code });
+  }
+  // The user may expect a security chip or a security key. Nothing is sent yet.
+  if (software && !(await confirmSoftwareKey())) {
+    await discard();
+    return undefined;
   }
 
   let token: string | undefined;
