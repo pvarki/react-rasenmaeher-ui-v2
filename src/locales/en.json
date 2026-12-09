@@ -473,7 +473,9 @@
     },
     "tooltips": {
       "cannotRemove": "You cannot remove yourself from this application",
-      "cannotDemote": "You cannot demote yourself"
+      "cannotDemote": "You cannot demote yourself",
+      "cannotPromoteAdmins": "The selection contains admins. Deselect them to promote.",
+      "cannotDemoteNonAdmins": "Select at least one admin to demote."
     },
     "confirmModals": {
       "promote": {
