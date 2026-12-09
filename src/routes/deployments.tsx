@@ -297,7 +297,7 @@ function DeploymentsPage() {
           {t("native.deployments.add")}
         </Button>
 
-        {isDesktop && <SecurityKeySlots />}
+        {isDesktop && <SecurityKeySlots onAdopted={() => void refresh()} />}
       </div>
 
       <AlertDialog

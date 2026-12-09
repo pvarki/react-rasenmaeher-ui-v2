@@ -134,6 +134,13 @@ different:
 - The title bars have the deployment colour where GTK draws the title bar,
   as on Wayland. Where the window manager draws the title bar, the windows
   keep the theme colours.
+- A security key slot that another computer enrolled can serve this
+  computer too. In the list of keys on the security key, "Use on this device"
+  asks for the deployment address. The app checks that the certificate in the
+  slot leads to the root of that deployment, and that the card has the key of
+  the certificate. The deployment window probe then checks that the
+  deployment accepts the key. Removing such a deployment leaves the key on the
+  security key.
 
 Limits on Linux:
 
