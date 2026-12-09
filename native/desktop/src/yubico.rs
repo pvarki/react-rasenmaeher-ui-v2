@@ -32,11 +32,11 @@ struct Installer {
 // shortcut: pinned versions, update the URLs and hashes when Yubico releases a fix that the app needs.
 const PIV_TOOL: Installer = Installer {
     url: "https://developers.yubico.com/yubico-piv-tool/Releases/yubico-piv-tool-2.7.3-win64.msi",
-    sha256: "11BA3AE2FEF97DB0E8CC38FB61C84E2473D67E7A9BE732A47DAEDC80D304C379",
+    sha256: "11BA3AE2FEF97DB0E8CC38FB61C84E2473D67E7A9BE732A47DAEDC80D304C379", // pragma: allowlist secret
 };
 const MINIDRIVER: Installer = Installer {
     url: "https://downloads.yubico.com/support/YubiKey-Minidriver-5.0.4.273-x64.msi",
-    sha256: "4C657C148C6DA60127094F8A64345317906A49DF25C3AAD0898C0FEFA6E07FB3",
+    sha256: "4C657C148C6DA60127094F8A64345317906A49DF25C3AAD0898C0FEFA6E07FB3", // pragma: allowlist secret
 };
 
 /// Whether a YubiKey is plugged in, from the names of the smart card readers.
