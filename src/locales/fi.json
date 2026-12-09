@@ -1052,6 +1052,7 @@
       "unknown": "Tuntematon avain",
       "noCertificate": "Mikään varmenne ei kerro, mihin palvelinympäristöön tämä avain kuuluu.",
       "inUse": "Tämän laitteen palvelinympäristö käyttää tätä avainta",
+      "expired": "Vanhentunut",
       "delete": "Poista paikan {{slot}} avain",
       "deleteTitle": "Poistetaanko paikan {{slot}} avain?",
       "deleteDescription": "Mikään tämän laitteen palvelinympäristö ei käytä tätä avainta. Jos jokin palvelinympäristö käyttää sitä vielä muualla, sillä ei voi enää kirjautua. Tätä ei voi perua.",

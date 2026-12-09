@@ -37,11 +37,14 @@ export interface IdentityStatus {
 export interface SecurityKeySlot {
   /** The PIV slot, "82" to "95". */
   slot: string;
-  /** A deployment on this device uses the key. */
+  /** A deployment on this device uses the key, also before approval and after expiry. */
   inUse: boolean;
+  /** The id of the deployment on this device that uses the key. */
+  deployment?: string;
   /** From the certificate in the slot, if the app wrote one. */
   callsign?: string;
   issuer?: string;
+  expired?: boolean;
 }
 
 export interface SecurityKey {

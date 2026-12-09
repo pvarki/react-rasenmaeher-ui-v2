@@ -1052,6 +1052,7 @@
       "unknown": "Okänd nyckel",
       "noCertificate": "Inget certifikat visar vilken miljö nyckeln hör till.",
       "inUse": "Används av en miljö på den här enheten",
+      "expired": "Utgången",
       "delete": "Radera nyckeln på plats {{slot}}",
       "deleteTitle": "Radera nyckeln på plats {{slot}}?",
       "deleteDescription": "Ingen miljö på den här enheten använder nyckeln. En miljö som fortfarande använder den någon annanstans kan inte längre logga in med den. Detta kan inte ångras.",

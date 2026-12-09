@@ -33,9 +33,12 @@ import { adoptSecurityKey } from "@/lib/enrollment";
  */
 export function SecurityKeySlots({
   onAdopted,
+  onRemove,
 }: {
   /** A deployment entry now uses a key that another device enrolled. */
   onAdopted?: () => void;
+  /** Ask to remove the deployment on this device that has an expired key. */
+  onRemove?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const [key, setKey] = useState<SecurityKey>();
@@ -158,10 +161,11 @@ export function SecurityKeySlots({
                 {slot.inUse
                   ? t("native.securityKey.inUse")
                   : (slot.issuer ?? t("native.securityKey.noCertificate"))}
+                {slot.expired && ` · ${t("native.securityKey.expired")}`}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              {!slot.inUse && slot.callsign && (
+              {!slot.inUse && slot.callsign && !slot.expired && (
                 <Tooltip delayDuration={700}>
                   <TooltipTrigger asChild>
                     <Button
@@ -182,6 +186,18 @@ export function SecurityKeySlots({
                     {t("native.securityKey.adoptHelp")}
                   </TooltipContent>
                 </Tooltip>
+              )}
+              {slot.inUse && slot.expired && slot.deployment && onRemove && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("native.deployments.remove")}
+                  data-testid="security-key-remove-deployment"
+                  disabled={busy}
+                  onClick={() => slot.deployment && onRemove(slot.deployment)}
+                >
+                  <Trash2 className="size-5" />
+                </Button>
               )}
               {!slot.inUse && (
                 <Button
