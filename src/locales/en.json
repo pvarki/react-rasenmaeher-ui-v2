@@ -1065,7 +1065,12 @@
       "adopted": "The deployment was added. Open it to sign in with the security key.",
       "adoptAddress": "Check the deployment address.",
       "adoptOtherDeployment": "The certificate on the security key does not belong to this deployment, or it is no longer valid.",
-      "adoptFailed": "The app could not use the key. Check the address and the security key, and try again."
+      "adoptFailed": "The app could not use the key. Check the address and the security key, and try again.",
+      "setupTitle": "Set up the YubiKey",
+      "setupDescription": "This computer needs the Yubico PIV Tool and the YubiKey Smart Card Minidriver to use the YubiKey. The app downloads them from Yubico and installs them. Windows asks for administrator rights.",
+      "setupInstall": "Install",
+      "setupDone": "The Yubico software is installed. Remove the YubiKey and put it in again.",
+      "setupFailed": "The Yubico software was not installed. Try again, or ask your administrator to install it."
     },
     "deployments": {
       "keyMissing": "Plug in the security key that holds the key of this device.",

@@ -37,19 +37,31 @@ const RETIRED: std::ops::RangeInclusive<u8> = 5..=24;
 // shortcut: a custom management key without PIN protection is not supported, ask for it if users need that.
 const MANAGEMENT_KEY: &str = "010203040506070801020304050607080102030405060708";
 
-static CONTEXT: OnceLock<Option<Pkcs11>> = OnceLock::new();
+static CONTEXT: OnceLock<Pkcs11> = OnceLock::new();
+/// One load at a time: a second context of the same module would finalize it.
+static LOADING: Mutex<()> = Mutex::new(());
 static OPEN: Mutex<Option<Card>> = Mutex::new(None);
 
+/// The ykcs11 context. A failed load is tried again on the next call, so the
+/// app finds ykcs11 when the user installs it while the app runs.
 fn context() -> Result<&'static Pkcs11, EnrollmentError> {
-    CONTEXT
-        .get_or_init(|| {
-            let context = p11::load(MODULE)?;
-            #[cfg(target_os = "linux")]
-            register_module();
-            Some(context)
-        })
-        .as_ref()
-        .ok_or(EnrollmentError::HardwareUnavailable)
+    if let Some(context) = CONTEXT.get() {
+        return Ok(context);
+    }
+    let _loading = LOADING.lock().map_err(|_| EnrollmentError::NativeFailure)?;
+    if let Some(context) = CONTEXT.get() {
+        return Ok(context);
+    }
+    let context = p11::load(MODULE).ok_or(EnrollmentError::HardwareUnavailable)?;
+    #[cfg(target_os = "linux")]
+    register_module();
+    Ok(CONTEXT.get_or_init(|| context))
+}
+
+/// Whether ykcs11 loads.
+#[cfg(windows)]
+pub fn installed() -> bool {
+    context().is_ok()
 }
 
 /// A key on a card: the serial number of the card and the ykcs11 id of the slot.
