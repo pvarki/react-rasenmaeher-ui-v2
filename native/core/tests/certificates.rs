@@ -308,47 +308,30 @@ fn validates_the_full_path_and_returns_only_its_leaf_and_intermediates() {
     let signer = KeyPair::generate().unwrap();
     let spki = signer.subject_public_key_info();
     let leaf = client("Otter1").signed_by(&signer, &subca).unwrap();
-    let chain = format!(
-        "{}{}{}{}",
-        leaf.pem(),
-        unrelated.pem(),
-        root.pem(),
-        subca.pem()
-    );
+    let chain = vec![
+        leaf.der().clone(),
+        unrelated.der().clone(),
+        root.der().clone(),
+        subca.der().clone(),
+    ];
     let now = SystemTime::now();
 
     assert_eq!(
-        validate_identity(
-            chain.as_bytes(),
-            root.pem().as_bytes(),
-            "Otter1",
-            &spki,
-            now
-        )
-        .unwrap(),
+        validate_identity(&chain, root.der(), "Otter1", &spki, now).unwrap(),
         vec![leaf.der().to_vec(), subca.der().to_vec()]
     );
     for (bundle, anchor, callsign, public_key) in [
-        (chain.clone(), unrelated.pem(), "Otter1", spki.clone()),
-        (leaf.pem(), root.pem(), "Otter1", spki.clone()),
-        (chain.clone(), root.pem(), "OTTER1", spki.clone()),
+        (chain.clone(), unrelated.der(), "Otter1", spki.clone()),
+        (vec![leaf.der().clone()], root.der(), "Otter1", spki.clone()),
+        (chain.clone(), root.der(), "OTTER1", spki.clone()),
         (
             chain,
-            root.pem(),
+            root.der(),
             "Otter1",
             KeyPair::generate().unwrap().subject_public_key_info(),
         ),
     ] {
-        assert!(
-            validate_identity(
-                bundle.as_bytes(),
-                anchor.as_bytes(),
-                callsign,
-                &public_key,
-                now
-            )
-            .is_err()
-        );
+        assert!(validate_identity(&bundle, anchor, callsign, &public_key, now).is_err());
     }
 }
 
@@ -374,8 +357,8 @@ fn rejects_a_wrong_purpose_expired_or_additional_subject() {
     let verify = |params: CertificateParams| {
         let leaf = params.signed_by(&signer, &root).unwrap();
         validate_identity(
-            leaf.pem().as_bytes(),
-            root.pem().as_bytes(),
+            std::slice::from_ref(leaf.der()),
+            root.der(),
             "Otter1",
             &spki,
             SystemTime::now(),
