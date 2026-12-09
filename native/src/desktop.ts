@@ -85,6 +85,9 @@ export class DeviceIdentityDesktop
       "security_key",
     );
   }
+  async installSecurityKeySupport() {
+    await call("install_security_key_support");
+  }
   async clearSecurityKeySlot(options: { slot: string }) {
     await call("clear_security_key_slot", options);
   }

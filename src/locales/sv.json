@@ -1068,7 +1068,12 @@
       "adopted": "Driftmiljön lades till. Öppna den för att logga in med säkerhetsnyckeln.",
       "adoptAddress": "Kontrollera driftmiljöns adress.",
       "adoptOtherDeployment": "Certifikatet på säkerhetsnyckeln hör inte till den här driftmiljön, eller så är det inte längre giltigt.",
-      "adoptFailed": "Appen kunde inte använda nyckeln. Kontrollera adressen och säkerhetsnyckeln och försök igen."
+      "adoptFailed": "Appen kunde inte använda nyckeln. Kontrollera adressen och säkerhetsnyckeln och försök igen.",
+      "setupTitle": "Konfigurera YubiKey",
+      "setupDescription": "Datorn behöver Yubico PIV Tool och YubiKey Smart Card Minidriver för att använda YubiKey. Appen laddar ner dem från Yubico och installerar dem. Windows ber om administratörsbehörighet.",
+      "setupInstall": "Installera",
+      "setupDone": "Yubicos programvara är installerad. Ta ut YubiKey och sätt i den igen.",
+      "setupFailed": "Yubicos programvara installerades inte. Försök igen eller be administratören installera den."
     },
     "deployments": {
       "keyMissing": "Anslut säkerhetsnyckeln som har den här enhetens nyckel.",
