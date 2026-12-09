@@ -1057,6 +1057,7 @@
       "deleted": "The key was deleted.",
       "deleteFailed": "The app could not delete the key. Check the PIN and try again.",
       "adopt": "Use on this device",
+      "adoptHelp": "Use this key on this device: add its deployment without enrolling again.",
       "adoptTitle": "Use the key of {{callsign}} on this device?",
       "adoptDescription": "Another device enrolled this key. Enter the address of its deployment. The app checks that the certificate on the security key belongs to that deployment. Removing the deployment from this device later leaves the key on the security key.",
       "adoptAddressLabel": "Deployment address",
