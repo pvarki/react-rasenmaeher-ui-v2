@@ -9,12 +9,34 @@ final class ProtectedState: StateStorage {
     self.account = account
   }
 
+  private static let all: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: "fi.opendefence.native",
+  ]
+
   private var query: [String: Any] {
-    [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "fi.opendefence.native",
-      kSecAttrAccount as String: account,
-    ]
+    Self.all.merging([kSecAttrAccount as String: account]) { $1 }
+  }
+
+  /// The creation dates of all saved values. A value without a date counts as new.
+  static func creationDates() throws -> [Date] {
+    var lookup = all
+    lookup[kSecMatchLimit as String] = kSecMatchLimitAll
+    lookup[kSecReturnAttributes as String] = true
+    var items: CFTypeRef?
+    let status = SecItemCopyMatching(lookup as CFDictionary, &items)
+    if status == errSecItemNotFound { return [] }
+    guard status == errSecSuccess, let items = items as? [[String: Any]] else {
+      throw EnrollmentError.StorageUnavailable
+    }
+    return items.map { $0[kSecAttrCreationDate as String] as? Date ?? .distantFuture }
+  }
+
+  static func removeAll() throws {
+    let status = SecItemDelete(all as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else {
+      throw EnrollmentError.StorageUnavailable
+    }
   }
 
   func read() throws -> Data? {
