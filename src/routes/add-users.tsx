@@ -11,6 +11,7 @@ import {
   ManageCodeDialog,
   WalkthroughDialog,
 } from "@/components/add-users/InviteCodeDialogs";
+import { TypeConfirmationModal } from "@/components/ConfirmationModals";
 interface InviteCode {
   invitecode: string;
   active: boolean;
@@ -34,6 +35,9 @@ function AddUsersPage() {
     setManageDialogOpen,
     selectedCodes,
     bulkMode,
+    bulkDeleteOpen,
+    setBulkDeleteOpen,
+    bulkDeleting,
     walkthroughOpen,
     setWalkthroughOpen,
     inviteCodes,
@@ -96,9 +100,21 @@ function AddUsersPage() {
           selectedCount={selectedCodes.length}
           onEnable={handleBulkEnable}
           onDisable={handleBulkDisable}
-          onDelete={handleBulkDelete}
+          onDelete={() => setBulkDeleteOpen(true)}
         />
       )}
+
+      <TypeConfirmationModal
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={t("addUsers.delete")}
+        description={t("addUsers.bulkDeleteConfirm", {
+          count: selectedCodes.length,
+        })}
+        onConfirm={handleBulkDelete}
+        isLoading={bulkDeleting}
+        isDangerous
+      />
 
       <div className="space-y-3">
         {filteredCodes.map((invite: InviteCode) => (
