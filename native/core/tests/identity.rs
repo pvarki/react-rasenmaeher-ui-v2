@@ -108,6 +108,48 @@ fn installs_only_a_chain_for_this_key_name_and_root() {
 }
 
 #[test]
+fn adopts_a_key_with_a_certificate_of_this_deployment() {
+    let ca = Ca::new();
+    let key = KeyPair::generate_for(&PKCS_ECDSA_P384_SHA384).unwrap();
+    let adopt = |identity: &Identity, public_key: &[u8], root: String| {
+        identity.adopt(
+            "piv:123:7".into(),
+            KeySecurity::SecurityKey,
+            public_key.to_vec(),
+            ca.issue_der("Otter1", &key),
+            String::new(),
+            root,
+        )
+    };
+
+    // Another deployment, or a certificate for another key, does not count.
+    let (identity, keys) = fixture();
+    assert_eq!(
+        adopt(&identity, key.der_bytes(), Ca::new().root_pem()).err(),
+        Some(EnrollmentError::InvalidCertificate)
+    );
+    let other = KeyPair::generate_for(&PKCS_ECDSA_P384_SHA384).unwrap();
+    assert_eq!(
+        adopt(&identity, other.der_bytes(), ca.root_pem()).err(),
+        Some(EnrollmentError::KeyUnavailable)
+    );
+    assert_eq!(identity.status().unwrap().phase, IdentityPhase::None);
+
+    let ready = adopt(&identity, key.der_bytes(), ca.root_pem()).unwrap();
+    assert_eq!(ready.phase, IdentityPhase::Ready);
+    assert_eq!(ready.common_name.as_deref(), Some("Otter1"));
+    assert_eq!(ready.algorithm, Some(KeyAlgorithm::EcdsaP384));
+    assert_eq!(ready.key_security, Some(KeySecurity::SecurityKey));
+    assert_eq!(identity.credentials().unwrap().key_reference, "piv:123:7");
+    assert_eq!(keys.created(), 0);
+    // An entry adopts one key only.
+    assert_eq!(
+        adopt(&identity, key.der_bytes(), ca.root_pem()).err(),
+        Some(EnrollmentError::ActiveEnrollment)
+    );
+}
+
+#[test]
 fn rejects_a_bad_root_or_common_name_before_it_makes_a_key() {
     let (identity, keys) = fixture();
     assert!(
@@ -230,12 +272,20 @@ impl Ca {
         self.0.pem()
     }
 
+    fn issue_der(&self, name: &str, key: &KeyPair) -> Vec<u8> {
+        self.leaf(name, key).der().to_vec()
+    }
+
     fn issue(&self, name: &str, key: &KeyPair) -> String {
+        self.leaf(name, key).pem()
+    }
+
+    fn leaf(&self, name: &str, key: &KeyPair) -> rcgen::Certificate {
         let mut params = CertificateParams::default();
         params.distinguished_name = rcgen::DistinguishedName::new();
         params.distinguished_name.push(DnType::CommonName, name);
         params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
-        params.signed_by(key, &self.0).unwrap().pem()
+        params.signed_by(key, &self.0).unwrap()
     }
 }
