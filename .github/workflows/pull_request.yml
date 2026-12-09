@@ -24,22 +24,9 @@ jobs:
       - uses: actions/checkout@v6
       - uses: pvarki/config-ci-library/.github/actions/validate-bumpversion@main
 
-  docker_builds:
-    runs-on: arc-runner-set
-    name: Docker build (${{ matrix.theme }})
-    strategy:
-      matrix:
-        theme: [default, fdf]
-    steps:
-      - uses: actions/checkout@v6
-      - name: Build k8s_nginx target (${{ matrix.theme }})
-        run: docker build --target k8s_nginx --build-arg VITE_THEME=${{ matrix.theme }} -t rasenmaeher-${{ matrix.theme }}-ui:k8s_nginx .
-      - name: Build production target (${{ matrix.theme }})
-        run: docker build --target production --build-arg VITE_THEME=${{ matrix.theme }} -t rasenmaeher-${{ matrix.theme }}-ui:production .
-
   publish_nginx:
     name: Publish NGinx Docker image (${{ matrix.theme }})
-    needs: [pre-commit, bumpversion-check, docker_builds]
+    needs: [pre-commit, bumpversion-check]
     runs-on: arc-runner-set
     permissions:
       contents: read
@@ -66,7 +53,7 @@ jobs:
 
   publish_files:
     name: Publish file delivery Docker image (${{ matrix.theme }})
-    needs: [pre-commit, bumpversion-check, docker_builds]
+    needs: [pre-commit, bumpversion-check]
     runs-on: arc-runner-set
     permissions:
       contents: read
