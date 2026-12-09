@@ -96,13 +96,16 @@ function DeploymentsPage() {
     return next;
   }, []);
 
-  useEffect(() => {
-    void refresh()
-      .then(refreshNames)
-      .then((changed) => {
-        if (changed) void refresh();
-      });
-  }, [refresh]);
+  const refreshWithNames = useCallback(
+    () =>
+      void refresh()
+        .then(refreshNames)
+        .then((changed) => {
+          if (changed) void refresh();
+        }),
+    [refresh],
+  );
+  useEffect(refreshWithNames, [refreshWithNames]);
 
   // A security key can be plugged in or removed at any time.
   const watchKeys = !!rows?.some(
@@ -297,7 +300,7 @@ function DeploymentsPage() {
           {t("native.deployments.add")}
         </Button>
 
-        {isDesktop && <SecurityKeySlots onAdopted={() => void refresh()} />}
+        {isDesktop && <SecurityKeySlots onAdopted={refreshWithNames} />}
       </div>
 
       <AlertDialog
