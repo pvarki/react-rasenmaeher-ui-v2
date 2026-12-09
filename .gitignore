@@ -71,11 +71,11 @@ __blobstorage__/
 .husky
 .devspace
 
+# Cargo build output of every Rust package
+target/
+
 # TanStack router plugin temp files
 .tanstack/
 
 # Claude Code local state and agent worktrees
 .claude/
-
-# Rust core of the app plugin package
-native/target/
