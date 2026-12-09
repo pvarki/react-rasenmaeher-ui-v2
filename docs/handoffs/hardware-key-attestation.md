@@ -56,33 +56,40 @@ Exception: Apple's MDM ACME payload has no EAB field. It sends a
 **Normalized result.** Each format verifier returns:
 
 ```json
-{"protection": "software|tee|dedicated|smartcard",
- "vendor": "apple|google|yubico|infineon|...",
- "format": "apple|apple-appattest|android-key|step|tpm",
- "details": {"serial": "...", "firmware": "...", "pinPolicy": "...", "touchPolicy": "..."}}
+{
+  "protection": "software|tee|dedicated|smartcard",
+  "vendor": "apple|google|yubico|infineon|...",
+  "format": "apple|apple-appattest|android-key|step|tpm",
+  "details": {
+    "serial": "...",
+    "firmware": "...",
+    "pinPolicy": "...",
+    "touchPolicy": "..."
+  }
+}
 ```
 
 Store it with the issued certificate. Compare `protection` with the
 deployment minimum:
 
-| Level | Name | Accepts `protection` |
-|---|---|---|
-| 1 | Non-software key | `tee`, `dedicated`, `smartcard` |
-| 2 | Dedicated hardware key | `dedicated`, `smartcard` |
-| 3 | Smartcards only | `smartcard` |
+| Level | Name                   | Accepts `protection`            |
+| ----- | ---------------------- | ------------------------------- |
+| 1     | Non-software key       | `tee`, `dedicated`, `smartcard` |
+| 2     | Dedicated hardware key | `dedicated`, `smartcard`        |
+| 3     | Smartcards only        | `smartcard`                     |
 
 ## Evidence per platform and level
 
-| Platform | Evidence (format) | Gives | Caveats |
-|---|---|---|---|
-| Android | Key attestation (`android-key`) | `tee` if `attestationSecurityLevel` = TrustedEnvironment, `dedicated` if StrongBox [4] | Leaked factory keys: check the revocation list [4]. Software attestation uses a public key: reject non-Google roots [4]. |
-| iPhone, unmanaged | App Attest (`apple-appattest`, our own binding) | `tee` (level 1) | Proves our genuine app on a genuine device, not where the TLS key lives. See iPhone section. |
-| iPhone/iPad, MDM | Managed Device Attestation (`apple`) | `dedicated` | Needs MDM. Our app gets the key only on iOS 18.4+ [7]. |
-| macOS | MDA (`apple`), macOS 14+ on Apple silicon [3][5]; App Attest on macOS 27+ [6] | `dedicated` (MDA) or `tee` (App Attest) | Before macOS 27, App Attest `isSupported` is false on a Mac [8]. |
-| Windows | TPM (`tpm`) | `dedicated` for a discrete TPM, `tee` for a firmware TPM | Needs an AK certificate chain. See TPM section. |
-| Linux | TPM (`tpm`) | as Windows | tpm2-pkcs11 has no certify call. The client needs tpm2-tss. |
-| YubiKey (all desktops, iPhone with YubiKit) | PIV attestation (`step`) | `smartcard` | Yubico only. No nonce in the certificate. See YubiKey section. |
-| Other PIV cards | none | software-equal | NIST PIV defines no key attestation (not confirmed). Nitrokey 3 has no documented PIV attestation [16]. |
+| Platform                                    | Evidence (format)                                                             | Gives                                                                                  | Caveats                                                                                                                  |
+| ------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Android                                     | Key attestation (`android-key`)                                               | `tee` if `attestationSecurityLevel` = TrustedEnvironment, `dedicated` if StrongBox [4] | Leaked factory keys: check the revocation list [4]. Software attestation uses a public key: reject non-Google roots [4]. |
+| iPhone, unmanaged                           | App Attest (`apple-appattest`, our own binding)                               | `tee` (level 1)                                                                        | Proves our genuine app on a genuine device, not where the TLS key lives. See iPhone section.                             |
+| iPhone/iPad, MDM                            | Managed Device Attestation (`apple`)                                          | `dedicated`                                                                            | Needs MDM. Our app gets the key only on iOS 18.4+ [7].                                                                   |
+| macOS                                       | MDA (`apple`), macOS 14+ on Apple silicon [3][5]; App Attest on macOS 27+ [6] | `dedicated` (MDA) or `tee` (App Attest)                                                | Before macOS 27, App Attest `isSupported` is false on a Mac [8].                                                         |
+| Windows                                     | TPM (`tpm`)                                                                   | `dedicated` for a discrete TPM, `tee` for a firmware TPM                               | Needs an AK certificate chain. See TPM section.                                                                          |
+| Linux                                       | TPM (`tpm`)                                                                   | as Windows                                                                             | tpm2-pkcs11 has no certify call. The client needs tpm2-tss.                                                              |
+| YubiKey (all desktops, iPhone with YubiKit) | PIV attestation (`step`)                                                      | `smartcard`                                                                            | Yubico only. No nonce in the certificate. See YubiKey section.                                                           |
+| Other PIV cards                             | none                                                                          | software-equal                                                                         | NIST PIV defines no key attestation (not confirmed). Nitrokey 3 has no documented PIV attestation [16].                  |
 
 ## iPhone
 
