@@ -125,7 +125,6 @@ impl LinuxKeys {
                 }
             }
         })
-        .map_err(|_| EnrollmentError::HardwareUnavailable)
     }
 
     fn create_in_tpm(&self, algorithm: KeyAlgorithm) -> Result<DeviceKey, EnrollmentError> {

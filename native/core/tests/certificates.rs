@@ -264,6 +264,35 @@ fn picks_the_strongest_key_that_each_platform_offers() {
     ));
 }
 
+/// A security key whose user cancels the PIN dialog or types a wrong PIN.
+struct RefusedPin(Mutex<u32>);
+
+impl KeyProvider for RefusedPin {
+    fn create(&self, _: KeyAlgorithm, _: KeyProtection) -> Result<DeviceKey, EnrollmentError> {
+        *self.0.lock().unwrap() += 1;
+        Err(EnrollmentError::KeyUnavailable)
+    }
+
+    fn sign_csr(&self, _: String, _: Vec<u8>) -> Result<Vec<u8>, EnrollmentError> {
+        unreachable!()
+    }
+
+    fn remove(&self) -> Result<(), EnrollmentError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_refused_pin_stops_the_key_search() {
+    // Each new try would ask for the PIN again and use one PIN retry of the card.
+    let card = RefusedPin(Mutex::default());
+    assert!(matches!(
+        strongest_key(&card),
+        Err(EnrollmentError::KeyUnavailable)
+    ));
+    assert_eq!(*card.0.lock().unwrap(), 1);
+}
+
 #[test]
 fn validates_the_full_path_and_returns_only_its_leaf_and_intermediates() {
     let root =
