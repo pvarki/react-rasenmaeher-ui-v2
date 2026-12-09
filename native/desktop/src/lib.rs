@@ -131,6 +131,8 @@ impl Store {
             .build();
         let http = ureq::Agent::config_builder()
             .tls_config(tls)
+            // Redirects too: a redirect to plain HTTP would send the request in clear text.
+            .https_only(true)
             .http_status_as_error(false)
             .timeout_global(Some(Duration::from_secs(60)))
             .build()
