@@ -32,6 +32,35 @@ sections "macOS" and "Linux" give the differences on those systems.
 - The app runs the state commands one at a time. The identity core rejects a
   second call that comes while a call runs.
 
+## Security keys on Windows
+
+A YubiKey with PIV can keep the key, as on Linux. The app uses the retired
+slots 82 to 95 only.
+
+- Install the Yubico PIV Tool and the YubiKey Smart Card Minidriver. Then
+  remove the YubiKey and put it in again.
+
+  ```powershell
+  winget install --id Yubico.PIVTool --exact
+  winget install --id Yubico.YubiKeySmartCardMinidriver --exact
+  ```
+
+- The app makes the key and signs the CSR through ykcs11 in the Yubico PIV
+  Tool folder. The app asks for the PIN in a dialog of its own.
+- WebView2 signs the TLS handshake through the Microsoft Smart Card Key
+  Storage Provider and the YubiKey minidriver. Windows asks for the PIN in its
+  own dialog.
+- The app links the certificate in `CurrentUser\My` to the smart card
+  container that has the public key of the slot.
+- Windows keeps what it read from a card until the CHUID of the card changes.
+  The minidriver shows no key on a card without a CHUID. After the app writes
+  or clears a slot, it writes a CHUID with a new random card ID through
+  libykpiv.
+- "Use on this device" adopts a slot that another computer enrolled, as on
+  Linux.
+- Yubico Authenticator holds the card while it is open. Close it before you
+  use the security key in the app.
+
 ## Sign-in links
 
 - At each start, the app registers the `odenroll:` link scheme for the
