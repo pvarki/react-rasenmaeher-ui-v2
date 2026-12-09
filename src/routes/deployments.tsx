@@ -300,7 +300,14 @@ function DeploymentsPage() {
           {t("native.deployments.add")}
         </Button>
 
-        {isDesktop && <SecurityKeySlots onAdopted={refreshWithNames} />}
+        {isDesktop && (
+          <SecurityKeySlots
+            onAdopted={refreshWithNames}
+            onRemove={(id) =>
+              setRemoving(rows?.find((row) => row.deployment.id === id))
+            }
+          />
+        )}
       </div>
 
       <AlertDialog
