@@ -1055,7 +1055,16 @@
       "overwrite": "Appen skriver en ny nyckel över den gamla, så den gamla nyckeln försvinner och platsen blir ledig igen.",
       "confirmDelete": "Radera",
       "deleted": "Nyckeln raderades.",
-      "deleteFailed": "Appen kunde inte radera nyckeln. Kontrollera PIN-koden och försök igen."
+      "deleteFailed": "Appen kunde inte radera nyckeln. Kontrollera PIN-koden och försök igen.",
+      "adopt": "Använd på den här enheten",
+      "adoptTitle": "Använda nyckeln för {{callsign}} på den här enheten?",
+      "adoptDescription": "En annan enhet registrerade den här nyckeln. Ange adressen till dess driftmiljö. Appen kontrollerar att certifikatet på säkerhetsnyckeln hör till den driftmiljön. Om du senare tar bort driftmiljön från den här enheten stannar nyckeln kvar på säkerhetsnyckeln.",
+      "adoptAddressLabel": "Driftmiljöns adress",
+      "adoptConfirm": "Använd nyckeln",
+      "adopted": "Driftmiljön lades till. Öppna den för att logga in med säkerhetsnyckeln.",
+      "adoptAddress": "Kontrollera driftmiljöns adress.",
+      "adoptOtherDeployment": "Certifikatet på säkerhetsnyckeln hör inte till den här driftmiljön, eller så är det inte längre giltigt.",
+      "adoptFailed": "Appen kunde inte använda nyckeln. Kontrollera adressen och säkerhetsnyckeln och försök igen."
     },
     "deployments": {
       "keyMissing": "Anslut säkerhetsnyckeln som har den här enhetens nyckel.",
