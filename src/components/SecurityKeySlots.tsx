@@ -18,15 +18,25 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { adoptSecurityKey } from "@/lib/enrollment";
 
 /**
  * The keys on the plugged-in security key, so the user can delete the keys
  * that no deployment on this device uses, such as those of a removed app.
  */
-export function SecurityKeySlots() {
+export function SecurityKeySlots({
+  onAdopted,
+}: {
+  /** A deployment entry now uses a key that another device enrolled. */
+  onAdopted?: () => void;
+}) {
   const { t } = useTranslation();
   const [key, setKey] = useState<SecurityKey>();
   const [clearing, setClearing] = useState<SecurityKeySlot>();
+  const [adopting, setAdopting] = useState<SecurityKeySlot>();
+  const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -58,6 +68,30 @@ export function SecurityKeySlots() {
     }
   };
 
+  const adopt = async (slot: SecurityKeySlot) => {
+    setBusy(true);
+    try {
+      await adoptSecurityKey(address, slot.slot);
+      toast.success(t("native.securityKey.adopted"));
+      setAdopting(undefined);
+      onAdopted?.();
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      toast.error(
+        t(
+          code === "InvalidInvite"
+            ? "native.securityKey.adoptAddress"
+            : code === "InvalidCertificate"
+              ? "native.securityKey.adoptOtherDeployment"
+              : "native.securityKey.adoptFailed",
+        ),
+      );
+    } finally {
+      setBusy(false);
+      void load();
+    }
+  };
+
   if (!key?.present || key.slots.length === 0) return null;
 
   return (
@@ -84,6 +118,20 @@ export function SecurityKeySlots() {
                   : (slot.issuer ?? t("native.securityKey.noCertificate"))}
               </p>
             </div>
+            {!slot.inUse && slot.callsign && (
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid="security-key-adopt"
+                disabled={busy}
+                onClick={() => {
+                  setAddress("");
+                  setAdopting(slot);
+                }}
+              >
+                {t("native.securityKey.adopt")}
+              </Button>
+            )}
             {!slot.inUse && (
               <Button
                 variant="ghost"
@@ -101,6 +149,51 @@ export function SecurityKeySlots() {
           </li>
         ))}
       </ul>
+
+      <AlertDialog
+        open={!!adopting}
+        onOpenChange={(open) => !open && !busy && setAdopting(undefined)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("native.securityKey.adoptTitle", {
+                callsign: adopting?.callsign,
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("native.securityKey.adoptDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="adopt-address">
+              {t("native.securityKey.adoptAddressLabel")}
+            </Label>
+            <Input
+              id="adopt-address"
+              value={address}
+              placeholder="example.pvarki.fi"
+              autoComplete="url"
+              onChange={(event) => setAddress(event.target.value)}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t("common.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy || !address.trim()}
+              onClick={(event) => {
+                event.preventDefault();
+                if (adopting) void adopt(adopting);
+              }}
+            >
+              {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {t("native.securityKey.adoptConfirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={!!clearing}

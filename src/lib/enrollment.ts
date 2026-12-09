@@ -344,6 +344,50 @@ export async function openInvite(invite: {
   restartAt(`/login?${search}`);
 }
 
+/**
+ * Give a new entry the key and the certificate in a security key slot that
+ * another device enrolled. The result is the id of the entry. The probe of the
+ * deployment window then checks that the deployment accepts the key.
+ */
+export async function adoptSecurityKey(
+  deployment: string,
+  slot: string,
+): Promise<string> {
+  // parseInvite checks and completes the address. Adoption needs no code.
+  const { origin } = await DeviceIdentity.parseInvite({
+    deployment,
+    code: "adopt",
+  });
+  const { id } = await DeviceIdentity.addDeployment({ origin });
+  await loadNativeState();
+  await loadSession();
+  try {
+    const [rootPem, intermediatesPem] = await Promise.all(
+      ["/ca/public/root_ca.pem", "/ca/public/intermediate_ca.pem"].map((path) =>
+        send(path, { method: "GET" }).then((reply) => reply.text()),
+      ),
+    );
+    const status = await DeviceIdentity.adoptSecurityKeySlot({
+      id,
+      slot,
+      rootPem,
+      intermediatesPem,
+    });
+    await saveSession({
+      callsign: status.commonName ?? null,
+      cert_downloaded: "true",
+    });
+    return id;
+  } catch (error) {
+    // The entry has no key of its own: removing it leaves the security key alone.
+    await DeviceIdentity.removeDeployment({ id });
+    await DeviceIdentity.selectDeployment({});
+    await loadNativeState();
+    await loadSession();
+    throw error;
+  }
+}
+
 /** Stop the approval poll when the deployment refuses the token. */
 export function pollMustStop(statusCode: number | undefined): boolean {
   return statusCode === 401 || statusCode === 403;
