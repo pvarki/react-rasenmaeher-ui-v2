@@ -2864,6 +2864,7 @@ dependencies = [
  "enrollment-core",
  "gtk",
  "keyring",
+ "libloading 0.8.9",
  "objc2",
  "objc2-foundation",
  "ring",

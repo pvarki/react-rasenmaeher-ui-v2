@@ -31,6 +31,8 @@ mod browser;
 mod caption;
 #[cfg(windows)]
 mod certstore;
+#[cfg(windows)]
+mod chuid;
 #[cfg(not(target_os = "macos"))]
 mod der;
 #[cfg(target_os = "macos")]
