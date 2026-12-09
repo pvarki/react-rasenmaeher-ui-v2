@@ -170,6 +170,10 @@ Limits of security keys on macOS:
   CryptoTokenKit extension instead.
 - Homebrew libraries belong to the user, not to the system. A signed app must
   bundle ykcs11.
+- The app bundle has the hardened runtime. `Entitlements.plist` turns off
+  library validation, because macOS otherwise refuses a library that Apple or
+  the team of the app did not sign. Remove the entitlement when the app
+  bundles ykcs11.
 
 ## Linux
 
