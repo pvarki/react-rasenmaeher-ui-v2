@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
+import { CALLSIGN_PATTERN } from "@/lib/callsign";
 
 interface CallsignFormProps {
   onSubmit: (callsign: string) => void;
@@ -30,7 +31,7 @@ export function CallsignForm({
     callsign: yup
       .string()
       .required(t("callsignSetup.validation.required"))
-      .matches(/^[a-zA-Z0-9]*$/, t("callsignSetup.validation.pattern"))
+      .matches(CALLSIGN_PATTERN, t("callsignSetup.validation.pattern"))
       .min(3, t("callsignSetup.validation.min"))
       .max(30, t("callsignSetup.validation.max")),
   });
