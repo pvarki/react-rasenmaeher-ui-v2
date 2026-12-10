@@ -1,5 +1,6 @@
 {
   "common": {
+    "continueInBrowser": "Jatka tässä selaimessa",
     "continueInApp": "Jatka OpenDefence-sovelluksessa",
     "language": "Kieli",
     "home": "Koti",
