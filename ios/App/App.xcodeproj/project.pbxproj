@@ -18,6 +18,9 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		A1000000000000000000A002 /* AppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000A001 /* AppUITests.swift */; };
+		B10000000000000000000B01 /* DeviceKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A01 /* DeviceKeysTests.swift */; };
+		B10000000000000000000B02 /* IdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A02 /* IdentityTests.swift */; };
+		B10000000000000000000B03 /* ProtectedStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A03 /* ProtectedStateTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,10 +37,21 @@
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A1000000000000000000A001 /* AppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUITests.swift; sourceTree = "<group>"; };
 		A1000000000000000000A003 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000A01 /* DeviceKeysTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeysTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000A02 /* IdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000A03 /* ProtectedStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtectedStateTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000C01 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
 		A1000000000000000000A00A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504EC3031FED79650016851F;
+			remoteInfo = App;
+		};
+		B10000000000000000000C02 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
 			proxyType = 1;
@@ -63,6 +77,7 @@
 			children = (
 				504EC3061FED79650016851F /* App */,
 				A1000000000000000000A004 /* AppUITests */,
+				B10000000000000000000C03 /* AppTests */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -72,6 +87,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				A1000000000000000000A003 /* AppUITests.xctest */,
+				B10000000000000000000C01 /* AppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -99,6 +115,17 @@
 				A1000000000000000000A001 /* AppUITests.swift */,
 			);
 			path = AppUITests;
+			sourceTree = "<group>";
+		};
+		B10000000000000000000C03 /* AppTests */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000A01 /* DeviceKeysTests.swift */,
+				B10000000000000000000A02 /* IdentityTests.swift */,
+				B10000000000000000000A03 /* ProtectedStateTests.swift */,
+			);
+			name = AppTests;
+			path = ../../native/ios/Tests/OpenDefenceNativeTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -140,6 +167,22 @@
 			productReference = A1000000000000000000A003 /* AppUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		B10000000000000000000C04 /* AppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000C05 /* Build configuration list for PBXNativeTarget "AppTests" */;
+			buildPhases = (
+				B10000000000000000000C06 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B10000000000000000000C07 /* PBXTargetDependency */,
+			);
+			name = AppTests;
+			productName = AppTests;
+			productReference = B10000000000000000000C01 /* AppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -177,6 +220,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				A1000000000000000000A005 /* AppUITests */,
+				B10000000000000000000C04 /* AppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -216,6 +260,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B10000000000000000000C06 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000B01 /* DeviceKeysTests.swift in Sources */,
+				B10000000000000000000B02 /* IdentityTests.swift in Sources */,
+				B10000000000000000000B03 /* ProtectedStateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -223,6 +277,11 @@
 			isa = PBXTargetDependency;
 			target = 504EC3031FED79650016851F /* App */;
 			targetProxy = A1000000000000000000A00A /* PBXContainerItemProxy */;
+		};
+		B10000000000000000000C07 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 504EC3031FED79650016851F /* App */;
+			targetProxy = B10000000000000000000C02 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -431,6 +490,38 @@
 			};
 			name = Release;
 		};
+		B10000000000000000000C08 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4YM53WS456;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fi.opendefence.enroll.rmapi.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/App";
+			};
+			name = Debug;
+		};
+		B10000000000000000000C09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 4YM53WS456;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fi.opendefence.enroll.rmapi.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/App";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -457,6 +548,15 @@
 			buildConfigurations = (
 				A1000000000000000000A00C /* Debug */,
 				A1000000000000000000A00E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000C05 /* Build configuration list for PBXNativeTarget "AppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B10000000000000000000C08 /* Debug */,
+				B10000000000000000000C09 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
