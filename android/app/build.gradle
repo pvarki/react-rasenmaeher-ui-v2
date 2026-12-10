@@ -1,0 +1,92 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+android {
+    namespace = "fi.opendefence.enroll.rmapi"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "fi.opendefence.enroll.rmapi"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode 1
+        versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+// Debug builds trust a CA that the tester installs on the device. They also trust the CA of
+// the local test server, when native/tests/fixture/start.sh made one before the build.
+abstract class TestServerTrust extends DefaultTask {
+    @InputFiles
+    abstract ConfigurableFileCollection getCa()
+
+    @OutputDirectory
+    abstract DirectoryProperty getRes()
+
+    @TaskAction
+    void write() {
+        def dir = res.get().asFile
+        project.delete(dir)
+        new File(dir, 'xml').mkdirs()
+        def found = ca.files.find { it.exists() }
+        if (found) {
+            new File(dir, 'raw').mkdirs()
+            new File(dir, 'raw/test_server_ca.pem').text = found.text
+        }
+        new File(dir, 'xml/test_server_trust.xml').text = """<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+            ${found ? '<certificates src="@raw/test_server_ca" />' : ''}
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
+"""
+    }
+}
+
+def testServerTrust = tasks.register('generateTestServerTrust', TestServerTrust) {
+    ca.from(rootProject.file('../native/.cache/fixture/root.pem'))
+}
+androidComponents.onVariants(androidComponents.selector().withBuildType('debug')) { variant ->
+    variant.sources.res?.addGeneratedSourceDirectory(testServerTrust) { it.res }
+}
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
