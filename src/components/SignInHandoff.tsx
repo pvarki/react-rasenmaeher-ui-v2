@@ -13,8 +13,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deploymentLabel } from "@/lib/native";
-import { parseOpenLink } from "@/lib/openLink";
+import { openInvite } from "@/lib/enrollment";
+import { deploymentLabel, restartAt } from "@/lib/native";
+import { parseJoinLink, parseOpenLink } from "@/lib/openLink";
 
 interface Request {
   link: string;
@@ -32,6 +33,8 @@ interface Request {
  * confirm the deployment and the callsign before the app uses the certificate.
  * An `odenroll://open` link comes from a deployment page that a browser
  * without the certificate could not open. The app opens that page.
+ * An `odenroll://join` link gives the app an invite link. The user still
+ * selects the callsign, as with a scanned invite.
  */
 export function SignInHandoff() {
   const { t } = useTranslation();
@@ -42,6 +45,17 @@ export function SignInHandoff() {
       try {
         // The deployment browser covers this UI, also the error message.
         await DeploymentBrowser.close();
+        const join = parseJoinLink(link);
+        if (join !== undefined) {
+          if (!join) return restartAt("/join");
+          const invite = await DeviceIdentity.parseInvite({
+            deployment: join,
+            code: "",
+          }).catch(() => undefined);
+          if (invite) await openInvite(invite);
+          else toast.error(t("native.join.invalid"));
+          return;
+        }
         const { deployments } = await DeviceIdentity.listDeployments();
         // The plugin rejects every link that is not a sign-in link.
         const open = parseOpenLink(link, deployments);

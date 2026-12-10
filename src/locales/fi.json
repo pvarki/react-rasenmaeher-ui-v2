@@ -1,5 +1,6 @@
 {
   "common": {
+    "continueInApp": "Jatka OpenDefence-sovelluksessa",
     "language": "Kieli",
     "home": "Koti",
     "navigation": "Navigaatio",

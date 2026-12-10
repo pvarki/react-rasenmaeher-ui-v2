@@ -54,6 +54,12 @@ A deployment gives these links to a browser that has no certificate:
 - `odenroll://open?url=` comes from `public/od-open.html`. The edge returns
   this page in place of the 403 of a page load on an mTLS host, for example a
   CryptPad link from Matrix. The app opens the page with its fragment.
+- `odenroll://join?url=` comes from the login page of an invite link. The app
+  opens the invite and makes its own key. The mTLS error page gives
+  `odenroll://open` with the `mtls.` address of the deployment.
+
+The web UI uses one string for these buttons: `common.continueInApp`. The two
+static pages have the same English text.
 
 The user confirms the deployment and the callsign before the app uses the
 certificate. On Android, `od-open.html` uses an `intent:` link that names the
