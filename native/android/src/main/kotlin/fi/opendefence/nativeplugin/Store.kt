@@ -8,6 +8,7 @@ import fi.opendefence.nativeplugin.core.EnrollmentException
 import fi.opendefence.nativeplugin.core.Identity
 import fi.opendefence.nativeplugin.core.ProfileCatalog
 import fi.opendefence.nativeplugin.core.enrollmentErrorMessage
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -23,7 +24,9 @@ internal class Store private constructor(private val app: Context) {
     fun deployment(id: String): Deployment = catalog.current().deployments.firstOrNull { it.id == id }
         ?: throw PluginError("UnknownDeployment", "The app does not know this deployment.")
 
-    fun keys(id: String) = DeviceKeys("opendefence-client-$id")
+    fun keys(id: String) = "opendefence-client-$id".let {
+        DeviceKeys(it, File(app.noBackupFilesDir, "$it.piv"))
+    }
 
     fun identity(id: String): Identity = identities.getOrPut(deployment(id).id) {
         Identity(ProtectedState(app, "identity-$id"), keys(id))
