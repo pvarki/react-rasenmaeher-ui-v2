@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface DemoteUserResponse {
@@ -6,7 +7,7 @@ interface DemoteUserResponse {
 }
 
 export async function demoteUser({ callsign }: { callsign: string }) {
-  const res = await fetch("/api/v1/enrollment/demote", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/demote"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

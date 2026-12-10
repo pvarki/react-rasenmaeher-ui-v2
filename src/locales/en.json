@@ -1,5 +1,7 @@
 {
   "common": {
+    "continueInBrowser": "Continue in this browser",
+    "continueInApp": "Continue in OpenDefence-app",
     "language": "Language",
     "home": "Home",
     "navigation": "Navigation",
@@ -310,6 +312,12 @@
     "approveFailed": "Failed to approve user: {{error}}"
   },
   "callsignSetup": {
+    "makingKey": "Creating the key of this device. On a security key this can take up to a minute, and its light blinks meanwhile. That is normal: keep it plugged in.",
+    "softwareKey": {
+      "title": "No hardware key storage",
+      "description": "The app could not make the key in a security chip or on a security key. The key is kept in software. Continue only if you expect this on this device.",
+      "continue": "Continue with a software key"
+    },
     "title": "Setup Your Callsign",
     "usingAdmin": "Using admin code: {{code}}",
     "usingInvite": "Using invite code: {{code}}",
@@ -1028,5 +1036,92 @@
   },
   "guides": {
     "disableAutoOpen": "Do not show me guides automatically"
+  },
+  "native": {
+    "join": {
+      "title": "Join a deployment",
+      "deployment": "Deployment URL or invite link:",
+      "scan": "Scan invite QR",
+      "scanDescription": "Point the camera at the QR code of the invite.",
+      "invalid": "Enter a valid HTTPS deployment URL and a code, or a full invite link."
+    },
+    "login": {
+      "otherDeployment": "Use a different deployment"
+    },
+    "install": {
+      "working": "Getting your certificate",
+      "explanation": "The key stays on this device. The deployment sends a certificate for it.",
+      "failed": "The certificate is not installed",
+      "failedDescription": "The deployment did not give a valid certificate for the key of this device. Contact your deployment operator. Then remove the deployment and enroll again."
+    },
+    "securityKey": {
+      "title": "Keys on the security key",
+      "slot": "Slot {{slot}}",
+      "unknown": "Unknown key",
+      "noCertificate": "No certificate tells which deployment this key belongs to.",
+      "inUse": "Used by a deployment on this device",
+      "expired": "Expired",
+      "delete": "Delete the key in slot {{slot}}",
+      "deleteTitle": "Delete the key in slot {{slot}}?",
+      "deleteDescription": "No deployment on this device uses this key. A deployment that still uses it elsewhere can no longer sign in with it. This cannot be undone.",
+      "overwrite": "The app writes a new key over the old one, so the old key is gone and the slot is free again.",
+      "confirmDelete": "Delete",
+      "deleted": "The key was deleted.",
+      "deleteFailed": "The app could not delete the key. Check the PIN and try again.",
+      "adopt": "Use on this device",
+      "adoptHelp": "Use this key on this device: add its deployment without enrolling again.",
+      "adoptTitle": "Use the key of {{callsign}} on this device?",
+      "adoptDescription": "Another device enrolled this key. Enter the address of its deployment. The app checks that the certificate on the security key belongs to that deployment. Removing the deployment from this device later leaves the key on the security key.",
+      "adoptAddressLabel": "Deployment address",
+      "adoptConfirm": "Use the key",
+      "adopted": "The deployment was added. Open it to sign in with the security key.",
+      "adoptAddress": "Check the deployment address.",
+      "adoptOtherDeployment": "The certificate on the security key does not belong to this deployment, or it is no longer valid.",
+      "adoptFailed": "The app could not use the key. Check the address and the security key, and try again.",
+      "setupTitle": "Set up the YubiKey",
+      "setupDescription": "This computer needs the Yubico PIV Tool and the YubiKey Smart Card Minidriver to use the YubiKey. The app downloads them from Yubico and installs them. Windows asks for administrator rights.",
+      "setupInstall": "Install",
+      "setupDone": "The Yubico software is installed. Remove the YubiKey and put it in again.",
+      "setupFailed": "The Yubico software was not installed. Try again, or ask your administrator to install it."
+    },
+    "deployments": {
+      "keyMissing": "Plug in the security key that holds the key of this device.",
+      "keyRemoved": "The security key was removed. The deployment closed and its sign-in was deleted.",
+      "title": "Deployments",
+      "add": "Add a deployment",
+      "notComplete": "The enrollment is not complete.",
+      "continue": "Continue the enrollment",
+      "checking": "Checking the deployment identity",
+      "replyLost": "The reply to the enrollment request is lost. Ask your deployment operator to check the callsign {{callsign}}. Then remove this deployment and enroll again.",
+      "identityFailed": "The deployment did not confirm this callsign. Try again or contact your deployment operator.",
+      "keyUnavailable": "The device key is not available. Unlock the device and try again, or contact your deployment operator.",
+      "remove": "Remove the deployment",
+      "removeTitle": "Remove {{deployment}}?",
+      "removeDescription": "<b>This deletes the device key</b>, the certificate and the website data of this deployment from this device. To use the deployment again, <b>you must enroll again</b>.",
+      "removeAdoptedDescription": "This removes the certificate and the website data of this deployment from this device. <b>The key and its certificate stay on the security key</b>, so you can use the deployment on this device again.",
+      "removeFailed": "The app could not remove the deployment."
+    },
+    "keySecurity": {
+      "secureEnclave": "Key storage: Secure Enclave",
+      "strongBox": "Key storage: StrongBox security chip",
+      "securityKey": "Key storage: security key",
+      "tee": "Key storage: trusted execution environment",
+      "software": "Key storage: software"
+    },
+    "signIn": {
+      "title": "Sign in with your certificate?",
+      "description": "{{host}} asks to sign in to {{deployment}}. Select your callsign. Continue only if you started this sign-in.",
+      "confirm": "Sign in as {{callsign}}",
+      "invalid": "This sign-in link is not for an enrolled deployment.",
+      "notEnrolled": "Complete the enrollment for this deployment before you sign in.",
+      "openTitle": "Open this page in the app?",
+      "openDescription": "A link asks to open {{host}} in {{deployment}}. Select your callsign.",
+      "openConfirm": "Open as {{callsign}}"
+    },
+    "errors": {
+      "unreachable": "The deployment is not reachable. Check your connection and try again.",
+      "device": "The device could not make a key for this enrollment. Unlock the device and try again.",
+      "webViewTooOld": "Update Android System WebView, then try again."
+    }
   }
 }
