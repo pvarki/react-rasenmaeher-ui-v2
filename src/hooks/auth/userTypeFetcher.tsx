@@ -11,6 +11,7 @@ import {
 } from "react";
 import { UserTypeContext } from "./userTypeContext";
 import { isNative } from "@/lib/native";
+import { NO_LOGIN_PATHS } from "@/lib/authPaths";
 import { useNavigate } from "@tanstack/react-router";
 
 interface AuthResponse {

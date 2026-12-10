@@ -40,7 +40,7 @@ jobs:
 
   publish_nginx:
     name: Publish NGinx Docker image (${{ matrix.theme }})
-    needs: [pre-commit, unit-tests, bumpversion-check, docker_builds]
+    needs: [pre-commit, unit-tests, bumpversion-check]
     runs-on: arc-runner-set
     permissions:
       contents: read
@@ -67,7 +67,7 @@ jobs:
 
   publish_files:
     name: Publish file delivery Docker image (${{ matrix.theme }})
-    needs: [pre-commit, unit-tests, bumpversion-check, docker_builds]
+    needs: [pre-commit, unit-tests, bumpversion-check]
     runs-on: arc-runner-set
     permissions:
       contents: read
