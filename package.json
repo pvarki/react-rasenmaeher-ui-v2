@@ -11,7 +11,11 @@
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "desktop:dev": "tauri dev --config desktop/tauri.conf.json",
+    "desktop:build": "tauri build --config desktop/tauri.conf.json --no-bundle",
+    "desktop:build:mac": "tauri build --config desktop/tauri.conf.json --bundles app",
+    "desktop:build:linux": "tauri build --config desktop/tauri.conf.json --bundles deb,appimage"
   },
   "dependencies": {
     "@capacitor/android": "9.1.0",
