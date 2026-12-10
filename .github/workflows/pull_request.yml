@@ -57,7 +57,10 @@ jobs:
           rustup toolchain install
           rustup target add aarch64-linux-android x86_64-linux-android
       - name: Test the Kotlin code of the plugins
-        run: android/gradlew -p android :opendefence-native:testDebugUnitTest
+        # The runner image sets ANDROID_NDK_HOME to its own NDK. Use the pinned one.
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          android/gradlew -p android :opendefence-native:testDebugUnitTest
 
   desktop:
     runs-on: ubuntu-latest
