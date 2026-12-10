@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface RejectUserResponse {
@@ -14,7 +15,7 @@ async function rejectUser({ callsign }: { callsign: string }) {
     callsign: callsign,
   };
 
-  const res = await fetch("/api/v1/enrollment/lock", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/lock"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

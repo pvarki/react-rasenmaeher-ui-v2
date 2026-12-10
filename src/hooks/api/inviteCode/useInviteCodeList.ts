@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseQueryOptions, useQuery } from "react-query";
 
 export interface InviteCodeItem {
@@ -12,7 +13,7 @@ interface InviteCodeListResponse {
 }
 
 async function getInviteCodeList() {
-  const res = await fetch("/api/v1/enrollment/pools", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/pools"), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",

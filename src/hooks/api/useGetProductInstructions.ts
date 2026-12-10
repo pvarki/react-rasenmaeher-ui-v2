@@ -1,3 +1,5 @@
+import { sessionValue } from "@/lib/session";
+import { apiUrl } from "@/lib/api";
 import { useQuery, type UseQueryOptions } from "react-query";
 
 export interface ProductInstructions {
@@ -7,9 +9,9 @@ export interface ProductInstructions {
 }
 
 async function getProductInstructions(product: string) {
-  const jwt = localStorage.getItem("token");
+  const jwt = sessionValue("token");
 
-  const res = await fetch(`/api/v2/instructions/data/${product}`, {
+  const res = await fetch(apiUrl(`/api/v2/instructions/data/${product}`), {
     method: "GET",
     headers: {
       Authorization: `Bearer ${jwt || ""}`,

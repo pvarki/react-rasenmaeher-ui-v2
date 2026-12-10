@@ -17,6 +17,9 @@ import { toast } from "sonner";
 import { useApproveUser } from "@/hooks/api/useApproveUser";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ContinueInApp } from "@/components/ContinueInApp";
+import { getMtlsUrl } from "@/components/mtls/platformUtils";
+import { isNative } from "@/lib/native";
 
 interface ApproveUserSearch {
   callsign?: string;
@@ -63,6 +66,37 @@ function ApproveUserPage() {
     if (!callsign) return;
     approveUserMutation.mutate({ callsign, approvalCode });
   };
+
+  // Browser mode on the base domain, from a shared approval link: this host
+  // asks for no certificate. The approval needs the certificate of an admin.
+  if (!isNative && !window.location.hostname.startsWith("mtls.")) {
+    const mtlsPage = `${getMtlsUrl()}approve-user${window.location.search}`;
+    return (
+      <div
+        data-testid="approve-user-handoff"
+        className="min-h-screen flex items-center justify-center bg-background p-4"
+      >
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="text-2xl font-bold text-center">
+              {t("approveUser.title")}
+            </CardTitle>
+            <CardDescription className="text-center">
+              {t("approveUser.description", { callsign })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <ContinueInApp action="open" url={mtlsPage} />
+            <Button asChild variant="outline" className="w-full">
+              <a data-testid="approve-user-in-browser" href={mtlsPage}>
+                {t("common.continueInBrowser")}
+              </a>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div

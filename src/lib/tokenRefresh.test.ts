@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refreshDue, refreshToken, tokenLive } from "./tokenRefresh";
+import { refreshDue, refreshTokens, tokenLive } from "./tokenRefresh";
 
 const HOUR = 3600;
 const jwt = (claims: object) =>
@@ -29,7 +29,7 @@ describe("token refresh", () => {
   });
 });
 
-describe("refreshToken", () => {
+describe("refreshTokens", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -51,11 +51,11 @@ describe("refreshToken", () => {
 
   it("refreshes only while waiting for approval", async () => {
     const waiting = setup("CODE");
-    await refreshToken();
+    await refreshTokens();
     expect(waiting.store.get("token")).toBe("new");
 
     const enrolled = setup(null);
-    await refreshToken();
+    await refreshTokens();
     expect(enrolled.fetch).not.toHaveBeenCalled();
   });
 });

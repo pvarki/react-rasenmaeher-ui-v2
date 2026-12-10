@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { useQuery, type UseQueryOptions } from "react-query";
 
 export interface ProductDescription {
@@ -14,7 +15,7 @@ export interface ProductDescription {
 }
 
 async function getProductDescriptions(language: string) {
-  const res = await fetch(`/api/v2/descriptions/${language}`);
+  const res = await fetch(apiUrl(`/api/v2/descriptions/${language}`));
 
   if (!res.ok) {
     throw new Error("Failed to fetch product descriptions");

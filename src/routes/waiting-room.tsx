@@ -15,6 +15,10 @@ import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
 import { ApprovalStatus } from "@/components/waiting-room/ApprovalStatus";
 import { startTokenRefresh } from "@/lib/tokenRefresh";
+import { apiUrl } from "@/lib/api";
+import { pollMustStop } from "@/lib/enrollment";
+import { isNative } from "@/lib/native";
+import { saveSession, sessionValue } from "@/lib/session";
 
 export const Route = createFileRoute("/waiting-room")({
   component: WaitingRoomPage,
@@ -25,22 +29,19 @@ function WaitingRoomPage() {
   const { t } = useTranslation();
   const { deployment } = useHealthCheck();
 
-  const callsign = localStorage.getItem("callsign") ?? undefined;
+  const callsign = sessionValue("callsign") ?? undefined;
   // Read once: approval removes the stored code before the page changes.
   const [approveCode] = useState(
-    () => localStorage.getItem("approveCode") ?? undefined,
+    () => sessionValue("approveCode") ?? undefined,
   );
 
-  const protocol = window.location.protocol;
-  const hostname = window.location.hostname;
-  const port = window.location.port;
-
-  let mtlsHostname = hostname;
-  if (!hostname.startsWith("mtls.")) {
-    mtlsHostname = `mtls.${hostname}`;
-  }
-
-  const approvalUrl = `${protocol}//${mtlsHostname}${port ? `:${port}` : ""}/approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`;
+  // The base domain asks for no certificate. Its page offers the app or the mTLS host.
+  const approvalUrl = new URL(
+    apiUrl(
+      `/approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`,
+    ),
+    window.location.href,
+  ).href;
 
   useEffect(() => {
     if (!approveCode || !callsign) {
@@ -48,8 +49,8 @@ function WaitingRoomPage() {
     }
   }, [approveCode, callsign, navigate]);
 
-  // Approval can take longer than the enrollment token lives.
-  useEffect(() => startTokenRefresh(), []);
+  // Approval can take longer than the enrollment token lives. App mode refreshes app-wide.
+  useEffect(() => (isNative ? undefined : startTokenRefresh()), []);
 
   const [shouldPoll, setShouldPoll] = useState(true);
 
@@ -58,35 +59,45 @@ function WaitingRoomPage() {
     dataUpdatedAt,
     isError,
     failureCount,
+    error,
   } = useOwnEnrollmentStatus({
     refetchInterval: shouldPoll ? 5000 : false,
   });
 
   const enrolled = status === ENROLLMENT_APPROVED;
   const rejected = status === ENROLLMENT_REJECTED;
+  // App mode: the deployment refused the token. More requests do not help.
+  const refused = isNative && pollMustStop(error?.statusCode);
 
   useEffect(() => {
-    if (rejected) setShouldPoll(false);
-  }, [rejected]);
+    if (rejected || refused) setShouldPoll(false);
+  }, [rejected, refused]);
 
   // A pending enrollment stays on the server for the admin to reject.
   const startOver = () => {
     if (!rejected && !window.confirm(t("waitingRoom.startOverConfirm"))) return;
-    localStorage.removeItem("approveCode");
-    localStorage.removeItem("token");
-    localStorage.removeItem("callsign");
-    window.location.replace("/login");
+    void saveSession({ approveCode: null, token: null, callsign: null }).then(
+      () => {
+        // App mode: stay in the bundle. A page load would lose the router state.
+        if (isNative) navigate({ to: "/login" });
+        else window.location.replace("/login");
+      },
+    );
   };
 
   useEffect(() => {
     if (enrolled && shouldPoll) {
       setShouldPoll(false);
       toast.success(t("waitingRoom.approvedToast"));
-      // The session no longer waits, so no path leads back here.
-      localStorage.removeItem("approveCode");
-      window.location.replace("/mtls-install");
+      // App mode: stay in the bundle. A page load would lose the router state.
+      if (isNative) navigate({ to: "/mtls-install" });
+      // Browser mode: the session no longer waits, so no path leads back here.
+      else
+        void saveSession({ approveCode: null }).then(() =>
+          window.location.replace("/mtls-install"),
+        );
     }
-  }, [enrolled, shouldPoll, t]);
+  }, [enrolled, shouldPoll, t, navigate]);
 
   return (
     <div
@@ -137,6 +148,18 @@ function WaitingRoomPage() {
           >
             {t("waitingRoom.startOver")}
           </Button>
+
+          {/* App mode: an administrator on this device can approve from its own entry. */}
+          {isNative && (
+            <Button
+              variant="ghost"
+              className="mx-auto"
+              data-testid="waiting-room-deployments"
+              onClick={() => navigate({ to: "/deployments" })}
+            >
+              {t("native.deployments.title")}
+            </Button>
+          )}
         </div>
       </div>
     </div>

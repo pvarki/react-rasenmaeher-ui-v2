@@ -1,3 +1,5 @@
+import { deploymentOrigin, isNative } from "@/lib/native";
+import { apiUrl } from "@/lib/api";
 import { useState, useEffect } from "react";
 
 const useHealthCheck = () => {
@@ -12,7 +14,9 @@ const useHealthCheck = () => {
   }
 
   useEffect(() => {
-    fetch("/api/v1/healthcheck")
+    // App mode: no deployment is selected before the user gives an invite.
+    if (isNative && !deploymentOrigin()) return;
+    fetch(apiUrl("/api/v1/healthcheck"))
       .then((response) => {
         if (!response.ok) {
           throw new Error("Network response was not ok");

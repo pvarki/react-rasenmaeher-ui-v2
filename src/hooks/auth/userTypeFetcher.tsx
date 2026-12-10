@@ -1,5 +1,7 @@
 "use client";
 
+import { sessionValue } from "@/lib/session";
+import { apiUrl } from "@/lib/api";
 import {
   useState,
   useEffect,
@@ -8,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { UserTypeContext } from "./userTypeContext";
+import { isNative } from "@/lib/native";
 import { NO_LOGIN_PATHS } from "@/lib/authPaths";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -39,15 +42,24 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // App mode: the bundle has no certificate, and its start routing selects
+    // the route. The deployment browser does this check for its own pages.
+    if (isNative) {
+      setIsLoading(false);
+      return;
+    }
     async function fetchUserType() {
       try {
-        const jwt = localStorage.getItem("token");
+        const jwt = sessionValue("token");
 
         const headers = jwt ? { Authorization: `Bearer ${jwt}` } : undefined;
-        const authResponse = await fetch("/api/v1/check-auth/mtls_or_jwt", {
-          headers,
-          credentials: "include",
-        });
+        const authResponse = await fetch(
+          apiUrl("/api/v1/check-auth/mtls_or_jwt"),
+          {
+            headers,
+            credentials: "include",
+          },
+        );
 
         if (authResponse.status === 403 || !authResponse.ok) {
           setAuthType(null);
@@ -65,7 +77,7 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
 
         if (authData.type) {
           const validUserResponse = await fetch(
-            "/api/v1/check-auth/validuser",
+            apiUrl("/api/v1/check-auth/validuser"),
             { headers, credentials: "include" },
           );
 
@@ -79,7 +91,7 @@ export function UserTypeFetcher({ children }: { children: ReactNode }) {
 
             // A failed admin check keeps a valid user signed in as "user".
             const adminResponse = await fetch(
-              "/api/v1/check-auth/validuser/admin",
+              apiUrl("/api/v1/check-auth/validuser/admin"),
               {
                 headers,
                 credentials: "include",
