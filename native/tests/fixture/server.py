@@ -56,7 +56,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(404, detail="Not found")
                 return
             callsign = data["callsign"]
-            if not re.fullmatch(r"[a-zA-Z0-9]{3,30}", callsign):
+            # The rule of RMAPI validate_callsign.
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{1,28}[A-Za-z0-9]", callsign):
                 raise ValueError("Bad callsign")
             if admin:
                 bearer = re.fullmatch(
