@@ -10,7 +10,7 @@ import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
 import { ApprovalStatus } from "@/components/waiting-room/ApprovalStatus";
 import { Button } from "@/components/ui/button";
-import { getMtlsUrl } from "@/components/mtls/platformUtils";
+import { apiUrl } from "@/lib/api";
 import { pollMustStop } from "@/lib/enrollment";
 import { isNative } from "@/lib/native";
 import { saveSession, sessionValue } from "@/lib/session";
@@ -30,7 +30,13 @@ function WaitingRoomPage() {
     () => sessionValue("approveCode") ?? undefined,
   );
 
-  const approvalUrl = `${getMtlsUrl()}approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`;
+  // The base domain asks for no certificate. Its page offers the app or the mTLS host.
+  const approvalUrl = new URL(
+    apiUrl(
+      `/approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`,
+    ),
+    window.location.href,
+  ).href;
 
   useEffect(() => {
     if (!approveCode || !callsign) {

@@ -1,5 +1,6 @@
 {
   "common": {
+    "continueInBrowser": "Continue in this browser",
     "continueInApp": "Continue in OpenDefence-app",
     "language": "Language",
     "home": "Home",

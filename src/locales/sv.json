@@ -1,5 +1,6 @@
 {
   "common": {
+    "continueInBrowser": "Fortsätt i den här webbläsaren",
     "continueInApp": "Fortsätt i OpenDefence-appen",
     "language": "Språk",
     "home": "Hem",
