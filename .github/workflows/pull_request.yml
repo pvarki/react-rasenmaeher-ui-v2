@@ -34,6 +34,34 @@ jobs:
         run: cargo test --locked --workspace
         working-directory: native
 
+  android:
+    runs-on: ubuntu-latest
+    name: Android plugin unit tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pvarki/config-ci-library/.github/actions/setup-typescript@main
+        with:
+          node-version: "24"
+          pnpm-version: "11"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # The Gradle build of the plugin builds the Rust core for Android.
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;36.0.0 ndk;28.2.13676358
+      - name: Install the Rust toolchain and the Android targets
+        working-directory: native
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - name: Test the Kotlin code of the plugins
+        # The runner image sets ANDROID_NDK_HOME to its own NDK. Use the pinned one.
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          android/gradlew -p android :opendefence-native:testDebugUnitTest
+
   desktop:
     runs-on: ubuntu-latest
     name: Desktop Rust tests and lints
