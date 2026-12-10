@@ -177,6 +177,7 @@ pnpm exec vitest run
 (cd native && cargo test --locked --workspace)
 pnpm exec prek run --all-files
 android/gradlew -p android :opendefence-native:lintDebug
+android/gradlew -p android :opendefence-native:testDebugUnitTest
 ```
 
 ## Local test server
