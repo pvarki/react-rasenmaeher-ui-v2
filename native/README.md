@@ -178,6 +178,8 @@ pnpm exec vitest run
 pnpm exec prek run --all-files
 android/gradlew -p android :opendefence-native:lintDebug
 android/gradlew -p android :opendefence-native:testDebugUnitTest
+xcodebuild test -project ios/App/App.xcodeproj -scheme App -only-testing:AppTests \
+  -destination 'platform=iOS Simulator,name=<simulator>'
 ```
 
 ## Local test server
