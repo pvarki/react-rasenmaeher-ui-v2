@@ -104,6 +104,8 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = dataStore
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // The QR scanner of the approval page shows the camera in the page.
+    configuration.allowsInlineMediaPlayback = true
     // shortcut: Use Safari's token until RMAPI recognizes the app user agent.
     let applicationName = configuration.applicationNameForUserAgent ?? "Mobile/15E148"
     configuration.applicationNameForUserAgent = "\(applicationName) Safari/604.1"
@@ -655,6 +657,19 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     if closed { return }
     closed = true
     onFailure()
+  }
+
+  /// The approval page scans a QR code. iOS asks the user. Other sites get no camera.
+  func webView(
+    _ webView: WKWebView,
+    requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+    initiatedByFrame frame: WKFrameInfo,
+    type: WKMediaCaptureType,
+    decisionHandler: @escaping (WKPermissionDecision) -> Void
+  ) {
+    let url = "\(origin.protocol)://\(origin.host)\(origin.port == 0 ? "" : ":\(origin.port)")/"
+    let allowed = type == .camera && isDeploymentUrl(origin: deployment.origin, url: url)
+    decisionHandler(allowed ? .prompt : .deny)
   }
 
   private func permits(_ url: URL) -> Bool {
