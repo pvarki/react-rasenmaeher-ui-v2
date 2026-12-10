@@ -26,7 +26,7 @@ import { SecurityKeySlots } from "@/components/SecurityKeySlots";
 import { withGuidePreference } from "@/hooks/useGuidePreferences";
 import {
   allDeployments,
-  isDesktop,
+  hasSecurityKeys,
   deploymentLabel,
   loadNativeState,
   restartAt,
@@ -300,7 +300,7 @@ function DeploymentsPage() {
           {t("native.deployments.add")}
         </Button>
 
-        {isDesktop && (
+        {hasSecurityKeys && (
           <SecurityKeySlots
             onAdopted={refreshWithNames}
             onRemove={(id) =>
