@@ -34,3 +34,18 @@ dist-ssr
 *.sw?
 
 .tanstack
+
+# Local tool state.
+.claude
+
+# The mobile app shells, the desktop app and the Rust core. The web build uses
+# only the TypeScript files of native.
+android
+ios
+desktop
+native/target
+native/core
+native/android
+native/ios
+native/desktop
+native/tests
