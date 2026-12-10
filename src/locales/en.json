@@ -1105,7 +1105,10 @@
       "description": "{{host}} asks to sign in to {{deployment}}. Select your callsign. Continue only if you started this sign-in.",
       "confirm": "Sign in as {{callsign}}",
       "invalid": "This sign-in link is not for an enrolled deployment.",
-      "notEnrolled": "Complete the enrollment for this deployment before you sign in."
+      "notEnrolled": "Complete the enrollment for this deployment before you sign in.",
+      "openTitle": "Open this page in the app?",
+      "openDescription": "A link asks to open {{host}} in {{deployment}}. Select your callsign.",
+      "openConfirm": "Open as {{callsign}}"
     },
     "errors": {
       "unreachable": "The deployment is not reachable. Check your connection and try again.",
