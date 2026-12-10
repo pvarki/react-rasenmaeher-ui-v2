@@ -1,0 +1,31 @@
+name: Desktop
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    name: Desktop Rust tests and lints
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the Tauri Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libssl-dev libdbus-1-dev gnome-keyring
+      - name: Test the desktop plugins
+        # The state test keeps its key in the desktop keyring.
+        run: dbus-run-session -- sh -c 'echo -n ci | gnome-keyring-daemon --unlock --components=secrets && cargo test --locked'
+        working-directory: native/desktop
+      - name: Lint the desktop plugins
+        run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: native/desktop
+      - name: Test and lint the desktop shell
+        run: cargo test --locked && cargo clippy --locked --all-targets -- -D warnings
+        working-directory: desktop
