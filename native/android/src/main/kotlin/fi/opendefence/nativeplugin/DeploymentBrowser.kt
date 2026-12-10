@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Message
@@ -40,6 +41,7 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.doOnLayout
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
@@ -177,6 +179,9 @@ internal class DeploymentBrowser(
         tabRow.addView(mainTab)
         tabStrip.addView(tabRow)
         tabStrip.visibility = View.GONE
+        // The edges fade when more tabs are out of view on that side.
+        tabStrip.isHorizontalFadingEdgeEnabled = true
+        tabStrip.setFadingEdgeLength((32 * density).toInt())
         pages.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // WebView uses a zero-height CSS viewport when its height wraps content.
         root.addView(pages, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -251,6 +256,8 @@ internal class DeploymentBrowser(
                 } else {
                     windows.firstOrNull { it.view === view }?.title?.text = title
                 }
+                // A new title changes the tab widths.
+                reveal()
             }
         }
         view.setDownloadListener { link, _, disposition, mimeType, _ ->
@@ -325,6 +332,18 @@ internal class DeploymentBrowser(
         mainTab.isSelected = view === webView
         windows.forEach { it.title.isSelected = it.view === view }
         tabStrip.visibility = if (windows.isEmpty()) View.GONE else View.VISIBLE
+        reveal()
+    }
+
+    /** Scroll the tab of the shown window into view, after the layout gives new tabs a size. */
+    private fun reveal() {
+        if (windows.isEmpty()) return
+        tabRow.doOnLayout {
+            val tab = windows.firstOrNull { it.view === current }?.tab ?: mainTab
+            tabStrip.requestChildRectangleOnScreen(
+                tabRow, Rect(tab.left, 0, tab.right, tab.height), false
+            )
+        }
     }
 
     /** A tab button. The selected tab has the deployment colour behind it. */
