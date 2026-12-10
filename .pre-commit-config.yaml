@@ -46,6 +46,7 @@ repos:
         name: Prettier
         files: \.(yml|yaml|json|md)$
         args:
+          - --no-error-on-unmatched-pattern
           - --tab-width=2
           - --use-tabs=false
           - --cache-location=.prettier_cache
