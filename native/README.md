@@ -25,7 +25,9 @@ three plugins:
   certificate chain and one protected session value for each deployment.
 - `DeploymentBrowser`: a second web view for the deployment pages. It has the
   certificate and the website data of one deployment. It has no bridge to the
-  plugins.
+  plugins. On Android, a link with `target=_blank` opens a second window
+  in the same browser. Tabs at the bottom switch between the windows. Back on
+  the first page of a window closes the window.
 - `PrivacyCover`: keeps the app content out of the app switcher preview.
 
 Keep this package free of imports from the web UI source. A second app will
