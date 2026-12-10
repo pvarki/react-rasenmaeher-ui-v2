@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { deploymentLabel } from "@/lib/native";
+import { parseOpenLink } from "@/lib/openLink";
 
 interface Request {
   link: string;
@@ -21,12 +22,16 @@ interface Request {
   host: string;
   /** The enrolled entries of the deployment. A device can have several. */
   identities: { id: string; callsign: string }[];
+  /** Set for an `odenroll://open` link: the page to open. */
+  page?: string;
 }
 
 /**
  * App mode: another app or a web page hands a sign-in to the app with an
  * `odenroll://auth` link. Any app can open such a link, so the user must
  * confirm the deployment and the callsign before the app uses the certificate.
+ * An `odenroll://open` link comes from a deployment page that a browser
+ * without the certificate could not open. The app opens that page.
  */
 export function SignInHandoff() {
   const { t } = useTranslation();
@@ -37,8 +42,11 @@ export function SignInHandoff() {
       try {
         // The deployment browser covers this UI, also the error message.
         await DeploymentBrowser.close();
-        const { ids, host } = await DeploymentBrowser.parseSignInLink({ link });
         const { deployments } = await DeviceIdentity.listDeployments();
+        // The plugin rejects every link that is not a sign-in link.
+        const open = parseOpenLink(link, deployments);
+        const { ids, host } =
+          open ?? (await DeploymentBrowser.parseSignInLink({ link }));
         const deployment = deployments.find((item) => ids.includes(item.id));
         const statuses = await Promise.all(
           ids.map(async (id) => ({
@@ -60,6 +68,7 @@ export function SignInHandoff() {
           deployment: deploymentLabel(deployment),
           host,
           identities,
+          page: open?.url,
         });
       } catch {
         toast.error(t("native.signIn.invalid"));
@@ -82,11 +91,11 @@ export function SignInHandoff() {
   const confirm = (id: string) => {
     if (!request) return;
     setRequest(undefined);
-    DeploymentBrowser.signIn({
-      link: request.link,
-      id,
-      barLabel: t("native.deployments.title"),
-    }).catch((error: { code?: string }) => {
+    const barLabel = t("native.deployments.title");
+    (request.page
+      ? DeploymentBrowser.open({ id, url: request.page, barLabel })
+      : DeploymentBrowser.signIn({ link: request.link, id, barLabel })
+    ).catch((error: { code?: string }) => {
       if (error.code !== "Closed") toast.error(t("native.signIn.invalid"));
     });
   };
@@ -98,19 +107,33 @@ export function SignInHandoff() {
     >
       <AlertDialogContent data-testid="sign-in-handoff">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("native.signIn.title")}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t(
+              request?.page ? "native.signIn.openTitle" : "native.signIn.title",
+            )}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("native.signIn.description", {
-              host: request?.host,
-              deployment: request?.deployment,
-            })}
+            {t(
+              request?.page
+                ? "native.signIn.openDescription"
+                : "native.signIn.description",
+              {
+                host: request?.host,
+                deployment: request?.deployment,
+              },
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           {request?.identities.map(({ id, callsign }) => (
             <AlertDialogAction key={id} onClick={() => confirm(id)}>
-              {t("native.signIn.confirm", { callsign })}
+              {t(
+                request.page
+                  ? "native.signIn.openConfirm"
+                  : "native.signIn.confirm",
+                { callsign },
+              )}
             </AlertDialogAction>
           ))}
         </AlertDialogFooter>

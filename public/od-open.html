@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Open in OpenDefence</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #1a1a1a;
+        color: #f5f5f5;
+        font-family: system-ui, sans-serif;
+      }
+      main {
+        max-width: 24rem;
+        padding: 1.5rem;
+        text-align: center;
+      }
+      a {
+        display: block;
+        margin-top: 1rem;
+        padding: 1rem;
+        border: 1px solid #666;
+        border-radius: 0.75rem;
+        color: inherit;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      #app {
+        background: #ff6b1a;
+        border-color: #ff6b1a;
+        color: #1a1a1a;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      The edge of a deployment returns this page in place of the 403 of an
+      mTLS host when a browser opens a page without a valid certificate. The
+      URL stays the same, so this script sees the fragment too. CryptPad keeps
+      the key of a pad there.
+    -->
+    <main>
+      <h1>Open in OpenDefence</h1>
+      <p>
+        This browser has no valid certificate for this page. Open the page in
+        the OpenDefence app. If your certificate is in this browser, select it
+        and try again.
+      </p>
+      <a id="app">Continue in OpenDefence</a>
+      <a id="retry" href="">Try again</a>
+    </main>
+    <script>
+      var link = "open?url=" + encodeURIComponent(location.href);
+      // This page is on a direct subdomain of the deployment domain. Without
+      // the app, Android opens the deployment front page.
+      var home =
+        "https://" + location.hostname.split(".").slice(1).join(".") + "/";
+      // On Android, name the app, so that no other app gets the link.
+      document.getElementById("app").href = /Android/.test(navigator.userAgent)
+        ? "intent://" +
+          link +
+          "#Intent;scheme=odenroll;package=fi.opendefence.enroll.rmapi;" +
+          "S.browser_fallback_url=" +
+          encodeURIComponent(home) +
+          ";end"
+        : "odenroll://" + link;
+      // A link to the same URL with a fragment does not load the page again.
+      document.getElementById("retry").onclick = function (event) {
+        event.preventDefault();
+        location.reload();
+      };
+    </script>
+  </body>
+</html>
