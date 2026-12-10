@@ -45,6 +45,21 @@ use the same package.
 `src/lib/native.ts` of the web UI has the mode check. Do not read the user
 agent or `window.Capacitor` in other files.
 
+## Links that open the app
+
+A deployment gives these links to a browser that has no certificate:
+
+- `odenroll://auth?url=` comes from `public/od-handoff.html`. The app completes
+  a sign-in.
+- `odenroll://open?url=` comes from `public/od-open.html`. The edge returns
+  this page in place of the 403 of a page load on an mTLS host, for example a
+  CryptPad link from Matrix. The app opens the page with its fragment.
+
+The user confirms the deployment and the callsign before the app uses the
+certificate. On Android, `od-open.html` uses an `intent:` link that names the
+app package, so no other app gets the link. Without the app, Android opens the
+deployment front page.
+
 ## Rules of the plugin interface
 
 1. No method signs data from the caller.

@@ -24,12 +24,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- A deployment sign-in page hands an OIDC sign-in to the app. -->
+            <!-- A deployment hands an OIDC sign-in (auth) or a page (open) to the app. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="odenroll" android:host="auth" />
+                <data android:scheme="odenroll" android:host="open" />
             </intent-filter>
 
         </activity>

@@ -1105,7 +1105,10 @@
       "description": "{{host}} pyytää kirjautumaan palvelinympäristöön {{deployment}}. Valitse kutsutunnuksesi. Jatka vain, jos aloitit tämän kirjautumisen.",
       "confirm": "Kirjaudu tunnuksella {{callsign}}",
       "invalid": "Tämä kirjautumislinkki ei ole rekisteröityyn palvelinympäristöön.",
-      "notEnrolled": "Viimeistele tämän palvelinympäristön rekisteröinti ennen kirjautumista."
+      "notEnrolled": "Viimeistele tämän palvelinympäristön rekisteröinti ennen kirjautumista.",
+      "openTitle": "Avataanko tämä sivu sovelluksessa?",
+      "openDescription": "Linkki pyytää avaamaan sivun {{host}} palvelinympäristössä {{deployment}}. Valitse kutsutunnuksesi.",
+      "openConfirm": "Avaa tunnuksella {{callsign}}"
     },
     "errors": {
       "unreachable": "Palvelinympäristöön ei saada yhteyttä. Tarkista yhteytesi ja yritä uudelleen.",

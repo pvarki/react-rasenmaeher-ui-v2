@@ -1105,7 +1105,10 @@
       "description": "{{host}} ber om inloggning i {{deployment}}. Välj din anropssignal. Fortsätt bara om du startade den här inloggningen.",
       "confirm": "Logga in som {{callsign}}",
       "invalid": "Den här inloggningslänken gäller inte en registrerad driftmiljö.",
-      "notEnrolled": "Slutför registreringen för den här driftmiljön innan du loggar in."
+      "notEnrolled": "Slutför registreringen för den här driftmiljön innan du loggar in.",
+      "openTitle": "Öppna den här sidan i appen?",
+      "openDescription": "En länk ber om att öppna {{host}} i {{deployment}}. Välj din anropssignal.",
+      "openConfirm": "Öppna som {{callsign}}"
     },
     "errors": {
       "unreachable": "Driftmiljön kan inte nås. Kontrollera anslutningen och försök igen.",
