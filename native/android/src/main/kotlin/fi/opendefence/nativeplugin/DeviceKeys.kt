@@ -3,6 +3,8 @@ package fi.opendefence.nativeplugin
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.io.File
 import java.security.GeneralSecurityException
 import java.security.Key
 import java.security.KeyFactory
@@ -22,10 +24,32 @@ import fi.opendefence.nativeplugin.core.KeyProvider
 import fi.opendefence.nativeplugin.core.KeySecurity
 
 private const val KEYSTORE = "AndroidKeyStore"
-/** The device key of one deployment. Each deployment has its own alias. */
-internal class DeviceKeys(private val alias: String) : KeyProvider {
+/**
+ * The device key of one deployment. Each deployment has its own alias. The slot file
+ * names the security key slot of a key on a security key, and its public key: a PIV
+ * key has no label, so the app keeps the slot to remove the key later.
+ */
+internal class DeviceKeys(private val alias: String, private val slotFile: File) : KeyProvider {
+    /**
+     * Where this enrollment keeps the key: on the security key, or else on this
+     * device. Decided at the first key request after a key removal.
+     */
+    @Volatile private var onCard: Boolean? = null
+
+    // shortcut: a plugged-in security key always wins, make it a choice of the user or the deployment before a release.
+    private fun onCard(): Boolean = onCard ?: SecurityKey.attached().also { onCard = it }
+
     /** StrongBox is the secure element. Android Keystore reports the protection it used. */
     override fun create(algorithm: KeyAlgorithm, protection: KeyProtection): DeviceKey {
+        if (onCard()) {
+            // The user chose the security key: nothing weaker counts.
+            if (protection != KeyProtection.SECURE_ELEMENT) throw EnrollmentException.HardwareUnavailable()
+            remove()
+            onCard = true
+            val (reference, spki) = SecurityKey.generate(algorithm)
+            slotFile.writeText("$reference ${Base64.encodeToString(spki, Base64.NO_WRAP)}")
+            return DeviceKey(reference, algorithm, spki, KeySecurity.SECURITY_KEY)
+        }
         val store = keyStore()
         if (store.containsAlias(alias)) store.deleteEntry(alias)
         try {
@@ -59,8 +83,11 @@ internal class DeviceKeys(private val alias: String) : KeyProvider {
     }
 
     override fun signCsr(reference: String, message: ByteArray): ByteArray = try {
-        val key = getPrivateKey(keyStore(), reference)
-        requireKnownStorage(key)
+        val key = if (SecurityKey.isReference(reference)) {
+            SecurityKey.privateKey(reference)
+        } else {
+            getPrivateKey(keyStore(), reference).also(::requireKnownStorage)
+        }
         Signature.getInstance(csrSignature(key)).run {
             initSign(key)
             update(message)
@@ -71,6 +98,7 @@ internal class DeviceKeys(private val alias: String) : KeyProvider {
     }
 
     fun matchingPrivateKey(reference: String, expectedSpki: ByteArray): PrivateKey {
+        if (SecurityKey.isReference(reference)) return SecurityKey.privateKey(reference, expectedSpki)
         val store = keyStore()
         val key = getPrivateKey(store, reference)
         requireKnownStorage(key)
@@ -82,6 +110,16 @@ internal class DeviceKeys(private val alias: String) : KeyProvider {
     }
 
     override fun remove() {
+        // The user can plug in or remove the security key before the next key request.
+        onCard = null
+        if (slotFile.exists()) {
+            // shortcut: an unplugged security key keeps its key, ask the user to plug it in before a release.
+            runCatching {
+                val (reference, spki) = slotFile.readText().split(' ')
+                SecurityKey.clear(reference, Base64.decode(spki, Base64.NO_WRAP))
+            }
+            if (!slotFile.delete()) throw EnrollmentException.StorageUnavailable()
+        }
         try {
             keyStore().deleteEntry(alias)
         } catch (_: GeneralSecurityException) {

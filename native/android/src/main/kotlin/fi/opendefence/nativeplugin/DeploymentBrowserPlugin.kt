@@ -32,6 +32,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class DeploymentBrowserPlugin : Plugin() {
     private val store get() = Store.get(context)
     private var browser: DeploymentBrowser? = null
+    /** The open browser signs with a key on a security key. */
+    private var onSecurityKey = false
     /** The open or signIn call of the browser until its first page is visible. */
     private var pending: PluginCall? = null
     /** Each open, signIn and close takes a new number. Only the newest may show a browser. */
@@ -41,6 +43,12 @@ class DeploymentBrowserPlugin : Plugin() {
     private lateinit var fileChooser: ActivityResultLauncher<Intent>
 
     override fun load() {
+        SecurityKey.onRemoved {
+            activity.runOnUiThread {
+                val open = browser
+                if (open != null && onSecurityKey) closed(open.deployment.id, "keyRemoved")
+            }
+        }
         fileChooser =
             bridge.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                 // parseResult reads only one file. A multiple selection comes as clip data.
@@ -158,6 +166,7 @@ class DeploymentBrowserPlugin : Plugin() {
                 // Never lose the reference to a browser that holds a device key.
                 destroy()
                 pending = call
+                onSecurityKey = SecurityKey.isReference(credentials.keyReference)
                 browser = DeploymentBrowser(
                     activity,
                     deployment,

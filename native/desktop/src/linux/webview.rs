@@ -6,8 +6,9 @@ use std::sync::mpsc;
 use enrollment_core::{EnrollmentError, is_deployment_url};
 use webkit2gtk::{
     AuthenticationRequest, AuthenticationRequestExt, AuthenticationScheme, CookieManagerExt,
-    Credential, CredentialPersistence, WebView, WebViewExt, WebsiteDataManagerExt,
-    WebsiteDataManagerExtManual, WebsiteDataTypes,
+    Credential, CredentialPersistence, PermissionRequestExt, SettingsExt,
+    UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebView, WebViewExt,
+    WebsiteDataManagerExt, WebsiteDataManagerExtManual, WebsiteDataTypes,
     gio::{self, prelude::*},
     glib::{self, translate::ToGlibPtr},
 };
@@ -46,6 +47,26 @@ fn answer(request: &AuthenticationRequest, credential: &Credential) {
 /// Give the deployment certificate to the deployment hosts, and no certificate to
 /// other hosts.
 pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: String) {
+    // The approval page scans a QR code. Give the camera to deployment pages only.
+    if let Some(settings) = WebViewExt::settings(webview) {
+        settings.set_enable_media_stream(true);
+    }
+    let camera_origin = origin.clone();
+    webview.connect_permission_request(move |view, request| {
+        let Some(media) = request.downcast_ref::<UserMediaPermissionRequest>() else {
+            return false;
+        };
+        let page = view.uri().map(|uri| uri.to_string()).unwrap_or_default();
+        if media.is_for_video_device()
+            && !media.is_for_audio_device()
+            && is_deployment_url(camera_origin.clone(), page)
+        {
+            request.allow();
+        } else {
+            request.deny();
+        }
+        true
+    });
     webview.connect_authenticate(move |_, request| {
         let deployment = || {
             let host = request.host().unwrap_or_default();

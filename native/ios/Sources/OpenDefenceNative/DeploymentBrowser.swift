@@ -44,7 +44,7 @@ struct Probe {
 /// to the plugins.
 @MainActor
 final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDelegate,
-  WKDownloadDelegate
+  WKDownloadDelegate, UIScrollViewDelegate
 {
   let deployment: Deployment
   private let identity: BrowserIdentity
@@ -61,6 +61,27 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
   private var entryCommitted = false
   private var closed = false
   private var downloads: [ObjectIdentifier: URL] = [:]
+  /// The windows that the pages opened, such as with target=_blank. The main window is `webView`.
+  private var windows: [Window] = []
+  private lazy var current: WKWebView = webView
+  private let pages = UIView()
+  private let tabs = UIStackView()
+  private let tabArea = UIView()
+  private let tabScroll = UIScrollView()
+  /// Fades the edges of the tabs where more tabs are out of view.
+  private let tabFade = CAGradientLayer()
+  private lazy var mainTab = tabButton(deployment.label) { [weak self] in
+    guard let self else { return }
+    self.show(self.webView)
+  }
+
+  /// A window that a page opened, and its tab.
+  private struct Window {
+    let view: WKWebView
+    let tab: UIView
+    let title: UIButton
+    let observer: NSKeyValueObservation
+  }
 
   init(
     deployment: Deployment, dataStore: WKWebsiteDataStore, identity: BrowserIdentity, entry: URL,
@@ -83,6 +104,8 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = dataStore
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // The QR scanner of the approval page shows the camera in the page.
+    configuration.allowsInlineMediaPlayback = true
     // shortcut: Use Safari's token until RMAPI recognizes the app user agent.
     let applicationName = configuration.applicationNameForUserAgent ?? "Mobile/15E148"
     configuration.applicationNameForUserAgent = "\(applicationName) Safari/604.1"
@@ -94,26 +117,21 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    // Use the colours of the shell around the pages, as on Android. The system style can differ.
+    let shell = parent?.view.backgroundColor ?? .systemBackground
+    view.backgroundColor = shell
     // The bundle stays in view until the first deployment page is ready.
     view.alpha = 0
     view.accessibilityElementsHidden = true
 
     let color = deployment.uiColor
-    var red: CGFloat = 0
-    var green: CGFloat = 0
-    var blue: CGFloat = 0
-    color.getRed(&red, green: &green, blue: &blue, alpha: nil)
-    let linear = [red, green, blue].map {
-      $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4)
-    }
-    let dark = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179
+    let darkText = isLight(color)
 
     var bar = UIButton.Configuration.plain()
     bar.title = "\(deployment.label) · \(identity.commonName)"
     bar.background.backgroundColor = color
     bar.background.cornerRadius = 0
-    bar.baseForegroundColor = dark ? .black : .white
+    bar.baseForegroundColor = darkText ? .black : .white
     bar.titleLineBreakMode = .byTruncatingTail
     bar.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
       var attributes = $0
@@ -126,10 +144,29 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     // The colour also fills the status bar area above the button.
     let fill = UIView()
     fill.backgroundColor = color
-    for item in [fill, button, webView] { item.translatesAutoresizingMaskIntoConstraints = false }
+    // The tabs are at the bottom, away from the bar that closes the whole browser.
+    let scroll = tabScroll
+    scroll.showsHorizontalScrollIndicator = false
+    scroll.delegate = self
+    scroll.layer.mask = tabFade
+    tabFade.startPoint = CGPoint(x: 0, y: 0.5)
+    tabFade.endPoint = CGPoint(x: 1, y: 0.5)
+    tabs.axis = .horizontal
+    tabs.addArrangedSubview(mainTab)
+    tabArea.backgroundColor = shell
+    tabArea.overrideUserInterfaceStyle = isLight(shell) ? .light : .dark
+    tabArea.isHidden = true
+    let content = UIStackView(arrangedSubviews: [pages, tabArea])
+    content.axis = .vertical
+    for item in [fill, button, content, webView, scroll, tabs] {
+      item.translatesAutoresizingMaskIntoConstraints = false
+    }
+    scroll.addSubview(tabs)
+    tabArea.addSubview(scroll)
+    pages.addSubview(webView)
     view.addSubview(fill)
     view.addSubview(button)
-    view.addSubview(webView)
+    view.addSubview(content)
     let guide = view.safeAreaLayoutGuide
     NSLayoutConstraint.activate([
       fill.topAnchor.constraint(equalTo: view.topAnchor),
@@ -140,11 +177,23 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
       button.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       button.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       button.heightAnchor.constraint(equalToConstant: 28),
-      webView.topAnchor.constraint(equalTo: button.bottomAnchor),
-      webView.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-      webView.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
-      webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      content.topAnchor.constraint(equalTo: button.bottomAnchor),
+      content.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+      content.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+      content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      scroll.topAnchor.constraint(equalTo: tabArea.topAnchor),
+      scroll.leadingAnchor.constraint(equalTo: tabArea.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: tabArea.trailingAnchor),
+      // The tabs stay above the home indicator.
+      scroll.bottomAnchor.constraint(equalTo: tabArea.safeAreaLayoutGuide.bottomAnchor),
+      scroll.heightAnchor.constraint(equalToConstant: 44),
+      tabs.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+      tabs.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+      tabs.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+      tabs.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+      tabs.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
     ])
+    pin(webView)
     webView.navigationDelegate = self
     webView.uiDelegate = self
     webView.allowsLinkPreview = false
@@ -176,6 +225,7 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
 
   func destroy() {
     closed = true
+    for window in windows { close(window.view) }
     webView.stopLoading()
     webView.navigationDelegate = nil
     webView.uiDelegate = nil
@@ -214,10 +264,10 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
       decisionHandler(.allow)
       return
     }
-    // A new-window link to a deployment host, such as an admin tool, opens here with the certificate.
-    if verified, permits(url), action.targetFrame == nil {
-      webView.load(action.request)
-      decisionHandler(.cancel)
+    // A new-window link to a deployment host, such as CryptPad, opens in a window of this
+    // browser with the certificate. WebKit makes the window through createWebViewWith.
+    if !closed, verified, permits(url), action.targetFrame == nil {
+      decisionHandler(.allow)
       return
     }
     // Open web links and app links such as tak:// in the app that handles them.
@@ -395,23 +445,160 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     if !verified, (error as? URLError)?.code != .cancelled { fail() }
   }
 
-  // Without this, the page stays blank when its process stops. Return to the deployment list.
+  // Without this, the page stays blank when its process stops. Return to the deployment list,
+  // or close the window that stopped.
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-    if !closed { openDeployments() }
+    if webView !== self.webView {
+      close(webView)
+    } else if !closed {
+      openDeployments()
+    }
   }
 
-  // window.open() comes here without a policy check. Treat it like a link: deployment pages open here.
+  // A new-window link and window.open() come here. Deployment pages open in a window of this
+  // browser. WebKit blocks window.open() without a tap, because
+  // javaScriptCanOpenWindowsAutomatically is false.
   func webView(
     _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
     for action: WKNavigationAction, windowFeatures: WKWindowFeatures
   ) -> WKWebView? {
-    guard verified, let url = action.request.url, signIn == nil else { return nil }
+    guard !closed, verified, let url = action.request.url, signIn == nil else { return nil }
     if permits(url) {
-      webView.load(action.request)
-    } else if let scheme = url.scheme?.lowercased(), !localSchemes.contains(scheme) {
+      return open(configuration)
+    }
+    if let scheme = url.scheme?.lowercased(), !localSchemes.contains(scheme) {
       UIApplication.shared.open(url)
     }
     return nil
+  }
+
+  func webViewDidClose(_ webView: WKWebView) {
+    close(webView)
+  }
+
+  /// Make a window with the configuration that WebKit gives, and show it.
+  private func open(_ configuration: WKWebViewConfiguration) -> WKWebView {
+    let window = WKWebView(frame: .zero, configuration: configuration)
+    window.navigationDelegate = self
+    window.uiDelegate = self
+    window.allowsLinkPreview = false
+    window.translatesAutoresizingMaskIntoConstraints = false
+    pages.addSubview(window)
+    pin(window)
+    let title = tabButton("\u{2026}") { [weak self, weak window] in
+      if let window { self?.show(window) }
+    }
+    var close = UIButton.Configuration.plain()
+    close.image = UIImage(systemName: "xmark")
+    close.baseForegroundColor = .label
+    let closeButton = UIButton(
+      configuration: close,
+      primaryAction: UIAction { [weak self, weak window] _ in
+        if let window { self?.close(window) }
+      })
+    // shortcut: English only, as the other labels of this browser. Take the label from the web UI when the windows leave the prototype stage.
+    closeButton.accessibilityLabel = "Close the window"
+    let tab = UIStackView(arrangedSubviews: [title, closeButton])
+    tabs.addArrangedSubview(tab)
+    let observer = window.observe(\.title, options: [.new]) { [weak self, weak title] view, _ in
+      guard let text = view.title, !text.isEmpty else { return }
+      MainActor.assumeIsolated {
+        title?.configuration?.title = text
+        // A new title changes the tab widths.
+        self?.reveal()
+      }
+    }
+    windows.append(Window(view: window, tab: tab, title: title, observer: observer))
+    show(window)
+    return window
+  }
+
+  /// Close a window that a page opened. The main window stays.
+  private func close(_ view: WKWebView) {
+    guard let index = windows.firstIndex(where: { $0.view === view }) else { return }
+    let window = windows.remove(at: index)
+    window.observer.invalidate()
+    window.tab.removeFromSuperview()
+    view.stopLoading()
+    view.navigationDelegate = nil
+    view.uiDelegate = nil
+    view.removeFromSuperview()
+    show(current === view ? webView : current)
+  }
+
+  /// Show one window. The others keep running behind it.
+  private func show(_ view: WKWebView) {
+    current = view
+    for page in pages.subviews { page.isHidden = page !== view }
+    mark(mainTab, view === webView)
+    for window in windows { mark(window.title, window.view === view) }
+    tabArea.isHidden = windows.isEmpty
+    reveal()
+  }
+
+  /// Scroll the tab of the shown window into view.
+  private func reveal() {
+    view.layoutIfNeeded()
+    let tab = windows.first { $0.view === current }?.tab ?? mainTab
+    tabScroll.scrollRectToVisible(tab.convert(tab.bounds, to: tabScroll), animated: true)
+    fadeTabEdges()
+  }
+
+  func scrollViewDidScroll(_ scrollView: UIScrollView) { fadeTabEdges() }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    fadeTabEdges()
+  }
+
+  /// Fade an edge of the tabs when more tabs are out of view on that side.
+  private func fadeTabEdges() {
+    let bounds = tabScroll.bounds
+    guard bounds.width > 0 else { return }
+    let before = bounds.minX > 1
+    let after = bounds.maxX < tabScroll.contentSize.width - 1
+    let edge = min(32 / bounds.width, 0.5)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    // The mask is in the coordinates of the scroll view, which move with the scroll offset.
+    tabFade.frame = bounds
+    tabFade.colors = [before ? UIColor.clear : .black, .black, .black, after ? .clear : .black]
+      .map(\.cgColor)
+    tabFade.locations = [0, edge, 1 - edge, 1].map { NSNumber(value: Double($0)) }
+    CATransaction.commit()
+  }
+
+  private func pin(_ page: UIView) {
+    NSLayoutConstraint.activate([
+      page.topAnchor.constraint(equalTo: pages.topAnchor),
+      page.bottomAnchor.constraint(equalTo: pages.bottomAnchor),
+      page.leadingAnchor.constraint(equalTo: pages.leadingAnchor),
+      page.trailingAnchor.constraint(equalTo: pages.trailingAnchor),
+    ])
+  }
+
+  private func tabButton(_ title: String, select: @escaping () -> Void) -> UIButton {
+    var tab = UIButton.Configuration.plain()
+    tab.title = title
+    tab.baseForegroundColor = .label
+    tab.titleLineBreakMode = .byTruncatingTail
+    tab.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+      var attributes = $0
+      attributes.font = .systemFont(ofSize: 13)
+      return attributes
+    }
+    let button = UIButton(configuration: tab, primaryAction: UIAction { _ in select() })
+    button.widthAnchor.constraint(lessThanOrEqualToConstant: 160).isActive = true
+    return button
+  }
+
+  /// The selected tab has the deployment colour behind it.
+  private func mark(_ tab: UIButton, _ selected: Bool) {
+    tab.isSelected = selected
+    tab.configuration?.background.backgroundColor =
+      selected ? deployment.uiColor.withAlphaComponent(0.4) : .clear
+    tab.alpha = selected ? 1 : 0.7
+    tab.accessibilityTraits = selected ? [.button, .selected] : .button
   }
 
   // Pages such as the TAK Server banner need alert(), confirm() and prompt(). Without these, WebKit cancels them.
@@ -472,6 +659,19 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     onFailure()
   }
 
+  /// The approval page scans a QR code. iOS asks the user. Other sites get no camera.
+  func webView(
+    _ webView: WKWebView,
+    requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+    initiatedByFrame frame: WKFrameInfo,
+    type: WKMediaCaptureType,
+    decisionHandler: @escaping (WKPermissionDecision) -> Void
+  ) {
+    let url = "\(origin.protocol)://\(origin.host)\(origin.port == 0 ? "" : ":\(origin.port)")/"
+    let allowed = type == .camera && isDeploymentUrl(origin: deployment.origin, url: url)
+    decisionHandler(allowed ? .prompt : .deny)
+  }
+
   private func permits(_ url: URL) -> Bool {
     isDeploymentUrl(origin: deployment.origin, url: url.absoluteString)
   }
@@ -486,4 +686,16 @@ func clearDeploymentData(_ id: String) async {
   await store.removeData(
     ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
   try? await WKWebsiteDataStore.remove(forIdentifier: uuid)
+}
+
+/// Whether dark text reads better than white text on the colour.
+private func isLight(_ color: UIColor) -> Bool {
+  var red: CGFloat = 0
+  var green: CGFloat = 0
+  var blue: CGFloat = 0
+  color.getRed(&red, green: &green, blue: &blue, alpha: nil)
+  let linear = [red, green, blue].map {
+    $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4)
+  }
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179
 }

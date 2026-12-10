@@ -78,4 +78,7 @@ dependencies {
     implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation "net.java.dev.jna:jna:5.18.1@aar"
+    implementation "com.yubico.yubikit:android:3.4.0"
+    implementation "com.yubico.yubikit:piv:3.4.0"
+    testImplementation "junit:junit:4.13.2"
 }

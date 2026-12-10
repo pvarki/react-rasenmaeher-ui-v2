@@ -16,7 +16,7 @@ import {
   type InviteFields,
   type ParseLink,
 } from "@/lib/inviteFields";
-import { allDeployments, isDesktop, restartAt } from "@/lib/native";
+import { allDeployments, hasSecurityKeys, restartAt } from "@/lib/native";
 import { SecurityKeySlots } from "@/components/SecurityKeySlots";
 
 /** App mode only: enter, paste or scan an invite. */
@@ -196,7 +196,7 @@ function JoinPage() {
             )}
           </CardContent>
         </Card>
-        {isDesktop && (
+        {hasSecurityKeys && (
           <SecurityKeySlots onAdopted={() => restartAt("/deployments")} />
         )}
       </div>

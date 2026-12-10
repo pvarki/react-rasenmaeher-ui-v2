@@ -182,6 +182,11 @@ impl Identity {
         Ok(record.status())
     }
 
+    /// The reference of the saved key, also before approval and after expiry.
+    pub fn key_reference(&self) -> Result<Option<String>, EnrollmentError> {
+        Ok(self.saved_key()?.map(|saved| saved.key_reference))
+    }
+
     /// Check the chain against the saved root, public key and common name. Then save it.
     pub fn install_chain(&self, chain_pem: String) -> Result<IdentityStatus, EnrollmentError> {
         let _operation = self.lock()?;
