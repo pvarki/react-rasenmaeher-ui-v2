@@ -44,7 +44,7 @@ struct Probe {
 /// to the plugins.
 @MainActor
 final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDelegate,
-  WKDownloadDelegate
+  WKDownloadDelegate, UIScrollViewDelegate
 {
   let deployment: Deployment
   private let identity: BrowserIdentity
@@ -67,6 +67,9 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
   private let pages = UIView()
   private let tabs = UIStackView()
   private let tabArea = UIView()
+  private let tabScroll = UIScrollView()
+  /// Fades the edges of the tabs where more tabs are out of view.
+  private let tabFade = CAGradientLayer()
   private lazy var mainTab = tabButton(deployment.label) { [weak self] in
     guard let self else { return }
     self.show(self.webView)
@@ -101,6 +104,8 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = dataStore
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // The QR scanner of the approval page shows the camera in the page.
+    configuration.allowsInlineMediaPlayback = true
     // shortcut: Use Safari's token until RMAPI recognizes the app user agent.
     let applicationName = configuration.applicationNameForUserAgent ?? "Mobile/15E148"
     configuration.applicationNameForUserAgent = "\(applicationName) Safari/604.1"
@@ -112,26 +117,21 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    // Use the colours of the shell around the pages, as on Android. The system style can differ.
+    let shell = parent?.view.backgroundColor ?? .systemBackground
+    view.backgroundColor = shell
     // The bundle stays in view until the first deployment page is ready.
     view.alpha = 0
     view.accessibilityElementsHidden = true
 
     let color = deployment.uiColor
-    var red: CGFloat = 0
-    var green: CGFloat = 0
-    var blue: CGFloat = 0
-    color.getRed(&red, green: &green, blue: &blue, alpha: nil)
-    let linear = [red, green, blue].map {
-      $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4)
-    }
-    let dark = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179
+    let darkText = isLight(color)
 
     var bar = UIButton.Configuration.plain()
     bar.title = "\(deployment.label) · \(identity.commonName)"
     bar.background.backgroundColor = color
     bar.background.cornerRadius = 0
-    bar.baseForegroundColor = dark ? .black : .white
+    bar.baseForegroundColor = darkText ? .black : .white
     bar.titleLineBreakMode = .byTruncatingTail
     bar.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
       var attributes = $0
@@ -145,11 +145,16 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     let fill = UIView()
     fill.backgroundColor = color
     // The tabs are at the bottom, away from the bar that closes the whole browser.
-    let scroll = UIScrollView()
+    let scroll = tabScroll
     scroll.showsHorizontalScrollIndicator = false
+    scroll.delegate = self
+    scroll.layer.mask = tabFade
+    tabFade.startPoint = CGPoint(x: 0, y: 0.5)
+    tabFade.endPoint = CGPoint(x: 1, y: 0.5)
     tabs.axis = .horizontal
     tabs.addArrangedSubview(mainTab)
-    tabArea.backgroundColor = .systemBackground
+    tabArea.backgroundColor = shell
+    tabArea.overrideUserInterfaceStyle = isLight(shell) ? .light : .dark
     tabArea.isHidden = true
     let content = UIStackView(arrangedSubviews: [pages, tabArea])
     content.axis = .vertical
@@ -495,9 +500,13 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     closeButton.accessibilityLabel = "Close the window"
     let tab = UIStackView(arrangedSubviews: [title, closeButton])
     tabs.addArrangedSubview(tab)
-    let observer = window.observe(\.title, options: [.new]) { [weak title] view, _ in
+    let observer = window.observe(\.title, options: [.new]) { [weak self, weak title] view, _ in
       guard let text = view.title, !text.isEmpty else { return }
-      MainActor.assumeIsolated { title?.configuration?.title = text }
+      MainActor.assumeIsolated {
+        title?.configuration?.title = text
+        // A new title changes the tab widths.
+        self?.reveal()
+      }
     }
     windows.append(Window(view: window, tab: tab, title: title, observer: observer))
     show(window)
@@ -524,6 +533,39 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     mark(mainTab, view === webView)
     for window in windows { mark(window.title, window.view === view) }
     tabArea.isHidden = windows.isEmpty
+    reveal()
+  }
+
+  /// Scroll the tab of the shown window into view.
+  private func reveal() {
+    view.layoutIfNeeded()
+    let tab = windows.first { $0.view === current }?.tab ?? mainTab
+    tabScroll.scrollRectToVisible(tab.convert(tab.bounds, to: tabScroll), animated: true)
+    fadeTabEdges()
+  }
+
+  func scrollViewDidScroll(_ scrollView: UIScrollView) { fadeTabEdges() }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    fadeTabEdges()
+  }
+
+  /// Fade an edge of the tabs when more tabs are out of view on that side.
+  private func fadeTabEdges() {
+    let bounds = tabScroll.bounds
+    guard bounds.width > 0 else { return }
+    let before = bounds.minX > 1
+    let after = bounds.maxX < tabScroll.contentSize.width - 1
+    let edge = min(32 / bounds.width, 0.5)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    // The mask is in the coordinates of the scroll view, which move with the scroll offset.
+    tabFade.frame = bounds
+    tabFade.colors = [before ? UIColor.clear : .black, .black, .black, after ? .clear : .black]
+      .map(\.cgColor)
+    tabFade.locations = [0, edge, 1 - edge, 1].map { NSNumber(value: Double($0)) }
+    CATransaction.commit()
   }
 
   private func pin(_ page: UIView) {
@@ -617,6 +659,19 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     onFailure()
   }
 
+  /// The approval page scans a QR code. iOS asks the user. Other sites get no camera.
+  func webView(
+    _ webView: WKWebView,
+    requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+    initiatedByFrame frame: WKFrameInfo,
+    type: WKMediaCaptureType,
+    decisionHandler: @escaping (WKPermissionDecision) -> Void
+  ) {
+    let url = "\(origin.protocol)://\(origin.host)\(origin.port == 0 ? "" : ":\(origin.port)")/"
+    let allowed = type == .camera && isDeploymentUrl(origin: deployment.origin, url: url)
+    decisionHandler(allowed ? .prompt : .deny)
+  }
+
   private func permits(_ url: URL) -> Bool {
     isDeploymentUrl(origin: deployment.origin, url: url.absoluteString)
   }
@@ -631,4 +686,16 @@ func clearDeploymentData(_ id: String) async {
   await store.removeData(
     ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
   try? await WKWebsiteDataStore.remove(forIdentifier: uuid)
+}
+
+/// Whether dark text reads better than white text on the colour.
+private func isLight(_ color: UIColor) -> Bool {
+  var red: CGFloat = 0
+  var green: CGFloat = 0
+  var blue: CGFloat = 0
+  color.getRed(&red, green: &green, blue: &blue, alpha: nil)
+  let linear = [red, green, blue].map {
+    $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4)
+  }
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179
 }

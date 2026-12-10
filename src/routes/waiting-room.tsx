@@ -10,10 +10,10 @@ import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
 import { ApprovalStatus } from "@/components/waiting-room/ApprovalStatus";
 import { Button } from "@/components/ui/button";
-import { getMtlsUrl } from "@/components/mtls/platformUtils";
+import { apiUrl } from "@/lib/api";
 import { pollMustStop } from "@/lib/enrollment";
 import { isNative } from "@/lib/native";
-import { sessionValue } from "@/lib/session";
+import { saveSession, sessionValue } from "@/lib/session";
 
 export const Route = createFileRoute("/waiting-room")({
   component: WaitingRoomPage,
@@ -27,7 +27,13 @@ function WaitingRoomPage() {
   const callsign = sessionValue("callsign") ?? undefined;
   const approveCode = sessionValue("approveCode") ?? undefined;
 
-  const approvalUrl = `${getMtlsUrl()}approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`;
+  // The base domain asks for no certificate. Its page offers the app or the mTLS host.
+  const approvalUrl = new URL(
+    apiUrl(
+      `/approve-user?callsign=${callsign ?? ""}&approvalcode=${approveCode ?? ""}`,
+    ),
+    window.location.href,
+  ).href;
 
   useEffect(() => {
     if (!approveCode || !callsign) {
@@ -59,7 +65,11 @@ function WaitingRoomPage() {
       toast.success(t("waitingRoom.approvedToast"));
       // App mode: stay in the bundle. A page load would lose the router state.
       if (isNative) navigate({ to: "/mtls-install" });
-      else window.location.replace("/mtls-install");
+      // Browser mode: the session no longer waits, so no path leads back here.
+      else
+        void saveSession({ approveCode: null }).then(() =>
+          window.location.replace("/mtls-install"),
+        );
     }
   }, [enrolled, shouldPoll, t, navigate]);
 

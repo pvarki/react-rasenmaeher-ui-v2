@@ -1,9 +1,12 @@
 package fi.opendefence.nativeplugin
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Message
@@ -16,6 +19,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.ClientCertRequest
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -31,7 +35,10 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
@@ -40,6 +47,7 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.doOnLayout
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
@@ -177,6 +185,9 @@ internal class DeploymentBrowser(
         tabRow.addView(mainTab)
         tabStrip.addView(tabRow)
         tabStrip.visibility = View.GONE
+        // The edges fade when more tabs are out of view on that side.
+        tabStrip.isHorizontalFadingEdgeEnabled = true
+        tabStrip.setFadingEdgeLength((32 * density).toInt())
         pages.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // WebView uses a zero-height CSS viewport when its height wraps content.
         root.addView(pages, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -244,6 +255,21 @@ internal class DeploymentBrowser(
 
             override fun onCloseWindow(window: WebView) = close(window)
 
+            // The approval page scans a QR code. Give the camera to deployment
+            // pages only, and nothing else that a page asks for.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val camera = PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                if (!isDeploymentUrl(deployment.origin, request.origin.toString()) ||
+                    request.resources.any { it != camera }
+                ) {
+                    request.deny()
+                    return
+                }
+                withCamera { granted ->
+                    if (granted) request.grant(arrayOf(camera)) else request.deny()
+                }
+            }
+
             override fun onReceivedTitle(view: WebView, title: String?) {
                 if (title.isNullOrBlank()) return
                 if (view === webView) {
@@ -251,6 +277,8 @@ internal class DeploymentBrowser(
                 } else {
                     windows.firstOrNull { it.view === view }?.title?.text = title
                 }
+                // A new title changes the tab widths.
+                reveal()
             }
         }
         view.setDownloadListener { link, _, disposition, mimeType, _ ->
@@ -261,6 +289,25 @@ internal class DeploymentBrowser(
             }
         }
         view.webViewClient = client
+    }
+
+    /** Ask for the camera permission of the app when it does not have it yet. */
+    private fun withCamera(done: (Boolean) -> Unit) {
+        val permission = Manifest.permission.CAMERA
+        if (ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED) {
+            done(true)
+            return
+        }
+        var launcher: ActivityResultLauncher<String>? = null
+        // A registry entry without a lifecycle can register after the activity started.
+        launcher = activity.activityResultRegistry.register(
+            "od-camera-${System.nanoTime()}",
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            launcher?.unregister()
+            done(granted)
+        }
+        launcher.launch(permission)
     }
 
     /** Make a window for a page of the deployment, and show it. */
@@ -325,6 +372,18 @@ internal class DeploymentBrowser(
         mainTab.isSelected = view === webView
         windows.forEach { it.title.isSelected = it.view === view }
         tabStrip.visibility = if (windows.isEmpty()) View.GONE else View.VISIBLE
+        reveal()
+    }
+
+    /** Scroll the tab of the shown window into view, after the layout gives new tabs a size. */
+    private fun reveal() {
+        if (windows.isEmpty()) return
+        tabRow.doOnLayout {
+            val tab = windows.firstOrNull { it.view === current }?.tab ?: mainTab
+            tabStrip.requestChildRectangleOnScreen(
+                tabRow, Rect(tab.left, 0, tab.right, tab.height), false
+            )
+        }
     }
 
     /** A tab button. The selected tab has the deployment colour behind it. */

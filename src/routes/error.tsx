@@ -3,6 +3,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ErrorContent } from "@/components/error/ErrorContent";
 import { useTranslation } from "react-i18next";
+import { ContinueInApp } from "@/components/ContinueInApp";
+import { getMtlsUrl } from "@/components/mtls/platformUtils";
 
 interface ErrorSearch {
   code?: string;
@@ -73,6 +75,10 @@ function ErrorView() {
           icon={errorDetails.icon}
           steps={errorDetails.steps}
         />
+        {/* The certificate can be in the app instead of this browser. */}
+        {code === "mtls_fail" && (
+          <ContinueInApp action="open" url={getMtlsUrl()} />
+        )}
       </div>
     </div>
   );
