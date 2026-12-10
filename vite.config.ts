@@ -246,7 +246,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      watch: { ignored: ["**/.env*"] },
+      // Cargo locks its build output. The Rust code is not part of the bundle.
+      watch: { ignored: ["**/.env*", "**/desktop/**", "**/target/**"] },
       host: env.SERVER_DOMAIN || "localhost",
       fs: {
         allow: [".", "../shared"],
