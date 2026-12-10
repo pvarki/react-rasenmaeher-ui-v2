@@ -13,6 +13,11 @@ import fi.opendefence.nativeplugin.core.IdentityStatus
 import fi.opendefence.nativeplugin.core.KeyAlgorithm
 import fi.opendefence.nativeplugin.core.KeySecurity
 import fi.opendefence.nativeplugin.core.parseEnrollmentInput
+import android.net.http.SslCertificate
+import fi.opendefence.nativeplugin.core.EnrollmentException
+import java.lang.ref.WeakReference
+import java.security.cert.X509Certificate
+import java.util.Date
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -21,6 +26,11 @@ import java.util.concurrent.TimeUnit
 @CapacitorPlugin(name = "DeviceIdentity")
 class DeviceIdentityPlugin : Plugin() {
     private val store get() = Store.get(context)
+
+    override fun load() {
+        SecurityKey.host = WeakReference(activity)
+        SecurityKey.start(context)
+    }
 
     @PluginMethod
     fun parseInvite(call: PluginCall) = call.answer {
@@ -86,12 +96,90 @@ class DeviceIdentityPlugin : Plugin() {
 
     @PluginMethod
     fun installChain(call: PluginCall) = call.answer {
-        store.identity(call.required("id")).installChain(call.required("chainPem")).json()
+        val identity = store.identity(call.required("id"))
+        val status = identity.installChain(call.required("chainPem"))
+        // A key on a security key gets the certificate in its slot, so the slot shows
+        // its callsign and deployment even after this app loses its data.
+        val credentials = identity.credentials()
+        val leaf = credentials.certificateChain.firstOrNull()
+        if (SecurityKey.isReference(credentials.keyReference) && leaf != null) {
+            runCatching { SecurityKey.storeCertificate(credentials.keyReference, leaf) }
+        }
+        status.json()
     }
 
     @PluginMethod
     fun status(call: PluginCall) = call.answer {
-        store.identity(call.required("id")).status().json()
+        val identity = store.identity(call.required("id"))
+        val reference = runCatching { identity.credentials().keyReference }.getOrNull()
+        identity.status().json().apply {
+            if (reference != null && SecurityKey.isReference(reference) && !SecurityKey.present(reference)) {
+                put("keyMissing", true)
+            }
+        }
+    }
+
+    /**
+     * The security key slots of the deployments on this device, by key reference, with
+     * the id of each deployment. A slot counts also before approval and after expiry.
+     */
+    private fun slotsInUse(): Map<String, String> = store.catalog.current().deployments
+        .mapNotNull { deployment ->
+            store.identity(deployment.id).keyReference()
+                ?.takeIf(SecurityKey::isReference)
+                ?.let { it to deployment.id }
+        }.toMap()
+
+    /** The plugged-in security key and its retired slots in use. */
+    @PluginMethod
+    fun securityKey(call: PluginCall) = call.answer {
+        val slots = JSArray()
+        if (!SecurityKey.attached()) return@answer JSObject().put("present", false).put("slots", slots)
+        val inUse = slotsInUse()
+        val now = Date()
+        SecurityKey.used().forEach { used ->
+            val owner = inUse[used.reference]
+            val slot = JSObject().put("slot", used.slot.stringAlias).put("inUse", owner != null)
+            owner?.let { slot.put("deployment", it) }
+            used.certificate?.let { certificate ->
+                certificateNames(certificate)?.let { (callsign, issuer) ->
+                    slot.put("callsign", callsign)
+                        .put("issuer", issuer)
+                        .put("expired", certificate.notAfter.before(now))
+                }
+            }
+            slots.put(slot)
+        }
+        JSObject().put("present", true).put("slots", slots)
+    }
+
+    /** Clear a retired slot that no deployment on this device uses. */
+    @PluginMethod
+    fun clearSecurityKeySlot(call: PluginCall) = call.answer {
+        val reference = SecurityKey.referenceOf(call.required("slot"))
+        if (reference in slotsInUse()) throw EnrollmentException.KeyUnavailable()
+        SecurityKey.clear(reference, null)
+        null
+    }
+
+    /**
+     * Give an entry the key and the certificate in a slot that another device enrolled.
+     * The app writes no slot file, so removing the entry leaves the key on the security key.
+     */
+    @PluginMethod
+    fun adoptSecurityKeySlot(call: PluginCall) = call.answer {
+        val identity = store.identity(call.required("id"))
+        val reference = SecurityKey.referenceOf(call.required("slot"))
+        if (reference in slotsInUse()) throw EnrollmentException.KeyUnavailable()
+        val (spki, leaf) = SecurityKey.keyAndCertificate(reference)
+        identity.adopt(
+            reference,
+            KeySecurity.SECURITY_KEY,
+            spki,
+            leaf,
+            call.required("intermediatesPem"),
+            call.required("rootPem")
+        ).json()
     }
 
     @PluginMethod
@@ -114,6 +202,17 @@ private fun Deployment.json() = JSObject()
     .put("origin", origin)
     .put("name", name)
     .put("color", color.toLong())
+
+/**
+ * The common names of the subject and the issuer. The placeholder certificate of a
+ * PIV key generation names itself, and an attestation names no deployment.
+ */
+private fun certificateNames(certificate: X509Certificate): Pair<String, String>? {
+    val names = SslCertificate(certificate)
+    val subject = names.issuedTo.cName.takeIf { it.isNotEmpty() } ?: return null
+    val issuer = names.issuedBy.cName.takeIf { it.isNotEmpty() } ?: return null
+    return (subject to issuer).takeIf { subject != issuer && issuer != "Yubico PIV Attestation" }
+}
 
 private fun IdentityStatus.json() = JSObject().apply {
     put(
@@ -150,4 +249,5 @@ private fun IdentityStatus.json() = JSObject().apply {
         )
     }
     notAfter?.let { put("notAfter", it.toLong()) }
+    if (adopted) put("adopted", true)
 }
