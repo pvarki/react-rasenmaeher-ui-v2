@@ -1,8 +1,10 @@
 package fi.opendefence.nativeplugin
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
@@ -17,6 +19,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.ClientCertRequest
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -32,7 +35,10 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
@@ -249,6 +255,21 @@ internal class DeploymentBrowser(
 
             override fun onCloseWindow(window: WebView) = close(window)
 
+            // The approval page scans a QR code. Give the camera to deployment
+            // pages only, and nothing else that a page asks for.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val camera = PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                if (!isDeploymentUrl(deployment.origin, request.origin.toString()) ||
+                    request.resources.any { it != camera }
+                ) {
+                    request.deny()
+                    return
+                }
+                withCamera { granted ->
+                    if (granted) request.grant(arrayOf(camera)) else request.deny()
+                }
+            }
+
             override fun onReceivedTitle(view: WebView, title: String?) {
                 if (title.isNullOrBlank()) return
                 if (view === webView) {
@@ -268,6 +289,25 @@ internal class DeploymentBrowser(
             }
         }
         view.webViewClient = client
+    }
+
+    /** Ask for the camera permission of the app when it does not have it yet. */
+    private fun withCamera(done: (Boolean) -> Unit) {
+        val permission = Manifest.permission.CAMERA
+        if (ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED) {
+            done(true)
+            return
+        }
+        var launcher: ActivityResultLauncher<String>? = null
+        // A registry entry without a lifecycle can register after the activity started.
+        launcher = activity.activityResultRegistry.register(
+            "od-camera-${System.nanoTime()}",
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            launcher?.unregister()
+            done(granted)
+        }
+        launcher.launch(permission)
     }
 
     /** Make a window for a page of the deployment, and show it. */
