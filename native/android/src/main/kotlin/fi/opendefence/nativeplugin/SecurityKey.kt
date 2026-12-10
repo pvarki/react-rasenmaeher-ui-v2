@@ -231,7 +231,8 @@ internal object SecurityKey {
 
     private fun reference(serial: Int, slot: Slot) = "$PREFIX$serial:${slot.stringAlias}"
 
-    private fun parse(reference: String): Pair<Int, Slot> {
+    /** The serial and the retired slot of a key reference. Reject any other slot. */
+    internal fun parse(reference: String): Pair<Int, Slot> {
         val parts = reference.removePrefix(PREFIX).split(':')
         val serial = parts.getOrNull(0)?.toIntOrNull()
         val slot = parts.getOrNull(1)?.let { runCatching { Slot.fromStringAlias(it) }.getOrNull() }
