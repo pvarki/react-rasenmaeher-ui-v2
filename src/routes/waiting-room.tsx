@@ -20,7 +20,10 @@ function WaitingRoomPage() {
   const { deployment } = useHealthCheck();
 
   const callsign = localStorage.getItem("callsign") ?? undefined;
-  const approveCode = localStorage.getItem("approveCode") ?? undefined;
+  // Read once: approval removes the stored code before the page changes.
+  const [approveCode] = useState(
+    () => localStorage.getItem("approveCode") ?? undefined,
+  );
 
   const protocol = window.location.protocol;
   const hostname = window.location.hostname;
@@ -54,6 +57,8 @@ function WaitingRoomPage() {
     if (enrolled && shouldPoll) {
       setShouldPoll(false);
       toast.success(t("waitingRoom.approvedToast"));
+      // The session no longer waits, so no path leads back here.
+      localStorage.removeItem("approveCode");
       window.location.replace("/mtls-install");
     }
   }, [enrolled, shouldPoll, t]);

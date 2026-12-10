@@ -16,8 +16,12 @@ import { setRuntimeLocalization } from "@/config/localization";
 import { UserTypeFetcher } from "./hooks/auth/userTypeFetcher";
 import { BrowserGuard } from "@/components/BrowserGuard";
 import { applyGuidePreferenceFromUrl } from "@/hooks/useGuidePreferences";
+import { startTokenRefresh } from "@/lib/tokenRefresh";
 
 const initializeApp = async () => {
+  // An enrollment can wait for approval longer than its token lives.
+  startTokenRefresh();
+
   // Before anything renders, and on every origin: the invite link carries the
   // choice from the base domain to the mtls host, which is a separate origin with its own localStorage.
   applyGuidePreferenceFromUrl();

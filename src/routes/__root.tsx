@@ -2,6 +2,7 @@
 
 import {
   createRootRoute,
+  Navigate,
   Outlet,
   useLocation,
   useNavigate,
@@ -18,6 +19,7 @@ import { Header } from "@/components/Header";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { NO_LOGIN_PATHS } from "@/lib/authPaths";
+import { waitingForApproval } from "@/lib/tokenRefresh";
 
 export const Route = createRootRoute({
   component: RootLayoutWrapper,
@@ -107,6 +109,12 @@ function RootLayout() {
       }
     }
   }, [userType, userTypeLoading, isValidUser, location.pathname, navigate, t]);
+
+  // A browser that was closed while it waited for approval continues there,
+  // on any path.
+  if (location.pathname !== "/waiting-room" && waitingForApproval()) {
+    return <Navigate to="/waiting-room" replace />;
+  }
 
   if (isAuthPage) {
     return <Outlet />;
