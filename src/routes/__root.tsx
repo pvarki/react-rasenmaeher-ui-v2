@@ -20,7 +20,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { APP_ROUTES, startRoute } from "@/lib/appStart";
 import { isNative } from "@/lib/native";
+import { NO_LOGIN_PATHS } from "@/lib/authPaths";
 import { sessionValue } from "@/lib/session";
+import { waitingForApproval } from "@/lib/tokenRefresh";
 
 export const Route = createRootRoute({
   component: RootLayoutWrapper,
@@ -110,6 +112,16 @@ function RootLayout() {
       }
     }
   }, [userType, userTypeLoading, isValidUser, location.pathname, navigate, t]);
+
+  // A browser that was closed while it waited for approval continues there,
+  // on any path. App mode: the start routing does this.
+  if (
+    !isNative &&
+    location.pathname !== "/waiting-room" &&
+    waitingForApproval()
+  ) {
+    return <Navigate to="/waiting-room" replace />;
+  }
 
   // App mode: the bundle shows the enrollment routes only. The deployment
   // serves each other page in the deployment browser.

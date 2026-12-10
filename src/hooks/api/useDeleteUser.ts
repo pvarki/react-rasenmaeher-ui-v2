@@ -5,7 +5,7 @@ interface DeleteUserResponse {
   invite_code: string;
 }
 
-async function deleteUser(callsign: string) {
+export async function deleteUser(callsign: string) {
   const res = await fetch(apiUrl("/api/v1/people/" + callsign), {
     method: "DELETE",
     headers: {
