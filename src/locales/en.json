@@ -318,7 +318,7 @@
     "validation": {
       "required": "Callsign is required",
       "min": "Callsign must be at least 3 characters",
-      "pattern": "Only alphanumeric characters allowed",
+      "pattern": "Use only letters, numbers and underscores (_). Start and end with a letter or a number.",
       "max": "Callsign must be at most 30 characters"
     },
     "errors": {

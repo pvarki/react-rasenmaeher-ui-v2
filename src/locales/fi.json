@@ -318,7 +318,7 @@
     "validation": {
       "required": "Kutsutunnus vaaditaan",
       "min": "Kutsutunnuksen tulee olla vähintään 3 merkkiä",
-      "pattern": "Vain aakkosnumeeriset merkit sallittu",
+      "pattern": "Käytä vain kirjaimia, numeroita ja alaviivoja (_). Aloita ja lopeta kirjaimella tai numerolla.",
       "max": "Kutsutunnus voi olla enintään 30 merkkiä"
     },
     "errors": {

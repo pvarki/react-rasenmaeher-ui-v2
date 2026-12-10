@@ -318,7 +318,7 @@
     "validation": {
       "required": "Anropssignal krävs",
       "min": "Minst 3 tecken",
-      "pattern": "Endast alfanumeriska tecken tillåtna",
+      "pattern": "Använd bara bokstäver, siffror och understreck (_). Börja och sluta med en bokstav eller en siffra.",
       "max": "Högst 30 tecken"
     },
     "errors": {
