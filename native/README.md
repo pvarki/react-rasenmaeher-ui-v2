@@ -78,6 +78,51 @@ with the same check.
 Hardware protection on an iPhone needs an external smart card, for example a
 YubiKey. The app does not support a smart card on an iPhone yet.
 
+On Android with a YubiKey:
+
+- Plug the YubiKey into the USB port. Android asks once for access to the
+  key. Allow it.
+- If a YubiKey is plugged in at the first key request, the app makes the key
+  on the YubiKey. Nothing weaker counts. Without a YubiKey, the app uses
+  StrongBox or the TEE.
+- The app uses PIV (the smart card application of the YubiKey). It makes
+  each key in a free retired slot, 82 to 95. It does not touch slots 9a, 9c,
+  9d and 9e, or a slot that has a key or a certificate.
+- The YubiKey needs firmware 5.3 or later. RSA-4096 needs firmware 5.7.
+- Key generation needs the default management key, or a management key that
+  the YubiKey keeps behind the PIN.
+- The app asks for the PIN in its own dialog, with its own number keys. The
+  PIN must have digits only.
+- After approval, the app writes the certificate into the slot. The slot list
+  shows the callsign and the issuer of each slot.
+- When the user removes the YubiKey, the deployment browser closes.
+
+### The YubiKey is also a keyboard
+
+A YubiKey has an OTP interface. The OTP interface is a USB keyboard. When the
+YubiKey is plugged in, Android sees a physical keyboard. Then Android does
+not show the on-screen keyboard. The user cannot type in a text field. For
+example, the user cannot enter an invite, a callsign or the address of a
+deployment to adopt a slot.
+
+The PIN dialog of the app has its own number keys. It does not need the
+on-screen keyboard.
+
+Do one of these steps to type with the YubiKey plugged in:
+
+- In Android settings, turn on "Show on-screen keyboard" for physical
+  keyboards. The path is usually Settings > System > Keyboard > Physical
+  keyboard. The name of the menu can be different on some phones.
+- Turn off the OTP interface of the YubiKey on a computer. Then plug the
+  YubiKey in again. This also stops the one-time passwords of the YubiKey.
+
+  ```sh
+  ykman config usb --disable OTP
+  ```
+
+As an alternative, type the text before you plug in the YubiKey. Then plug
+it in when the app needs the key.
+
 ## Build
 
 Install [Rustup](https://rustup.rs/), Node.js 24 and pnpm 11. The Rust
