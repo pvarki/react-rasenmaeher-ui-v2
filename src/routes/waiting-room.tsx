@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { getMtlsUrl } from "@/components/mtls/platformUtils";
 import { pollMustStop } from "@/lib/enrollment";
 import { isNative } from "@/lib/native";
-import { sessionValue } from "@/lib/session";
+import { saveSession, sessionValue } from "@/lib/session";
 
 export const Route = createFileRoute("/waiting-room")({
   component: WaitingRoomPage,
@@ -59,7 +59,11 @@ function WaitingRoomPage() {
       toast.success(t("waitingRoom.approvedToast"));
       // App mode: stay in the bundle. A page load would lose the router state.
       if (isNative) navigate({ to: "/mtls-install" });
-      else window.location.replace("/mtls-install");
+      // Browser mode: the session no longer waits, so no path leads back here.
+      else
+        void saveSession({ approveCode: null }).then(() =>
+          window.location.replace("/mtls-install"),
+        );
     }
   }, [enrolled, shouldPoll, t, navigate]);
 

@@ -21,10 +21,13 @@ import { startApp } from "@/lib/appStart";
 import { loadDeploymentTheme } from "@/lib/appTheme";
 import { getTheme } from "@/config/themes";
 import { SignInHandoff } from "@/components/SignInHandoff";
+import { startTokenRefresh } from "@/lib/tokenRefresh";
 
 const initializeApp = async () => {
   // App mode: the saved deployment decides the API address and the first route.
   if (isNative) await startApp();
+  // An enrollment can wait for approval longer than its token lives.
+  startTokenRefresh();
 
   // Before anything renders, and on every origin: the invite link carries the
   // choice from the base domain to the mtls host, which is a separate origin with its own localStorage.
