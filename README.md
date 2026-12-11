@@ -1,5 +1,11 @@
 # React + TypeScript + Vite
 
+## Mobile app
+
+This repository is also the Capacitor app for Android and iPhone. See
+[native/README.md](native/README.md) for the structure, the build and the
+tests.
+
 ## Git Conventions
 
 ### Conventional Commits

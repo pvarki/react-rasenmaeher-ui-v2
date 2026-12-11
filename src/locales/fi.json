@@ -1,5 +1,7 @@
 {
   "common": {
+    "continueInBrowser": "Jatka tässä selaimessa",
+    "continueInApp": "Jatka OpenDefence-sovelluksessa",
     "language": "Kieli",
     "home": "Koti",
     "navigation": "Navigaatio",
@@ -310,6 +312,12 @@
     "approveFailed": "Hyväksyntä epäonnistui: {{error}}"
   },
   "callsignSetup": {
+    "makingKey": "Laitteen avainta luodaan. Turva-avaimella tämä voi kestää minuutin, ja sen valo vilkkuu sillä aikaa. Se on normaalia: pidä avain kiinni laitteessa.",
+    "softwareKey": {
+      "title": "Ei laitteistopohjaista avainten tallennusta",
+      "description": "Sovellus ei voinut luoda avainta turvasiruun tai turva-avaimeen. Avain tallennetaan ohjelmistoon. Jatka vain, jos odotat tätä tällä laitteella.",
+      "continue": "Jatka ohjelmistoavaimella"
+    },
     "title": "Aseta kutsutunnuksesi",
     "usingAdmin": "Ylläpitokoodi käytössä: {{code}}",
     "usingInvite": "Kutsukoodi käytössä: {{code}}",
@@ -1028,5 +1036,92 @@
   },
   "guides": {
     "disableAutoOpen": "Älä näytä minulle ohjeita automaattisesti"
+  },
+  "native": {
+    "join": {
+      "title": "Liity palvelinympäristöön",
+      "deployment": "Palvelinympäristön URL tai kutsulinkki:",
+      "scan": "Skannaa kutsun QR-koodi",
+      "scanDescription": "Osoita kamera kutsun QR-koodiin.",
+      "invalid": "Syötä kelvollinen HTTPS-URL palvelinympäristölle ja koodi tai koko kutsulinkki."
+    },
+    "login": {
+      "otherDeployment": "Käytä toista palvelinympäristöä"
+    },
+    "install": {
+      "working": "Haetaan varmennettasi",
+      "explanation": "Avain pysyy tällä laitteella. Palvelinympäristö lähettää sille varmenteen.",
+      "failed": "Varmennetta ei ole asennettu",
+      "failedDescription": "Palvelinympäristö ei antanut kelvollista varmennetta tämän laitteen avaimelle. Ota yhteyttä palvelinympäristösi ylläpitäjään. Poista sitten palvelinympäristö ja rekisteröidy uudelleen."
+    },
+    "securityKey": {
+      "title": "Turva-avaimen avaimet",
+      "slot": "Paikka {{slot}}",
+      "unknown": "Tuntematon avain",
+      "noCertificate": "Mikään varmenne ei kerro, mihin palvelinympäristöön tämä avain kuuluu.",
+      "inUse": "Tämän laitteen palvelinympäristö käyttää tätä avainta",
+      "expired": "Vanhentunut",
+      "delete": "Poista paikan {{slot}} avain",
+      "deleteTitle": "Poistetaanko paikan {{slot}} avain?",
+      "deleteDescription": "Mikään tämän laitteen palvelinympäristö ei käytä tätä avainta. Jos jokin palvelinympäristö käyttää sitä vielä muualla, sillä ei voi enää kirjautua. Tätä ei voi perua.",
+      "overwrite": "Sovellus kirjoittaa vanhan avaimen päälle uuden, joten vanha avain häviää ja paikka vapautuu.",
+      "confirmDelete": "Poista",
+      "deleted": "Avain poistettiin.",
+      "deleteFailed": "Sovellus ei voinut poistaa avainta. Tarkista PIN ja yritä uudelleen.",
+      "adopt": "Käytä tällä laitteella",
+      "adoptHelp": "Käytä tätä avainta tällä laitteella: lisää sen palvelinympäristö ilman uutta rekisteröintiä.",
+      "adoptTitle": "Käytetäänkö kutsumerkin {{callsign}} avainta tällä laitteella?",
+      "adoptDescription": "Toinen laite on rekisteröinyt tämän avaimen. Anna sen palvelinympäristön osoite. Sovellus tarkistaa, että turva-avaimen varmenne kuuluu siihen palvelinympäristöön. Jos poistat palvelinympäristön myöhemmin tältä laitteelta, avain jää turva-avaimeen.",
+      "adoptAddressLabel": "Palvelinympäristön osoite",
+      "adoptConfirm": "Käytä avainta",
+      "adopted": "Palvelinympäristö lisättiin. Avaa se kirjautuaksesi turva-avaimella.",
+      "adoptAddress": "Tarkista palvelinympäristön osoite.",
+      "adoptOtherDeployment": "Turva-avaimen varmenne ei kuulu tähän palvelinympäristöön, tai se ei ole enää voimassa.",
+      "adoptFailed": "Sovellus ei voinut käyttää avainta. Tarkista osoite ja turva-avain ja yritä uudelleen.",
+      "setupTitle": "Ota YubiKey käyttöön",
+      "setupDescription": "YubiKeyn käyttö vaatii tähän tietokoneeseen Yubico PIV Toolin ja YubiKey Smart Card Minidriverin. Sovellus lataa ne Yubicolta ja asentaa ne. Windows pyytää järjestelmänvalvojan oikeuksia.",
+      "setupInstall": "Asenna",
+      "setupDone": "Yubicon ohjelmisto on asennettu. Irrota YubiKey ja liitä se uudelleen.",
+      "setupFailed": "Yubicon ohjelmistoa ei asennettu. Yritä uudelleen tai pyydä järjestelmänvalvojaa asentamaan se."
+    },
+    "deployments": {
+      "keyMissing": "Liitä turva-avain, jolla tämän laitteen avain on.",
+      "keyRemoved": "Turva-avain irrotettiin. Palvelinympäristö suljettiin ja sen kirjautuminen poistettiin.",
+      "title": "Palvelinympäristöt",
+      "add": "Lisää palvelinympäristö",
+      "notComplete": "Rekisteröinti ei ole valmis.",
+      "continue": "Jatka rekisteröintiä",
+      "checking": "Tarkistetaan palvelinympäristön identiteetti",
+      "replyLost": "Rekisteröintipyynnön vastaus on kadonnut. Pyydä palvelinympäristösi ylläpitäjää tarkistamaan kutsutunnus {{callsign}}. Poista sitten tämä palvelinympäristö ja rekisteröidy uudelleen.",
+      "identityFailed": "Palvelinympäristö ei vahvistanut tätä kutsutunnusta. Yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
+      "keyUnavailable": "Laitteen avain ei ole käytettävissä. Avaa laitteen lukitus ja yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
+      "remove": "Poista palvelinympäristö",
+      "removeTitle": "Poistetaanko {{deployment}}?",
+      "removeDescription": "<b>Tämä poistaa tämän palvelinympäristön laiteavaimen</b>, varmenteen ja verkkosivudatan tältä laitteelta. Jos haluat käyttää palvelinympäristöä uudelleen, <b>sinun on rekisteröidyttävä uudelleen</b>.",
+      "removeAdoptedDescription": "Tämä poistaa tämän palvelinympäristön varmenteen ja verkkosivudatan tältä laitteelta. <b>Avain ja sen varmenne jäävät turva-avaimeen</b>, joten voit käyttää palvelinympäristöä tällä laitteella uudelleen.",
+      "removeFailed": "Sovellus ei voinut poistaa palvelinympäristöä."
+    },
+    "keySecurity": {
+      "secureEnclave": "Avainten tallennus: Secure Enclave",
+      "strongBox": "Avainten tallennus: StrongBox-turvasiru",
+      "securityKey": "Avainten tallennus: turva-avain",
+      "tee": "Avainten tallennus: luotettu suoritusympäristö",
+      "software": "Avainten tallennus: ohjelmisto"
+    },
+    "signIn": {
+      "title": "Kirjaudutaanko varmenteellasi?",
+      "description": "{{host}} pyytää kirjautumaan palvelinympäristöön {{deployment}}. Valitse kutsutunnuksesi. Jatka vain, jos aloitit tämän kirjautumisen.",
+      "confirm": "Kirjaudu tunnuksella {{callsign}}",
+      "invalid": "Tämä kirjautumislinkki ei ole rekisteröityyn palvelinympäristöön.",
+      "notEnrolled": "Viimeistele tämän palvelinympäristön rekisteröinti ennen kirjautumista.",
+      "openTitle": "Avataanko tämä sivu sovelluksessa?",
+      "openDescription": "Linkki pyytää avaamaan sivun {{host}} palvelinympäristössä {{deployment}}. Valitse kutsutunnuksesi.",
+      "openConfirm": "Avaa tunnuksella {{callsign}}"
+    },
+    "errors": {
+      "unreachable": "Palvelinympäristöön ei saada yhteyttä. Tarkista yhteytesi ja yritä uudelleen.",
+      "device": "Laite ei voinut luoda avainta tälle rekisteröinnille. Avaa laitteen lukitus ja yritä uudelleen.",
+      "webViewTooOld": "Päivitä Android System WebView ja yritä uudelleen."
+    }
   }
 }

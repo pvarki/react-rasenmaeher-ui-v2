@@ -15,7 +15,20 @@ import { LanguageSwitcher } from "@/components/auth/LanguageSwitcher";
 import useHealthCheck from "@/hooks/helpers/useHealthcheck";
 import { LoginHeader } from "@/components/auth/LoginHeader";
 import { CallsignForm } from "@/components/callsign-setup";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useCallsignSetup } from "@/hooks/auth/useCallsignSetup";
+import { isNative } from "@/lib/native";
+import { cancelEnrollment } from "@/lib/enrollment";
+import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/callsign-setup")({
   component: CallsignSetupPage,
@@ -27,11 +40,17 @@ function CallsignSetupPage() {
   const { deployment } = useHealthCheck();
   const { t } = useTranslation();
 
-  const { errorMessage, isLoading, submitCallsign, clearError } =
-    useCallsignSetup({
-      code: code || "",
-      codeType,
-    });
+  const {
+    errorMessage,
+    isLoading,
+    submitCallsign,
+    clearError,
+    askSoftwareKey,
+    answerSoftwareKey,
+  } = useCallsignSetup({
+    code: code || "",
+    codeType,
+  });
 
   useEffect(() => {
     if (!code || !codeType) {
@@ -60,14 +79,52 @@ function CallsignSetupPage() {
           <CardContent>
             <CallsignForm
               onSubmit={submitCallsign}
-              onBack={() => navigate({ to: "/login" })}
+              onBack={async () => {
+                if (isNative) await cancelEnrollment().catch(() => {});
+                await navigate({ to: "/login" });
+              }}
               errorMessage={errorMessage}
               onErrorClear={clearError}
               isLoading={isLoading}
             />
+            {isNative && isLoading && (
+              <p
+                role="status"
+                className="mt-4 flex items-start gap-2 text-sm text-muted-foreground"
+              >
+                <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />
+                {t("callsignSetup.makingKey")}
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
+      <AlertDialog
+        open={askSoftwareKey}
+        onOpenChange={(open) => !open && answerSoftwareKey(false)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("callsignSetup.softwareKey.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("callsignSetup.softwareKey.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                answerSoftwareKey(true);
+              }}
+            >
+              {t("callsignSetup.softwareKey.continue")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

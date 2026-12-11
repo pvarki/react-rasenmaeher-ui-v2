@@ -16,6 +16,23 @@ jobs:
           node-version: "24"
           pnpm-version: "11"
       - uses: j178/prek-action@5337cb91e0fa35a7ff31b9ca345126d8bbbcdf16 # v2.0.6
+        env:
+          # This job has no WebKitGTK. The desktop job runs this hook.
+          SKIP: clippy-desktop
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    name: Unit tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pvarki/config-ci-library/.github/actions/setup-typescript@main
+        with:
+          node-version: "24"
+          pnpm-version: "11"
+      - run: pnpm exec vitest run
+      - name: Rust core of the app plugin package
+        run: cargo test --locked --workspace
+        working-directory: native
 
   bumpversion-check:
     runs-on: ubuntu-latest
@@ -26,7 +43,7 @@ jobs:
 
   publish_nginx:
     name: Publish NGinx Docker image (${{ matrix.theme }})
-    needs: [pre-commit, bumpversion-check]
+    needs: [pre-commit, unit-tests, bumpversion-check]
     runs-on: arc-runner-set
     permissions:
       contents: read
@@ -53,7 +70,7 @@ jobs:
 
   publish_files:
     name: Publish file delivery Docker image (${{ matrix.theme }})
-    needs: [pre-commit, bumpversion-check]
+    needs: [pre-commit, unit-tests, bumpversion-check]
     runs-on: arc-runner-set
     permissions:
       contents: read
