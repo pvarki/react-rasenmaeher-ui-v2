@@ -992,7 +992,13 @@
       "title": "Är administratören bredvid dig?",
       "caption": "Visa detta för hen"
     },
-    "or": "eller"
+    "or": "eller",
+    "startOver": "Börja om",
+    "startOverConfirm": "Lämna väntrummet? Din administratör kan inte längre godkänna den här begäran, och du behöver din inbjudningskod igen.",
+    "rejected": {
+      "title": "Begäran avvisad",
+      "description": "Din administratör avvisade begäran. Börja om med din inbjudningskod."
+    }
   },
   "adminTools": {
     "navLink": "Adminverktyg",

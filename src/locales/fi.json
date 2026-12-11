@@ -992,7 +992,13 @@
       "title": "Onko ylläpitäjä vieressäsi?",
       "caption": "Näytä tämä hänelle"
     },
-    "or": "tai"
+    "or": "tai",
+    "startOver": "Aloita alusta",
+    "startOverConfirm": "Poistutaanko odotushuoneesta? Ylläpitäjä ei voi enää hyväksyä tätä pyyntöä, ja tarvitset kutsukoodin uudelleen.",
+    "rejected": {
+      "title": "Pyyntö hylätty",
+      "description": "Ylläpitäjä hylkäsi pyyntösi. Aloita alusta kutsukoodilla."
+    }
   },
   "adminTools": {
     "navLink": "Ylläpitotyökalut",

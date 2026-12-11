@@ -992,7 +992,13 @@
       "title": "Is your admin next to you?",
       "caption": "Show this to them"
     },
-    "or": "or"
+    "or": "or",
+    "startOver": "Start over",
+    "startOverConfirm": "Leave the waiting room? Your admin can no longer approve this request, and you will need your invite code again.",
+    "rejected": {
+      "title": "Request rejected",
+      "description": "Your admin rejected this request. Start over with your invite code."
+    }
   },
   "adminTools": {
     "navLink": "Admin Tools",
