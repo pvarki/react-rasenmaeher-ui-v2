@@ -1,20 +1,12 @@
 # React + TypeScript + Vite
 
+AI agents: read `AGENTS.md` first. Keep `AGENTS.md` and this README in agreement when you change either.
+
 ## Git Conventions
 
 ### Conventional Commits
 
-This project uses [Conventional Commits](https://cheatography.com/finuex/cheat-sheets/conventional-commits-1-0/) with a specific scope format.
-
-**Scope format:** `(mod-ui/<shortened-task-name>)`
-
-**Examples:**
-
-```bash
-feat(mod-ui/translations): added translations
-fix(mod-ui/auth): resolved login timeout issue
-docs(mod-ui/api): updated API documentation
-```
+This project uses [Conventional Commits](https://cheatography.com/finuex/cheat-sheets/conventional-commits-1-0/).
 
 Keep commit descriptions short but descriptive enough for others to understand what was done.
 
@@ -26,13 +18,17 @@ Keep commit descriptions short but descriptive enough for others to understand w
 
 **Recommended reading:** [Git Best Practices](https://github.com/pvarki/markdown-pvarki-best_practises/blob/main/git.md)
 
+### Pull Requests and Issues
+
+Use the org templates and conventions in [pvarki/.github](https://github.com/pvarki/.github).
+
 ### Versioning
 
 Versioning is handled with [bump-my-version](https://github.com/callowayproject/bump-my-version). To increment, use `bump-my-version bump <patch/minor/major>`.
 
 You can use `bump-my-version show-bump` to see how each option would affect the version.
 
-#### Pre-Commit
+### Pre-Commit
 
 Hooks are managed via [prek](https://github.com/j178/prek) using the shared
 config from
