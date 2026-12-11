@@ -4,7 +4,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { useOwnEnrollmentStatus } from "@/hooks/api/useOwnEnrollmentStatus";
+import {
+  ENROLLMENT_APPROVED,
+  ENROLLMENT_REJECTED,
+  useOwnEnrollmentStatus,
+} from "@/hooks/api/useOwnEnrollmentStatus";
+import { Button } from "@/components/ui/button";
 import useHealthCheck from "@/hooks/helpers/useHealthcheck";
 import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
@@ -49,13 +54,29 @@ function WaitingRoomPage() {
   const [shouldPoll, setShouldPoll] = useState(true);
 
   const {
-    data: enrolled,
+    data: status,
     dataUpdatedAt,
     isError,
     failureCount,
   } = useOwnEnrollmentStatus({
     refetchInterval: shouldPoll ? 5000 : false,
   });
+
+  const enrolled = status === ENROLLMENT_APPROVED;
+  const rejected = status === ENROLLMENT_REJECTED;
+
+  useEffect(() => {
+    if (rejected) setShouldPoll(false);
+  }, [rejected]);
+
+  // A pending enrollment stays on the server for the admin to reject.
+  const startOver = () => {
+    if (!rejected && !window.confirm(t("waitingRoom.startOverConfirm"))) return;
+    localStorage.removeItem("approveCode");
+    localStorage.removeItem("token");
+    localStorage.removeItem("callsign");
+    window.location.replace("/login");
+  };
 
   useEffect(() => {
     if (enrolled && shouldPoll) {
@@ -78,27 +99,44 @@ function WaitingRoomPage() {
         <div className="flex flex-col gap-4 md:my-auto md:gap-6">
           <div className="space-y-1 text-center">
             <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance md:text-4xl">
-              {t("waitingRoom.title")}
+              {t(rejected ? "waitingRoom.rejected.title" : "waitingRoom.title")}
             </h1>
             <p className="text-base leading-snug text-muted-foreground text-balance md:text-lg">
-              {t("waitingRoom.description")}
+              {t(
+                rejected
+                  ? "waitingRoom.rejected.description"
+                  : "waitingRoom.description",
+              )}
             </p>
           </div>
 
-          <ApprovalHandoff
-            approvalUrl={approvalUrl}
-            callsign={callsign || ""}
-          />
+          {!rejected && (
+            <>
+              <ApprovalHandoff
+                approvalUrl={approvalUrl}
+                callsign={callsign || ""}
+              />
 
-          {/* isError only flips after react-query's retries run out. */}
-          <ApprovalStatus
-            callsign={callsign || ""}
-            approveCode={approveCode || ""}
-            approvalUrl={approvalUrl}
-            lastCheckedAt={dataUpdatedAt}
-            failing={isError || failureCount > 0}
-            className="mx-auto w-full max-w-md"
-          />
+              {/* isError only flips after react-query's retries run out. */}
+              <ApprovalStatus
+                callsign={callsign || ""}
+                approveCode={approveCode || ""}
+                approvalUrl={approvalUrl}
+                lastCheckedAt={dataUpdatedAt}
+                failing={isError || failureCount > 0}
+                className="mx-auto w-full max-w-md"
+              />
+            </>
+          )}
+
+          <Button
+            variant={rejected ? "default" : "ghost"}
+            onClick={startOver}
+            data-testid="waiting-room-start-over"
+            className="mx-auto"
+          >
+            {t("waitingRoom.startOver")}
+          </Button>
         </div>
       </div>
     </div>
