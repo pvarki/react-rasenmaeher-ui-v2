@@ -9,6 +9,7 @@ import useHealthCheck from "@/hooks/helpers/useHealthcheck";
 import { CompactHeader } from "@/components/CompactHeader";
 import { ApprovalHandoff } from "@/components/waiting-room/ApprovalHandoff";
 import { ApprovalStatus } from "@/components/waiting-room/ApprovalStatus";
+import { startTokenRefresh } from "@/lib/tokenRefresh";
 
 export const Route = createFileRoute("/waiting-room")({
   component: WaitingRoomPage,
@@ -41,6 +42,9 @@ function WaitingRoomPage() {
       navigate({ to: "/login" });
     }
   }, [approveCode, callsign, navigate]);
+
+  // Approval can take longer than the enrollment token lives.
+  useEffect(() => startTokenRefresh(), []);
 
   const [shouldPoll, setShouldPoll] = useState(true);
 

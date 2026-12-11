@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { refreshDue, tokenLive } from "./tokenRefresh";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { refreshDue, refreshToken, tokenLive } from "./tokenRefresh";
 
 const HOUR = 3600;
 const jwt = (claims: object) =>
@@ -26,5 +26,36 @@ describe("token refresh", () => {
       expect(refreshDue(bad)).toBe(false);
       expect(tokenLive(bad)).toBe(false);
     }
+  });
+});
+
+describe("refreshToken", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // A due token, with or without a pending approval code.
+  const setup = (approveCode: string | null) => {
+    vi.useFakeTimers({ now: at(3 * HOUR) });
+    const store = new Map<string, string>([["token", token]]);
+    if (approveCode) store.set("approveCode", approveCode);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+    });
+    const fetch = vi.fn(async () => Response.json({ jwt: "new" }));
+    vi.stubGlobal("fetch", fetch);
+    return { store, fetch };
+  };
+
+  it("refreshes only while waiting for approval", async () => {
+    const waiting = setup("CODE");
+    await refreshToken();
+    expect(waiting.store.get("token")).toBe("new");
+
+    const enrolled = setup(null);
+    await refreshToken();
+    expect(enrolled.fetch).not.toHaveBeenCalled();
   });
 });
