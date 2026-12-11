@@ -2,16 +2,6 @@
 
 ## Git Conventions
 
-### Feature Branches
-
-Use feature branches for all development work. Name them like `modular-ui/<shortened-task-name>-dev`.
-
-**Example:**
-
-```bash
-git checkout -b modular-ui/translations-dev
-```
-
 ### Conventional Commits
 
 This project uses [Conventional Commits](https://cheatography.com/finuex/cheat-sheets/conventional-commits-1-0/) with a specific scope format.
