@@ -348,6 +348,7 @@ pub fn open(
             ),
         )
         .title(title)
+        .background_color(crate::BACKGROUND)
         .inner_size(size.width, size.height)
         .position(position.x, position.y)
         .min_inner_size(800.0, 600.0)
@@ -606,7 +607,9 @@ fn new_window(
     let label = format!("{POPUP}{}", POPUPS.fetch_add(1, Ordering::Relaxed));
     // The popup uses the WebView2 environment of its opener, so it has the same
     // website data. WebView2 loads the URL itself.
-    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url)).title(title);
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+        .title(title)
+        .background_color(crate::BACKGROUND);
     // A link with no size (`target="_blank"`) gets the size of the deployment window.
     let size = app.get_webview_window(WINDOW).and_then(|opener| {
         let scale = opener.scale_factor().ok()?;
@@ -616,8 +619,11 @@ fn new_window(
         builder = builder.inner_size(size.width, size.height);
     }
     let builder = builder.window_features(features);
+    // The window background has the deployment colour for the title bar. Show
+    // the popup after its web view has the dark background, or that colour
+    // flashes in the window before the first paint.
     #[cfg(target_os = "macos")]
-    let builder = builder.user_agent(USER_AGENT);
+    let builder = builder.user_agent(USER_AGENT).visible(false);
     let window = builder
         .on_navigation({
             let (app, flow) = (app.clone(), flow.clone());
@@ -632,12 +638,18 @@ fn new_window(
         return NewWindowResponse::Deny;
     };
     crate::caption::paint(&window, color);
+    #[cfg(target_os = "macos")]
+    let shown = window.clone();
     let certificate = window.with_webview(move |webview| {
         #[cfg(windows)]
         let _ = unsafe { select_certificate(&webview, leaf, origin) };
         // SAFETY: the web view of the new window is live.
         #[cfg(target_os = "macos")]
-        let _ = unsafe { crate::webview::attach(webview.inner(), origin, &leaf, &key_reference) };
+        {
+            let _ =
+                unsafe { crate::webview::attach(webview.inner(), origin, &leaf, &key_reference) };
+            let _ = shown.show();
+        }
         #[cfg(target_os = "linux")]
         crate::webview::attach(&webview.inner(), origin, leaf, key_reference);
     });
