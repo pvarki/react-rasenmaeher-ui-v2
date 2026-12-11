@@ -59,6 +59,9 @@ mod tpm;
 #[cfg_attr(target_os = "linux", path = "linux/webview.rs")]
 #[cfg(unix)]
 mod webview;
+#[cfg(target_os = "linux")]
+#[path = "linux/wsbridge.rs"]
+mod wsbridge;
 #[cfg(windows)]
 mod yubico;
 

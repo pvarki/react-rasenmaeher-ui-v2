@@ -2863,6 +2863,7 @@ dependencies = [
  "cryptoki",
  "enrollment-core",
  "gtk",
+ "javascriptcore-rs",
  "keyring",
  "libloading 0.8.9",
  "objc2",
