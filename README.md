@@ -1,12 +1,33 @@
 # React + TypeScript + Vite
 
-AI agents: read `AGENTS.md` first. Keep `AGENTS.md` and this README in agreement when you change either.
-
 ## Git Conventions
 
 ### Conventional Commits
 
 This project uses [Conventional Commits](https://cheatography.com/finuex/cheat-sheets/conventional-commits-1-0/).
+
+### Feature Branches
+
+Use feature branches for all development work.
+**Example:**
+
+```bash
+git checkout -b translations-dev
+```
+
+### Conventional Commits
+
+This project uses [Conventional Commits](https://cheatography.com/finuex/cheat-sheets/conventional-commits-1-0/) with a specific scope format.
+
+**Scope format:** `(<shortened-task-name>)`
+
+**Examples:**
+
+```bash
+feat(translations): added translations
+fix(auth): resolved login timeout issue
+docs(api): updated API documentation
+```
 
 Keep commit descriptions short but descriptive enough for others to understand what was done.
 
