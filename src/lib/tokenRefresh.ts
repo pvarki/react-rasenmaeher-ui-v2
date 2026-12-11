@@ -43,10 +43,10 @@ export function refreshDue(token: string, now = Date.now()): boolean {
   );
 }
 
-/** Refresh the enrollment token when it is due. */
+/** Refresh the enrollment token when it is due and still waits for approval. */
 export async function refreshToken(): Promise<void> {
   const token = stored("token");
-  if (!token || !refreshDue(token)) return;
+  if (!token || !stored("approveCode") || !refreshDue(token)) return;
   try {
     const reply = await fetch(REFRESH_PATH, {
       headers: { Authorization: `Bearer ${token}` },
@@ -60,11 +60,19 @@ export async function refreshToken(): Promise<void> {
   }
 }
 
-/** Check each minute, and when the page shows again after a sleep. */
-export function startTokenRefresh(): void {
-  void refreshToken();
-  setInterval(() => void refreshToken(), 60_000);
-  document.addEventListener("visibilitychange", () => {
+/**
+ * Check each minute, and when the page shows again after a sleep. Returns the
+ * stop function, for a useEffect in the waiting room.
+ */
+export function startTokenRefresh(): () => void {
+  const onVisible = () => {
     if (document.visibilityState === "visible") void refreshToken();
-  });
+  };
+  void refreshToken();
+  const timer = setInterval(() => void refreshToken(), 60_000);
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
 }
