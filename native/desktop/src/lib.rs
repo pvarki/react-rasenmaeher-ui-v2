@@ -68,6 +68,22 @@ pub const INIT_SCRIPT: &str = include_str!("init.js");
 /// The label of the window that loads the bundle.
 pub const MAIN_WINDOW: &str = "main";
 
+/// The background of every window and web view before a page paints. Dark grey,
+/// so that loading pages do not flash white in a dark room.
+pub const BACKGROUND: tauri::window::Color = tauri::window::Color(0x20, 0x20, 0x20, 0xff);
+
+/// Show [`BACKGROUND`] through the web view of a window until a page paints. On
+/// Linux and Windows the window builder's background color does this already.
+pub fn dark_web_view(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    let _ = window.with_webview(|webview| {
+        // SAFETY: Tauri runs this on the main thread with the live web view.
+        unsafe { webview::draw_no_background(webview.inner()) }
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
 /// The main window gets this event when the app receives an `odenroll:` link.
 const LINK_EVENT: &str = "sign-in-link";
 
