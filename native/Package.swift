@@ -11,7 +11,8 @@ let package = Package(
       targets: ["OpenDefenceNative"])
   ],
   dependencies: [
-    .package(name: "capacitor-ios", path: "../node_modules/@capacitor/ios")
+    .package(name: "capacitor-ios", path: "../node_modules/@capacitor/ios"),
+    .package(url: "https://github.com/Yubico/yubikit-swift", exact: "1.5.0"),
   ],
   targets: [
     .target(
@@ -19,6 +20,7 @@ let package = Package(
       dependencies: [
         .product(name: "Capacitor", package: "capacitor-ios"),
         "EnrollmentCore",
+        .product(name: "YubiKit", package: "yubikit-swift"),
       ],
       path: "ios/Sources/OpenDefenceNative"),
     // The Swift bindings are generated into this directory by scripts/generate-bindings.sh.

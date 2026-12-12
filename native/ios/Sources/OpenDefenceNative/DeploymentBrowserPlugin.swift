@@ -16,11 +16,22 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
   ]
   private let store = Store.shared
   private var browser: DeploymentBrowser?
+  /// The open browser signs with a key on a security key.
+  private var onSecurityKey = false
   /// The open or signIn call of the browser until its first page is visible.
   private var pending: CAPPluginCall?
   /// Each open, signIn and close takes a new number. Only the newest may show a browser.
   private var generation = 0
   private let lock = NSLock()
+
+  override public func load() {
+    SecurityKey.shared.onRemoved { [weak self] in
+      DispatchQueue.main.async {
+        guard let self, let open = self.browser, self.onSecurityKey else { return }
+        self.closed(open.deployment.id, "keyRemoved")
+      }
+    }
+  }
 
   private func nextGeneration() -> Int {
     lock.withLock {
@@ -113,8 +124,8 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       throw PluginError(
         code: "UnknownDeployment", message: "The app does not know this deployment.")
     }
-    let identity = try BrowserIdentity(
-      try store.identity(deployment.id).credentials(), keys: store.keys(deployment.id))
+    let credentials = try store.identity(deployment.id).credentials()
+    let identity = try BrowserIdentity(credentials, keys: store.keys(deployment.id))
     let barLabel = call.getString("barLabel") ?? "Deployments"
     DispatchQueue.main.async {
       // A newer open, signIn or close came while the key was loading.
@@ -159,6 +170,7 @@ public class DeploymentBrowserPlugin: CAPPlugin, CAPBridgedPlugin {
       host.view.addSubview(browser.view)
       browser.didMove(toParent: host)
       self.browser = browser
+      self.onSecurityKey = SecurityKey.isReference(credentials.keyReference)
       self.pending = call
     }
   }
