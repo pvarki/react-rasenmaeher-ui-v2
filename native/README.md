@@ -139,10 +139,13 @@ Do one of these steps to type with the YubiKey plugged in:
   keyboard. The name of the menu can be different on some phones.
 - Turn off the OTP interface of the YubiKey on a computer. Then plug the
   YubiKey in again. This also stops the one-time passwords of the YubiKey.
+  PIV and FIDO keep working.
 
   ```sh
   ykman config usb --disable OTP
   ```
+
+  The Yubico Authenticator app for a computer can do the same.
 
 As an alternative, type the text before you plug in the YubiKey. Then plug
 it in when the app needs the key.
