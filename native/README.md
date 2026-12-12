@@ -138,10 +138,10 @@ On Android with a YubiKey:
 ### The YubiKey is also a keyboard
 
 A YubiKey has an OTP interface. The OTP interface is a USB keyboard. When the
-YubiKey is plugged in, Android sees a physical keyboard. Then Android does
-not show the on-screen keyboard. The user cannot type in a text field. For
-example, the user cannot enter an invite, a callsign or the address of a
-deployment to adopt a slot.
+YubiKey is plugged in, Android, iOS and iPadOS see a physical keyboard. Then
+they do not show the on-screen keyboard. The user cannot type in a text
+field. For example, the user cannot enter an invite, a callsign or the
+address of a deployment to adopt a slot.
 
 The PIN dialog of the app has its own number keys. It does not need the
 on-screen keyboard.
@@ -151,6 +151,9 @@ Do one of these steps to type with the YubiKey plugged in:
 - In Android settings, turn on "Show on-screen keyboard" for physical
   keyboards. The path is usually Settings > System > Keyboard > Physical
   keyboard. The name of the menu can be different on some phones.
+- On an iPad, touch and hold the keyboard button in the shortcut bar at the
+  bottom of the screen. The on-screen keyboard opens.
+- On an iPhone, iOS has no setting for this. Use the next step.
 - Turn off the OTP interface of the YubiKey on a computer. Then plug the
   YubiKey in again. This also stops the one-time passwords of the YubiKey.
 
