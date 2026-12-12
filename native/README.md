@@ -99,8 +99,22 @@ Keep the Secure Enclave code. The Secure Enclave supports post-quantum
 signature keys from iOS 26. When TLS also supports them, the app can use them
 with the same check.
 
-Hardware protection on an iPhone needs an external smart card, for example a
-YubiKey. The app does not support a smart card on an iPhone yet.
+On an iPhone or iPad with a YubiKey:
+
+- The YubiKey must be in the USB-C port. iOS 16 and later read a smart card
+  there. The app does not use NFC or the Lightning port.
+- The app works as on Android (see below): the same slots, firmware, PIN
+  dialog, certificate in the slot and closing on removal.
+- WKWebView signs the TLS handshake through a key object of the app
+  (`CardKey.swift`). It uses `SecKeyCreate`, a private function of iOS, so it
+  is fine for ad hoc builds only. Before TestFlight or the App Store, replace
+  it with a CryptoTokenKit token extension. The PIV driver of iOS cannot sign
+  with the retired slots.
+- The app needs the `com.apple.security.smartcard` entitlement
+  (`ios/App/App/App.entitlements`).
+- The simulator sees no YubiKey, also when one is plugged into the Mac. Not
+  tested on an iPhone or iPad yet: the card code was tested against a YubiKey
+  on a Mac, and the TLS signing with software keys on the simulator.
 
 On Android with a YubiKey:
 

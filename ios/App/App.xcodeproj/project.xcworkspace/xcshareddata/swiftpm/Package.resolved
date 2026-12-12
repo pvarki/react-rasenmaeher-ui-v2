@@ -1,0 +1,24 @@
+{
+  "originHash" : "2acf8e36fb725ea81879c8d858cac2a5628159ed8780c5f9bad30974c9370443",
+  "pins" : [
+    {
+      "identity" : "swift-log",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-log",
+      "state" : {
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
+      }
+    },
+    {
+      "identity" : "yubikit-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Yubico/yubikit-swift",
+      "state" : {
+        "revision" : "03fe66d15b6e863e87a44c7a263b7bffedda9d79",
+        "version" : "1.5.0"
+      }
+    }
+  ],
+  "version" : 3
+}

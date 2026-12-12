@@ -3,16 +3,43 @@ import EnrollmentCore
 import Foundation
 import Security
 
+/// The device key of one deployment. The slot record names the security key slot of a key on a
+/// security key, and its public key: a PIV key has no label, so the app keeps the slot to
+/// remove the key later.
 final class DeviceKeys: KeyProvider {
   private let reference: String
+  private let slotRecord: ProtectedState
+  /// Where this enrollment keeps the key: on the security key, or else on this device. Decided
+  /// at the first key request after a key removal.
+  /// The worker queue runs all key calls, one at a time.
+  nonisolated(unsafe) private var onCard: Bool?
 
   init(reference: String) {
     self.reference = reference
+    slotRecord = ProtectedState(account: "slot-\(reference)")
+  }
+
+  // shortcut: a plugged-in security key always wins, make it a choice of the user or the deployment before a release.
+  private func useCard() -> Bool {
+    if let onCard { return onCard }
+    let attached = SecurityKey.shared.attached()
+    onCard = attached
+    return attached
   }
 
   /// The Secure Enclave is the secure element and holds EC keys only. iOS has no separate
   /// TEE for app keys. Software keys stay in this app's Keychain.
   func create(algorithm: KeyAlgorithm, protection: KeyProtection) throws -> DeviceKey {
+    if useCard() {
+      // The user chose the security key: nothing weaker counts.
+      guard protection == .secureElement else { throw EnrollmentError.HardwareUnavailable }
+      try remove()
+      onCard = true
+      let (reference, publicKey) = try SecurityKey.shared.generate(algorithm)
+      try slotRecord.write(data: Data("\(reference) \(publicKey.base64EncodedString())".utf8))
+      return DeviceKey(
+        reference: reference, algorithm: algorithm, publicKey: publicKey, security: .securityKey)
+    }
     try remove()
     let key: SecKey?
     switch protection {
@@ -53,7 +80,11 @@ final class DeviceKeys: KeyProvider {
     return signature as Data
   }
 
-  func privateKey(reference: String) throws -> SecKey {
+  /// With `expected`, a key on a security key must have that raw public key.
+  func privateKey(reference: String, expected: Data? = nil) throws -> SecKey {
+    if SecurityKey.isReference(reference) {
+      return try SecurityKey.shared.privateKey(reference, expected: expected)
+    }
     guard reference == self.reference, let key = try findKey() else {
       throw EnrollmentError.KeyUnavailable
     }
@@ -62,6 +93,16 @@ final class DeviceKeys: KeyProvider {
   }
 
   func remove() throws {
+    // The user can plug in or remove the security key before the next key request.
+    onCard = nil
+    if let saved = try slotRecord.read() {
+      // shortcut: an unplugged security key keeps its key, ask the user to plug it in before a release.
+      let parts = String(decoding: saved, as: UTF8.self).split(separator: " ").map(String.init)
+      if parts.count == 2, let publicKey = Data(base64Encoded: parts[1]) {
+        try? SecurityKey.shared.clear(parts[0], publicKey: publicKey)
+      }
+      try slotRecord.remove()
+    }
     let status = SecItemDelete(query as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else {
       throw EnrollmentError.KeyUnavailable
