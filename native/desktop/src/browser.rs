@@ -607,6 +607,11 @@ fn new_window(
     let label = format!("{POPUP}{}", POPUPS.fetch_add(1, Ordering::Relaxed));
     // The popup uses the WebView2 environment of its opener, so it has the same
     // website data. WebView2 loads the URL itself.
+    // WebKitGTK also loads the request into the related view that it gets back.
+    // A second load from the builder races with it: the first load is cancelled,
+    // and `location.reload()` in the popup ends on about:blank.
+    #[cfg(target_os = "linux")]
+    let url = Url::parse("about:blank").unwrap_or(url);
     let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(title)
         .background_color(crate::BACKGROUND);
