@@ -21,6 +21,7 @@
 		B10000000000000000000B01 /* DeviceKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A01 /* DeviceKeysTests.swift */; };
 		B10000000000000000000B02 /* IdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A02 /* IdentityTests.swift */; };
 		B10000000000000000000B03 /* ProtectedStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A03 /* ProtectedStateTests.swift */; };
+		B10000000000000000000B04 /* SecurityKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000A04 /* SecurityKeyTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +41,7 @@
 		B10000000000000000000A01 /* DeviceKeysTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeysTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000A02 /* IdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000A03 /* ProtectedStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtectedStateTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000A04 /* SecurityKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityKeyTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000C01 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -123,6 +125,7 @@
 				B10000000000000000000A01 /* DeviceKeysTests.swift */,
 				B10000000000000000000A02 /* IdentityTests.swift */,
 				B10000000000000000000A03 /* ProtectedStateTests.swift */,
+				B10000000000000000000A04 /* SecurityKeyTests.swift */,
 			);
 			name = AppTests;
 			path = ../../native/ios/Tests/OpenDefenceNativeTests;
@@ -267,6 +270,7 @@
 				B10000000000000000000B01 /* DeviceKeysTests.swift in Sources */,
 				B10000000000000000000B02 /* IdentityTests.swift in Sources */,
 				B10000000000000000000B03 /* ProtectedStateTests.swift in Sources */,
+				B10000000000000000000B04 /* SecurityKeyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,6 +413,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 4YM53WS456;
 				CURRENT_PROJECT_VERSION = 1;
@@ -432,6 +437,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 4YM53WS456;
 				CURRENT_PROJECT_VERSION = 1;

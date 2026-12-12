@@ -18,10 +18,18 @@ public class DeviceIdentityPlugin: CAPPlugin, CAPBridgedPlugin {
     CAPPluginMethod(name: "prepareCsr", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "installChain", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "securityKey", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "clearSecurityKeySlot", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "adoptSecurityKeySlot", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "getSession", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "setSession", returnType: CAPPluginReturnPromise),
   ]
   private let store = Store.shared
+
+  override public func load() {
+    SecurityKey.shared.host = bridge?.viewController
+    SecurityKey.shared.start()
+  }
 
   @objc func parseInvite(_ call: CAPPluginCall) {
     call.answer {
@@ -95,14 +103,94 @@ public class DeviceIdentityPlugin: CAPPlugin, CAPBridgedPlugin {
 
   @objc func installChain(_ call: CAPPluginCall) {
     call.answer {
-      try self.store.identity(try call.required("id")).installChain(
-        chainPem: try call.required("chainPem")
-      ).json
+      let identity = try self.store.identity(try call.required("id"))
+      let status = try identity.installChain(chainPem: try call.required("chainPem"))
+      // A key on a security key gets the certificate in its slot, so the slot shows its
+      // callsign and deployment even after this app loses its data.
+      let credentials = try identity.credentials()
+      if SecurityKey.isReference(credentials.keyReference),
+        let leaf = credentials.certificateChain.first
+      {
+        try? SecurityKey.shared.storeCertificate(credentials.keyReference, der: leaf)
+      }
+      return status.json
     }
   }
 
   @objc func status(_ call: CAPPluginCall) {
-    call.answer { try self.store.identity(try call.required("id")).status().json }
+    call.answer {
+      let identity = try self.store.identity(try call.required("id"))
+      var result = try identity.status().json
+      if let reference = try? identity.credentials().keyReference,
+        SecurityKey.isReference(reference), !SecurityKey.shared.present(reference)
+      {
+        result["keyMissing"] = true
+      }
+      return result
+    }
+  }
+
+  /// The security key slots of the deployments on this device, by key reference, with the id
+  /// of each deployment. A slot counts also before approval and after expiry.
+  private func slotsInUse() throws -> [String: String] {
+    var used: [String: String] = [:]
+    for deployment in try store.catalog.current().deployments {
+      if let reference = try store.identity(deployment.id).keyReference(),
+        SecurityKey.isReference(reference)
+      {
+        used[reference] = deployment.id
+      }
+    }
+    return used
+  }
+
+  /// The plugged-in security key and its retired slots in use.
+  @objc func securityKey(_ call: CAPPluginCall) {
+    call.answer {
+      guard SecurityKey.shared.attached() else { return ["present": false, "slots": []] }
+      let inUse = try self.slotsInUse()
+      let slots = try SecurityKey.shared.used().map { used -> [String: Any] in
+        var slot: [String: Any] = ["slot": used.name, "inUse": inUse[used.reference] != nil]
+        if let owner = inUse[used.reference] { slot["deployment"] = owner }
+        // The placeholder certificate of a PIV key generation names itself, and an
+        // attestation names no deployment.
+        if let names = used.certificate.flatMap(certificateNames), names.subject != names.issuer,
+          names.issuer != "Yubico PIV Attestation"
+        {
+          slot["callsign"] = names.subject
+          slot["issuer"] = names.issuer
+          slot["expired"] = names.notAfter < Date()
+        }
+        return slot
+      }
+      return ["present": true, "slots": slots]
+    }
+  }
+
+  /// Clear a retired slot that no deployment on this device uses.
+  @objc func clearSecurityKeySlot(_ call: CAPPluginCall) {
+    call.answer {
+      let reference = try SecurityKey.shared.reference(ofSlot: try call.required("slot"))
+      guard try self.slotsInUse()[reference] == nil else { throw EnrollmentError.KeyUnavailable }
+      try SecurityKey.shared.clear(reference, publicKey: nil)
+      return nil
+    }
+  }
+
+  /// Give an entry the key and the certificate in a slot that another device enrolled. The app
+  /// writes no slot record, so removing the entry leaves the key on the security key.
+  @objc func adoptSecurityKeySlot(_ call: CAPPluginCall) {
+    call.answer {
+      let identity = try self.store.identity(try call.required("id"))
+      let reference = try SecurityKey.shared.reference(ofSlot: try call.required("slot"))
+      guard try self.slotsInUse()[reference] == nil else { throw EnrollmentError.KeyUnavailable }
+      let (publicKey, leaf) = try SecurityKey.shared.keyAndCertificate(reference)
+      return try identity.adopt(
+        keyReference: reference, keySecurity: .securityKey, publicKey: publicKey, leaf: leaf,
+        intermediatesPem: try call.required("intermediatesPem"),
+        rootPem: try call.required("rootPem")
+      ).json
+    }
   }
 
   @objc func getSession(_ call: CAPPluginCall) {
@@ -157,6 +245,7 @@ extension IdentityStatus {
         }
     }
     if let notAfter { result["notAfter"] = Int(notAfter) }
+    if adopted { result["adopted"] = true }
     return result
   }
 }
