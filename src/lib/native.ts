@@ -14,10 +14,11 @@ export const isNative = Capacitor.isNativePlatform();
 
 /**
  * True in the apps that can keep the device key on a security key: the desktop
- * app, where the Tauri shell names the platform "desktop", and the Android app.
+ * app, where the Tauri shell names the platform "desktop", and the Android and
+ * iOS apps.
  */
 export const hasSecurityKeys =
-  isNative && ["desktop", "android"].includes(Capacitor.getPlatform());
+  isNative && ["desktop", "android", "ios"].includes(Capacitor.getPlatform());
 
 let deployments: Deployment[] = [];
 let selected: Deployment | undefined;
