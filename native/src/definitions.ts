@@ -21,9 +21,9 @@ export interface IdentityStatus {
   keySecurity?: KeySecurity;
   /** Epoch milliseconds. Set when the phase is "ready". */
   notAfter?: number;
-  /** Desktop and Android only: the security key that holds the device key is not plugged in. */
+  /** Desktop, Android and iOS only: the security key that holds the device key is not plugged in. */
   keyMissing?: boolean;
-  /** Desktop and Android only: the key came with its certificate from another device. Removing the entry keeps the key. */
+  /** Desktop, Android and iOS only: the key came with its certificate from another device. Removing the entry keeps the key. */
   adopted?: boolean;
 }
 
@@ -91,7 +91,7 @@ export interface DeviceIdentityPlugin {
 
   status(options: { id: string }): Promise<IdentityStatus>;
 
-  /** Desktop and Android only: the plugged-in security key and its retired slots in use. */
+  /** Desktop, Android and iOS only: the plugged-in security key and its retired slots in use. */
   securityKey(): Promise<SecurityKey>;
 
   /**
@@ -101,13 +101,13 @@ export interface DeviceIdentityPlugin {
   installSecurityKeySupport(): Promise<void>;
 
   /**
-   * Desktop and Android only: clear a retired slot that no deployment on this device uses.
+   * Desktop, Android and iOS only: clear a retired slot that no deployment on this device uses.
    * A security key before firmware 5.7 gets a new key over the old one.
    */
   clearSecurityKeySlot(options: { slot: string }): Promise<void>;
 
   /**
-   * Desktop and Android only: give an entry the key and the certificate in a slot that
+   * Desktop, Android and iOS only: give an entry the key and the certificate in a slot that
    * another device enrolled. The certificate must lead to the root of the
    * entry's deployment. Removing the entry leaves the key on the security key.
    */

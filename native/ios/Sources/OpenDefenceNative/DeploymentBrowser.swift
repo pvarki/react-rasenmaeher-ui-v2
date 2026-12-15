@@ -19,9 +19,14 @@ struct BrowserIdentity {
       SecCertificateCreateWithData(nil, $0 as CFData)
     }
     let rawIssuers = try clientCertificateIssuerNames(chain: credentials.certificateChain)
+    // A key on a security key must be the key of the certificate: the user can swap cards.
     guard let leaf = certificates.first, certificates.count == credentials.certificateChain.count,
+      let leafKey = SecCertificateCopyKey(leaf).flatMap({
+        SecKeyCopyExternalRepresentation($0, nil)
+      }),
       let identity = SecIdentityCreate(
-        nil, leaf, try keys.privateKey(reference: credentials.keyReference))
+        nil, leaf,
+        try keys.privateKey(reference: credentials.keyReference, expected: leafKey as Data))
     else {
       throw EnrollmentError.KeyUnavailable
     }
