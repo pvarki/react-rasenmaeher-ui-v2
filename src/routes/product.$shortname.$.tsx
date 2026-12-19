@@ -137,6 +137,8 @@ function ProductPage() {
             meta={{
               theme: import.meta.env.VITE_THEME,
               callsign: callsign,
+              // The Deploy App's UI language ("en", "fi", "sv"), so the product shows itself in it.
+              language: currentLanguage,
               autoOpenGuides: autoOpen,
               onDisableGuides: disableAutoOpen,
             }}
