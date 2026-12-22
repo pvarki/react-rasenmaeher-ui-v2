@@ -12,24 +12,19 @@ export interface RemoteComponentProps {
   [key: string]: unknown;
 }
 
+type RemoteModule = { default: React.ComponentType<RemoteComponentProps> };
+
 export async function loadRemoteComponent(
   shortname: string,
   entry: string,
-): Promise<{ default: React.ComponentType<RemoteComponentProps> }> {
-  const remoteName = `${shortname}-integration`;
-  registerRemotes([
-    {
-      name: remoteName,
-      type: "module",
-      entry,
-    },
-  ]);
+): Promise<RemoteModule> {
+  const name = `${shortname}-integration`;
+  const fallback = { default: RemoteComponentFallback };
   try {
-    const module = await loadRemote(`${remoteName}/remote-ui`);
-    return module as { default: React.ComponentType<RemoteComponentProps> };
+    registerRemotes([{ name, type: "module", entry }]);
+    const remote = await loadRemote<RemoteModule>(`${name}/remote-ui`);
+    return remote?.default ? remote : fallback;
   } catch {
-    return {
-      default: RemoteComponentFallback,
-    };
+    return fallback;
   }
 }
