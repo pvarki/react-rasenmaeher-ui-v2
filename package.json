@@ -54,7 +54,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@j178/prek": "^0.3.13",
-    "@module-federation/vite": "1.7.1",
+    "@module-federation/vite": "1.26.2",
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/router-plugin": "^1.168.48",
     "@types/node": "^24.19.2",
