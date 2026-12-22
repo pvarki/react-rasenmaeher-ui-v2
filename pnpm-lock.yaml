@@ -7,6 +7,9 @@ settings:
 overrides:
   '@tailwindcss/typography>postcss-selector-parser': ^6.1.5
 
+patchedDependencies:
+  picomatch@4.0.7: f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49
+
 importers:
 
   .:
@@ -5243,9 +5246,9 @@ snapshots:
 
   fast-uri@3.1.9: {}
 
-  fdir@6.5.0(picomatch@4.0.7):
+  fdir@6.5.0(picomatch@4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49)):
     optionalDependencies:
-      picomatch: 4.0.7
+      picomatch: 4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49)
 
   file-entry-cache@8.0.0:
     dependencies:
@@ -6035,7 +6038,7 @@ snapshots:
 
   picocolors@1.1.1: {}
 
-  picomatch@4.0.7: {}
+  picomatch@4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49): {}
 
   png-js@1.1.0:
     dependencies:
@@ -6356,8 +6359,8 @@ snapshots:
 
   tinyglobby@0.2.17:
     dependencies:
-      fdir: 6.5.0(picomatch@4.0.7)
-      picomatch: 4.0.7
+      fdir: 6.5.0(picomatch@4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49))
+      picomatch: 4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49)
 
   tinyrainbow@3.2.1: {}
 
@@ -6454,7 +6457,7 @@ snapshots:
   unplugin@3.5.0(@rspack/core@1.6.2)(esbuild@0.25.12)(rollup@4.65.1)(vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.32.0)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
-      picomatch: 4.0.7
+      picomatch: 4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49)
       webpack-virtual-modules: 0.6.2
     optionalDependencies:
       '@rspack/core': 1.6.2
@@ -6519,8 +6522,8 @@ snapshots:
   vite@6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.32.0):
     dependencies:
       esbuild: 0.25.12
-      fdir: 6.5.0(picomatch@4.0.7)
-      picomatch: 4.0.7
+      fdir: 6.5.0(picomatch@4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49))
+      picomatch: 4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49)
       postcss: 8.5.31
       rollup: 4.65.1
       tinyglobby: 0.2.17
@@ -6544,7 +6547,7 @@ snapshots:
       magic-string: 0.30.21
       obug: 2.2.1
       pathe: 2.0.3
-      picomatch: 4.0.7
+      picomatch: 4.0.7(patch_hash=f10928d999fcb91a16f3151aaee3e1afad14278371c3db2e6a071a666368aa49)
       std-env: 4.3.0
       tinybench: 2.9.0
       tinyexec: 1.6.0

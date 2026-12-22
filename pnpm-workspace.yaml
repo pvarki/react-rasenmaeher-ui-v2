@@ -4,3 +4,7 @@ allowBuilds:
 overrides:
   # Typography pins the vulnerable 6.0.10 release.
   "@tailwindcss/typography>postcss-selector-parser": ^6.1.5
+
+patchedDependencies:
+  # Backport https://github.com/micromatch/picomatch/pull/202 until npm ships the fix.
+  picomatch@4.0.7: patches/picomatch@4.0.7.patch
