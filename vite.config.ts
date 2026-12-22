@@ -252,17 +252,11 @@ export default defineConfig(({ mode }) => {
         allow: [".", "../shared"],
       },
       allowedHosts: [
-        `mtls.${env.SERVER_DOMAIN ?? "localhost"}`,
-        env.SERVER_DOMAIN ?? "localhost",
-        "localhost",
-        "0.0.0.0",
-        "mtls.localmaeher.dev.pvarki.fi",
-        "localmaeher.dev.pvarki.fi",
-        /^mtls\..+\.dev\.pvarki\.fi$/,
-        /^.+\.dev\.pvarki\.fi$/,
-        /^mtls\..+\.solution\.dev\.pvarki\.fi$/,
-        /^.+\.solution\.dev\.pvarki\.fi$/,
-      ].filter(Boolean),
+        ".dev.pvarki.fi",
+        ...(env.SERVER_DOMAIN
+          ? [env.SERVER_DOMAIN, `mtls.${env.SERVER_DOMAIN}`]
+          : []),
+      ],
       proxy: {
         "/api": {
           target: "http://rmapi:8000",
