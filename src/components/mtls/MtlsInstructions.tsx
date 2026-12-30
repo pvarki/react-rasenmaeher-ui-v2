@@ -52,7 +52,7 @@ export function MtlsInstructions({ instructions }: MtlsInstructionsProps) {
 
           {instructions.notes && instructions.notes.length > 0 && (
             <div className="mt-6 p-4 bg-accent/10 border border-accent/20 rounded-lg space-y-2">
-              <p className="text-sm font-semibold text-accent">
+              <p className="text-sm font-semibold text-primary">
                 {t("mtlsInstall.note")}
               </p>
               <ul className="list-disc list-inside space-y-1">
