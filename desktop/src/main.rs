@@ -35,13 +35,15 @@ fn main() {
                     )
                 })
                 .unwrap_or(SIZE);
-            WebviewWindowBuilder::new(app, native::MAIN_WINDOW, WebviewUrl::default())
+            let main = WebviewWindowBuilder::new(app, native::MAIN_WINDOW, WebviewUrl::default())
                 .title("OpenDefence")
+                .background_color(native::BACKGROUND)
                 .inner_size(size.width, size.height)
                 .min_inner_size(800.0, 600.0)
                 .center()
                 .initialization_script(native::INIT_SCRIPT)
                 .build()?;
+            native::dark_web_view(&main);
             #[cfg(debug_assertions)]
             e2e::listen(app.handle());
             native::register_link_scheme();

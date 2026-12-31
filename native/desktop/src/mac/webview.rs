@@ -80,6 +80,36 @@ unsafe extern "C-unwind" fn challenged(
     }
 }
 
+/// Show [`crate::BACKGROUND`] in the web view until a page paints. Tauri sets
+/// the web view background on Linux and Windows only. WebKit takes the colour
+/// through `_setBackgroundColor:` (WebKit SPI on macOS), like WebKitGTK does
+/// through its public call. The web view stays opaque, so the deployment colour
+/// of the window behind it, which the title bar shows, does not show through.
+///
+/// # Safety
+/// `webview` must be a live `WKWebView`, and this must run on the main thread.
+pub unsafe fn draw_no_background(webview: *mut c_void) {
+    let webview = webview.cast::<AnyObject>();
+    let tauri::window::Color(red, green, blue, _) = crate::BACKGROUND;
+    let [red, green, blue] = [red, green, blue].map(|c| f64::from(c) / 255.0);
+    // An Objective-C exception must not go through the Rust code of the caller.
+    let _ = objc2::exception::catch(std::panic::AssertUnwindSafe(|| unsafe {
+        let responds: bool = msg_send![webview, respondsToSelector: sel!(_setBackgroundColor:)];
+        if !responds {
+            eprintln!("The web view has no background colour setting.");
+            return;
+        }
+        let color: *mut AnyObject = msg_send![
+            objc2::class!(NSColor),
+            colorWithSRGBRed: red,
+            green: green,
+            blue: blue,
+            alpha: 1.0f64
+        ];
+        let _: () = msg_send![webview, _setBackgroundColor: color];
+    }));
+}
+
 /// Give the certificate to the deployment hosts in this web view. Call this on
 /// the main thread before the web view loads a deployment page.
 ///
@@ -91,6 +121,8 @@ pub unsafe fn attach(
     leaf: &[u8],
     key_reference: &str,
 ) -> Result<(), EnrollmentError> {
+    // SAFETY: the caller gives a live web view on the main thread.
+    unsafe { draw_no_background(webview) };
     let identity = enclave::identity(leaf, &*keys::open(key_reference, leaf)?)?;
     // An Objective-C exception must not go through the Rust code of the caller.
     objc2::exception::catch(std::panic::AssertUnwindSafe(|| unsafe {
