@@ -1,0 +1,30 @@
+[package]
+name = "enrollment-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+rcgen = { version = "0.14.10", default-features = false, features = ["pem"] }
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustls-pki-types = "1.14"
+rustls-webpki = { version = "0.103.15", features = ["ring"] }
+x509-parser = { version = "0.18.1", features = ["verify"] }
+thiserror = "2"
+uniffi = "0.31"
+url = "2.5"
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[dev-dependencies]
+rcgen = "0.14.10"

@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface Response {
@@ -25,7 +26,7 @@ async function loginAsAdmin({
 
 async function exchangedCodeToJwt(code: string) {
   console.log("code:", code);
-  const res = await fetch("/api/v1/token/code/exchange", {
+  const res = await fetch(apiUrl("/api/v1/token/code/exchange"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -47,7 +48,7 @@ interface Response2 {
 }
 
 async function createCallsign(callsign: string, jwt: string) {
-  const res = await fetch("/api/v1/firstuser/add-admin", {
+  const res = await fetch(apiUrl("/api/v1/firstuser/add-admin"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

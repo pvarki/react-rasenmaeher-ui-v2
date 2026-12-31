@@ -3,50 +3,58 @@ import type { CompleteTheme } from "@/types/theme";
 
 let cachedCompleteTheme: CompleteTheme | null = null;
 
+// App mode replaces the build-time theme with the theme of the deployment.
+let activeConfig = THEME_CONFIG;
+
+export function setThemeConfig(config: typeof THEME_CONFIG) {
+  activeConfig = config;
+  cachedCompleteTheme = null;
+}
+
 export function getThemeSync(): CompleteTheme {
   if (cachedCompleteTheme) {
     return cachedCompleteTheme;
   }
 
-  const primaryColor = THEME_CONFIG.variables["primary"] || "#cc66bb";
-  const accentColor = THEME_CONFIG.variables["accent"] || "#882255";
-  const backgroundColor = THEME_CONFIG.variables["background"] || "#1a1a1a";
+  const primaryColor = activeConfig.variables["primary"] || "#cc66bb";
+  const accentColor = activeConfig.variables["accent"] || "#882255";
+  const backgroundColor = activeConfig.variables["background"] || "#1a1a1a";
 
-  const baseUrl = THEME_CONFIG.baseUrl;
+  const baseUrl = activeConfig.baseUrl;
   const assets = {
     logoUrl:
-      (THEME_CONFIG.metadata.logo_url as string) ||
+      (activeConfig.metadata.logo_url as string) ||
       `${baseUrl}/assets/logo.png`,
     shortcutIconUrl:
-      (THEME_CONFIG.metadata.icon_192 as string) ||
+      (activeConfig.metadata.icon_192 as string) ||
       `${baseUrl}/icons/icon-192x192.png`,
     appleIconUrl:
-      (THEME_CONFIG.metadata.icon_512 as string) ||
+      (activeConfig.metadata.icon_512 as string) ||
       `${baseUrl}/icons/icon-512x512.png`,
     faviconUrl:
-      (THEME_CONFIG.metadata.favicon_url as string) ||
+      (activeConfig.metadata.favicon_url as string) ||
       `${baseUrl}/assets/favicon.ico`,
     icon192Url:
-      (THEME_CONFIG.metadata.icon_192 as string) ||
+      (activeConfig.metadata.icon_192 as string) ||
       `${baseUrl}/icons/icon-192x192.png`,
     icon512Url:
-      (THEME_CONFIG.metadata.icon_512 as string) ||
+      (activeConfig.metadata.icon_512 as string) ||
       `${baseUrl}/icons/icon-512x512.png`,
     ASSETS_DIR:
-      (THEME_CONFIG.metadata.ASSETS_DIR as string) || `${baseUrl}/assets/`,
+      (activeConfig.metadata.ASSETS_DIR as string) || `${baseUrl}/assets/`,
   };
 
   const completeTheme: CompleteTheme = {
-    id: THEME_CONFIG.id,
-    name: THEME_CONFIG.name,
-    subName: THEME_CONFIG.short_name || THEME_CONFIG.description,
+    id: activeConfig.id,
+    name: activeConfig.name,
+    subName: activeConfig.short_name || activeConfig.description,
     primaryColor,
     accentColor,
     backgroundColor,
     assets,
-    metadata: THEME_CONFIG.metadata,
-    variables: THEME_CONFIG.variables,
-    localization: THEME_CONFIG.localization,
+    metadata: activeConfig.metadata,
+    variables: activeConfig.variables,
+    localization: activeConfig.localization,
   };
 
   cachedCompleteTheme = completeTheme;

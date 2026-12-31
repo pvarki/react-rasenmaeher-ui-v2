@@ -15,7 +15,9 @@ import { Route as AdminToolsRouteImport } from './routes/admin-tools'
 import { Route as ApproveUserRouteImport } from './routes/approve-user'
 import { Route as ApproveUsersRouteImport } from './routes/approve-users'
 import { Route as CallsignSetupRouteImport } from './routes/callsign-setup'
+import { Route as DeploymentsRouteImport } from './routes/deployments'
 import { Route as ErrorRouteImport } from './routes/error'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ManageUsersRouteImport } from './routes/manage-users'
 import { Route as MtlsInstallRouteImport } from './routes/mtls-install'
@@ -53,9 +55,19 @@ const CallsignSetupRoute = CallsignSetupRouteImport.update({
   path: '/callsign-setup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeploymentsRoute = DeploymentsRouteImport.update({
+  id: '/deployments',
+  path: '/deployments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ErrorRoute = ErrorRouteImport.update({
   id: '/error',
   path: '/error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -96,7 +108,9 @@ export interface FileRoutesByFullPath {
   '/approve-user': typeof ApproveUserRoute
   '/approve-users': typeof ApproveUsersRoute
   '/callsign-setup': typeof CallsignSetupRoute
+  '/deployments': typeof DeploymentsRoute
   '/error': typeof ErrorRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/manage-users': typeof ManageUsersRoute
   '/mtls-install': typeof MtlsInstallRoute
@@ -111,7 +125,9 @@ export interface FileRoutesByTo {
   '/approve-user': typeof ApproveUserRoute
   '/approve-users': typeof ApproveUsersRoute
   '/callsign-setup': typeof CallsignSetupRoute
+  '/deployments': typeof DeploymentsRoute
   '/error': typeof ErrorRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/manage-users': typeof ManageUsersRoute
   '/mtls-install': typeof MtlsInstallRoute
@@ -127,7 +143,9 @@ export interface FileRoutesById {
   '/approve-user': typeof ApproveUserRoute
   '/approve-users': typeof ApproveUsersRoute
   '/callsign-setup': typeof CallsignSetupRoute
+  '/deployments': typeof DeploymentsRoute
   '/error': typeof ErrorRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/manage-users': typeof ManageUsersRoute
   '/mtls-install': typeof MtlsInstallRoute
@@ -144,7 +162,9 @@ export interface FileRouteTypes {
     | '/approve-user'
     | '/approve-users'
     | '/callsign-setup'
+    | '/deployments'
     | '/error'
+    | '/join'
     | '/login'
     | '/manage-users'
     | '/mtls-install'
@@ -159,7 +179,9 @@ export interface FileRouteTypes {
     | '/approve-user'
     | '/approve-users'
     | '/callsign-setup'
+    | '/deployments'
     | '/error'
+    | '/join'
     | '/login'
     | '/manage-users'
     | '/mtls-install'
@@ -174,7 +196,9 @@ export interface FileRouteTypes {
     | '/approve-user'
     | '/approve-users'
     | '/callsign-setup'
+    | '/deployments'
     | '/error'
+    | '/join'
     | '/login'
     | '/manage-users'
     | '/mtls-install'
@@ -190,7 +214,9 @@ export interface RootRouteChildren {
   ApproveUserRoute: typeof ApproveUserRoute
   ApproveUsersRoute: typeof ApproveUsersRoute
   CallsignSetupRoute: typeof CallsignSetupRoute
+  DeploymentsRoute: typeof DeploymentsRoute
   ErrorRoute: typeof ErrorRoute
+  JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
   ManageUsersRoute: typeof ManageUsersRoute
   MtlsInstallRoute: typeof MtlsInstallRoute
@@ -243,11 +269,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CallsignSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/deployments': {
+      id: '/deployments'
+      path: '/deployments'
+      fullPath: '/deployments'
+      preLoaderRoute: typeof DeploymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/error': {
       id: '/error'
       path: '/error'
       fullPath: '/error'
       preLoaderRoute: typeof ErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -302,7 +342,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApproveUserRoute: ApproveUserRoute,
   ApproveUsersRoute: ApproveUsersRoute,
   CallsignSetupRoute: CallsignSetupRoute,
+  DeploymentsRoute: DeploymentsRoute,
   ErrorRoute: ErrorRoute,
+  JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
   ManageUsersRoute: ManageUsersRoute,
   MtlsInstallRoute: MtlsInstallRoute,

@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseQueryOptions, useQuery } from "react-query";
 
 interface User {
@@ -11,7 +12,7 @@ interface UserListResponse {
 }
 
 async function getUsers() {
-  const res = await fetch("/api/v1/people/list", {
+  const res = await fetch(apiUrl("/api/v1/people/list"), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",

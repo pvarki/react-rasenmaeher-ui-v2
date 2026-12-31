@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface DeleteUserResponse {
@@ -5,7 +6,7 @@ interface DeleteUserResponse {
 }
 
 export async function deleteUser(callsign: string) {
-  const res = await fetch("/api/v1/people/" + callsign, {
+  const res = await fetch(apiUrl("/api/v1/people/" + callsign), {
     method: "DELETE",
     headers: {
       "Content-Type": "application/json",

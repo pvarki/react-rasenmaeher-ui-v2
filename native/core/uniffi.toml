@@ -1,0 +1,7 @@
+[bindings.kotlin]
+package_name = "fi.opendefence.nativeplugin.core"
+cdylib_name = "enrollment_core"
+
+[bindings.swift]
+module_name = "EnrollmentCore"
+ffi_module_name = "EnrollmentCoreFFI"

@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { type UseMutationOptions, useMutation } from "react-query";
 
 interface Response {
@@ -23,7 +24,7 @@ async function initEnrollment({
   callsign: string;
   invite_code: string;
 }): Promise<Response> {
-  const res = await fetch("/api/v1/enrollment/invitecode/enroll", {
+  const res = await fetch(apiUrl("/api/v1/enrollment/invitecode/enroll"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

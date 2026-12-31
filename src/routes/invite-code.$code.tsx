@@ -13,19 +13,20 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { getMtlsUrl } from "@/components/mtls/platformUtils";
 
 export const Route = createFileRoute("/invite-code/$code")({
   component: InviteCodePage,
 });
 
 function getInviteUrl(code: string, autoOpenGuides: boolean): string {
-  let hostname = new URL(window.location.origin).hostname;
-  hostname = hostname.replace(/^mtls\./, "");
+  const mtls = new URL(getMtlsUrl());
+  const hostname = mtls.hostname.replace(/^mtls\./, "");
   return (
-    window.location.protocol +
+    mtls.protocol +
     "//" +
     hostname +
-    (window.location.port ? ":" + window.location.port : "") +
+    (mtls.port ? ":" + mtls.port : "") +
     "/login?code=" +
     code +
     // Carried in the link rather than stored server side: it is a default for

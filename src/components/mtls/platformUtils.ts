@@ -1,3 +1,5 @@
+import { deploymentOrigin } from "@/lib/native";
+
 export function getOperatingSystem(): string {
   const userAgent = window.navigator.userAgent;
   const platform = window.navigator.platform;
@@ -105,15 +107,14 @@ export const PLATFORM_INSTRUCTIONS: Record<string, PlatformInstructions> = {
   },
 };
 
+/** The root URL of the mTLS host. App mode: of the deployment. */
 export function getMtlsUrl(): string {
-  const protocol = window.location.protocol;
-  const hostname = window.location.hostname;
-  const port = window.location.port;
-
-  let mtlsHostname = hostname;
-  if (!hostname.startsWith("mtls.")) {
-    mtlsHostname = `mtls.${hostname}`;
-  }
+  const { protocol, hostname, port } = new URL(
+    deploymentOrigin() ?? window.location.href,
+  );
+  const mtlsHostname = hostname.startsWith("mtls.")
+    ? hostname
+    : `mtls.${hostname}`;
 
   return `${protocol}//${mtlsHostname}${port ? `:${port}` : ""}/`;
 }

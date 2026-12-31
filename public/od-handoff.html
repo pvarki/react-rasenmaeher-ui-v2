@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Sign in</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #1a1a1a;
+        color: #f5f5f5;
+        font-family: system-ui, sans-serif;
+      }
+      main {
+        max-width: 24rem;
+        padding: 1.5rem;
+        text-align: center;
+      }
+      a {
+        display: block;
+        margin-top: 1rem;
+        padding: 1rem;
+        border: 1px solid #666;
+        border-radius: 0.75rem;
+        color: inherit;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      #app {
+        background: #ff6b1a;
+        border-color: #ff6b1a;
+        color: #1a1a1a;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      The edge of a deployment returns this page for the authorize URL of a
+      sign-in when the browser has no od_skip_handoff cookie. The OpenDefence
+      app has the certificate of the user, so it can complete the sign-in.
+    -->
+    <main>
+      <h1>Sign in</h1>
+      <p>
+        Use the OpenDefence app if your certificate is in the app. Use this
+        browser if your certificate is in this browser.
+      </p>
+      <a id="app">Continue in OpenDefence-app</a>
+      <a id="web" href="">Continue in this browser</a>
+    </main>
+    <script>
+      document.getElementById("app").href =
+        "odenroll://auth?url=" + encodeURIComponent(location.href);
+      document.getElementById("web").onclick = function () {
+        // This page is on a direct subdomain of the deployment domain. The
+        // cookie is for the deployment domain and all its subdomains.
+        var domain = location.hostname.split(".").slice(1).join(".");
+        document.cookie =
+          "od_skip_handoff=1; Path=/; Secure; SameSite=Lax; Domain=" + domain;
+      };
+    </script>
+  </body>
+</html>
