@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@capacitor/android": "9.1.0",
-    "@capacitor/app": "^9.0.2",
+    "@capacitor/app": "9.0.2",
     "@capacitor/core": "9.1.0",
     "@capacitor/ios": "9.1.0",
     "@module-federation/enhanced": "^2.9.6",
