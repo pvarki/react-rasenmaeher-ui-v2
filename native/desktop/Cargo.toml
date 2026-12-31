@@ -1,0 +1,53 @@
+[package]
+name = "opendefence-native-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The DeviceIdentity, DeploymentBrowser and PrivacyCover plugins for the desktop shell"
+
+[dependencies]
+enrollment-core = { path = "../core" }
+base64 = "0.22"
+# Keys on a security key through ykcs11. On Linux also the device key and the
+# state key in the TPM, through tpm2-pkcs11.
+cryptoki = "0.10"
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2"
+ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
+uuid = { version = "1", features = ["v4"] }
+url = "2"
+x509-parser = "0.18.1"
+
+[target.'cfg(windows)'.dependencies]
+# The CHUID of a security key through libykpiv. The version that cryptoki uses.
+libloading = "0.8"
+# The versions that Tauri's WebView2 runtime uses.
+webview2-com = "0.39"
+windows-core = "0.62"
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Security_Credentials",
+  "Win32_Security_Cryptography",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The versions that Tauri's WKWebView runtime uses.
+block2 = "0.6"
+objc2 = { version = "0.6", features = ["exception"] }
+objc2-foundation = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The versions that Tauri's WebKitGTK runtime uses.
+webkit2gtk = { version = "3.1", features = ["v2_40"] }
+gtk = "0.19"
+soup3 = "0.9"
+# The state key in the desktop keyring when the computer has no TPM.
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
