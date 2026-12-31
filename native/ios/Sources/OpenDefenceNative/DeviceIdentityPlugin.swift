@@ -111,7 +111,7 @@ public class DeviceIdentityPlugin: CAPPlugin, CAPBridgedPlugin {
       if SecurityKey.isReference(credentials.keyReference),
         let leaf = credentials.certificateChain.first
       {
-        try? SecurityKey.shared.storeCertificate(credentials.keyReference, der: leaf)
+        try SecurityKey.shared.storeCertificate(credentials.keyReference, der: leaf)
       }
       return status.json
     }

@@ -1094,6 +1094,7 @@
       "checking": "Checking the deployment identity",
       "replyLost": "The reply to the enrollment request is lost. Ask your deployment operator to check the callsign {{callsign}}. Then remove this deployment and enroll again.",
       "identityFailed": "The deployment did not confirm this callsign. Try again or contact your deployment operator.",
+      "reconnectSecurityKey": "Unplug the security key. Connect it again and reopen the deployment.",
       "keyUnavailable": "The device key is not available. Unlock the device and try again, or contact your deployment operator.",
       "remove": "Remove the deployment",
       "removeTitle": "Remove {{deployment}}?",

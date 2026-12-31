@@ -166,7 +166,9 @@ function DeploymentsPage() {
               ? "native.deployments.identityFailed"
               : code === "WebViewTooOld"
                 ? "native.errors.webViewTooOld"
-                : "native.deployments.keyUnavailable",
+                : code === "ReconnectSecurityKey"
+                  ? "native.deployments.reconnectSecurityKey"
+                  : "native.deployments.keyUnavailable",
           ),
         );
       }

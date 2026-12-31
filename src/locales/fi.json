@@ -1094,6 +1094,7 @@
       "checking": "Tarkistetaan palvelinympäristön identiteetti",
       "replyLost": "Rekisteröintipyynnön vastaus on kadonnut. Pyydä palvelinympäristösi ylläpitäjää tarkistamaan kutsutunnus {{callsign}}. Poista sitten tämä palvelinympäristö ja rekisteröidy uudelleen.",
       "identityFailed": "Palvelinympäristö ei vahvistanut tätä kutsutunnusta. Yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
+      "reconnectSecurityKey": "Irrota turva-avain. Liitä se uudelleen ja avaa ympäristö uudelleen.",
       "keyUnavailable": "Laitteen avain ei ole käytettävissä. Avaa laitteen lukitus ja yritä uudelleen tai ota yhteyttä palvelinympäristösi ylläpitäjään.",
       "remove": "Poista palvelinympäristö",
       "removeTitle": "Poistetaanko {{deployment}}?",

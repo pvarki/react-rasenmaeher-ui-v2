@@ -9,8 +9,7 @@ import YubiKit
 ///
 /// The app makes each key in a free retired slot (82 to 95). It never touches the slots 9a, 9c,
 /// 9d and 9e, which other programs use, nor a retired slot that holds a key or a certificate.
-/// WKWebView signs the TLS handshake through a ``CardKey``, which opens the card for each
-/// signature.
+/// The PIVToken extension signs TLS requests. The app signs enrollment requests directly.
 ///
 /// Key generation needs the PIV management key: the default key, or a key that the card keeps
 /// behind the PIN, as Yubico Authenticator sets it up. Signatures need the PIN. The app asks for
@@ -41,6 +40,7 @@ final class SecurityKey: @unchecked Sendable {
 
   /// Follow the security keys that the user plugs in and removes.
   func start() {
+    PIVAccess.revoke()
     // YubiKit logs each card request in debug builds.
     Logs.configure(logLevel: .warning)
     state.withLock {
@@ -109,30 +109,52 @@ final class SecurityKey: @unchecked Sendable {
     }
   }
 
-  /// The key of a slot, for signatures. The first key of a card session asks for the PIN. With
-  /// `expected`, the slot must hold that public key.
-  func privateKey(_ reference: String, expected: Data? = nil) throws -> SecKey {
-    let (slot, publicKey) = try with { session in
+  /// A new slot does not have a certificate or a token key yet.
+  func signCsr(_ reference: String, message: Data) throws -> Data {
+    try with { session in
       let slot = try await self.slot(session, reference)
-      let publicKey = try await session.getMetadata(in: slot).publicKey
-      if let expected, try Self.raw(publicKey) != expected { throw EnrollmentError.KeyUnavailable }
+      let key = try await session.getMetadata(in: slot).publicKey
       try await self.unlock(session)
-      return (slot, publicKey)
-    }
-    return try CardKey.make(publicKey: try Self.secKey(publicKey)) { input in
-      try self.with { session in
-        _ = try await self.slot(session, reference)
-        try await self.unlock(session)
-        switch publicKey {
-        case .rsa(let key):
-          // shortcut: YubiKit makes a throwaway RSA key for each raw signature, slow for RSA-4096. Send the APDU directly if adopted RSA keys are common.
-          return try await session.sign(input, in: slot, keyType: .rsa(key.size), using: .raw)
-        default:
-          return try await session.sign(
-            input, in: slot, keyType: .ec(.secp384r1), using: .prehashed(.sha384))
-        }
+      switch key {
+      case .rsa(let rsa):
+        return try await session.sign(
+          message, in: slot, keyType: .rsa(rsa.size), using: .pkcs1v15(.sha384))
+      case .ec:
+        return try await session.sign(
+          message, in: slot, keyType: .ec(.secp384r1), using: .hash(.sha384))
+      default: throw EnrollmentError.KeyUnavailable
       }
     }
+  }
+
+  /// Look up the extension key before asking for the PIN. Never hold a card session
+  /// while the system opens a session for the token driver.
+  func privateKey(_ reference: String, tag: Data, expected: Data) throws -> SecKey {
+    let query: [CFString: Any] = [
+      kSecClass: kSecClassKey, kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+      kSecAttrAccessGroup: kSecAttrAccessGroupToken, kSecAttrApplicationTag: tag,
+      kSecReturnRef: true, kSecMatchLimit: kSecMatchLimitAll,
+    ]
+    var result: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+      let keys = result as? [SecKey],
+      let key = keys.first(where: { key in
+        let attrs = SecKeyCopyAttributes(key) as? [CFString: Any]
+        return (attrs?[kSecAttrTokenID] as? String)?.hasPrefix(PIVAccess.driver + ":") == true
+          && SecKeyCopyPublicKey(key).flatMap { SecKeyCopyExternalRepresentation($0, nil) as Data? }
+            == expected
+      })
+    else {
+      throw PluginError(
+        code: "ReconnectSecurityKey", message: "Reconnect the security key and try again.")
+    }
+    try with { session in
+      let slot = try await self.slot(session, reference)
+      guard try Self.raw(try await session.getMetadata(in: slot).publicKey) == expected
+      else { throw EnrollmentError.KeyUnavailable }
+      try await self.unlock(session)
+    }
+    return key
   }
 
   /// Keep the device certificate in the slot of its key, so the slot shows its callsign and
@@ -140,6 +162,11 @@ final class SecurityKey: @unchecked Sendable {
   func storeCertificate(_ reference: String, der: Data) throws {
     try with { session in
       let slot = try await self.slot(session, reference)
+      guard let cert = SecCertificateCreateWithData(nil, der as CFData),
+        let key = SecCertificateCopyKey(cert),
+        let publicKey = SecKeyCopyExternalRepresentation(key, nil),
+        try Self.raw(try await session.getMetadata(in: slot).publicKey) == publicKey as Data
+      else { throw EnrollmentError.InvalidCertificate }
       try await self.asOfficer(session)
       try await session.putCertificate(X509Cert(der: der), in: slot)
     }
@@ -278,18 +305,6 @@ final class SecurityKey: @unchecked Sendable {
     case .rsa(let key): key.pkcs1
     default: throw EnrollmentError.KeyUnavailable
     }
-  }
-
-  private static func secKey(_ key: PublicKey) throws -> SecKey {
-    let type = if case .ec = key { kSecAttrKeyTypeECSECPrimeRandom } else { kSecAttrKeyTypeRSA }
-    guard
-      let made = SecKeyCreateWithData(
-        try raw(key) as CFData,
-        [kSecAttrKeyType: type, kSecAttrKeyClass: kSecAttrKeyClassPublic] as CFDictionary, nil)
-    else {
-      throw EnrollmentError.KeyUnavailable
-    }
-    return made
   }
 
   private func isFree(_ session: PIVSession, _ slot: PIV.Slot) async -> Bool {

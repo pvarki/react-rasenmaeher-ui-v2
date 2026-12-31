@@ -105,16 +105,23 @@ On an iPhone or iPad with a YubiKey:
   there. The app does not use NFC or the Lightning port.
 - The app works as on Android (see below): the same slots, firmware, PIN
   dialog, certificate in the slot and closing on removal.
-- WKWebView signs the TLS handshake through a key object of the app
-  (`CardKey.swift`). It uses `SecKeyCreate`, a private function of iOS, so it
-  is fine for ad hoc builds only. Before TestFlight or the App Store, replace
-  it with a CryptoTokenKit token extension. The PIV driver of iOS cannot sign
-  with the retired slots.
-- The app needs the `com.apple.security.smartcard` entitlement
-  (`ios/App/App/App.entitlements`).
-- The simulator sees no YubiKey, also when one is plugged into the Mac. Not
-  tested on an iPhone or iPad yet: the card code was tested against a YubiKey
-  on a Mac, and the TLS signing with software keys on the simulator.
+- The app signs the certificate request with YubiKit. The app writes the
+  issued certificate to the slot that holds the matching key.
+- The CryptoTokenKit extension reads the retired slots when you connect
+  the key. After enrollment, disconnect the key. Connect it again before
+  you open the deployment. The extension does not need the Key History object.
+- The app uses the `com.apple.token` keychain group to find the key.
+  The extension publishes key references for P-384, RSA-2048 and RSA-4096.
+  Use uncompressed PIV certificates and the PIN policy `Once`.
+- Enter the PIN on the number pad in the app. The extension never sends
+  a PIN. It signs only with the card, slot and certificate that the app
+  selected for a client certificate challenge.
+- The app and extension share a keychain group for this permission.
+  The permission expires after 15 seconds. The app removes it when the
+  browser closes. Other apps with token access can request a signature
+  with the same key during this interval. Disconnect the key after use.
+- Use a physical device for USB tests. The simulator cannot see a security
+  key on the Mac.
 
 On Android with a YubiKey:
 

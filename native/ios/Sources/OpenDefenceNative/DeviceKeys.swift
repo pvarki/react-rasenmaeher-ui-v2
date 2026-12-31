@@ -66,6 +66,9 @@ final class DeviceKeys: KeyProvider {
   }
 
   func signCsr(reference: String, message: Data) throws -> Data {
+    if SecurityKey.isReference(reference) {
+      return try SecurityKey.shared.signCsr(reference, message: message)
+    }
     let key = try privateKey(reference: reference)
     let attributes = SecKeyCopyAttributes(key) as? [String: Any]
     let isRSA = attributes?[kSecAttrKeyType as String] as? String == kSecAttrKeyTypeRSA as String
@@ -80,11 +83,7 @@ final class DeviceKeys: KeyProvider {
     return signature as Data
   }
 
-  /// With `expected`, a key on a security key must have that raw public key.
-  func privateKey(reference: String, expected: Data? = nil) throws -> SecKey {
-    if SecurityKey.isReference(reference) {
-      return try SecurityKey.shared.privateKey(reference, expected: expected)
-    }
+  func privateKey(reference: String) throws -> SecKey {
     guard reference == self.reference, let key = try findKey() else {
       throw EnrollmentError.KeyUnavailable
     }

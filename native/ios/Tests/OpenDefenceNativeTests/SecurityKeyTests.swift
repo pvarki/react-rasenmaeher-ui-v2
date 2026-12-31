@@ -7,68 +7,43 @@ import YubiKit
 
 /// The security key code that runs without a security key.
 final class SecurityKeyTests: XCTestCase {
-  /// A card key that a software key backs. The software key gets only the two requests that a
-  /// card can answer. These tests fail when a new iOS changes the private key descriptor.
-  private func cardKey(_ type: CFString, _ bits: Int) throws -> (SecKey, SecKey) {
-    let software = try XCTUnwrap(
-      SecKeyCreateRandomKey(
-        [kSecAttrKeyType: type, kSecAttrKeySizeInBits: bits] as CFDictionary, nil))
-    let publicKey = try XCTUnwrap(SecKeyCopyPublicKey(software))
-    let primitive: SecKeyAlgorithm =
-      type == kSecAttrKeyTypeECSECPrimeRandom ? .ecdsaSignatureDigestX962 : .rsaSignatureRaw
-    let card = try CardKey.make(publicKey: publicKey) { input in
-      guard let signature = SecKeyCreateSignature(software, primitive, input as CFData, nil) else {
-        throw EnrollmentError.KeyUnavailable
-      }
-      return signature as Data
+  func testTokenKeyMatchesOnlyItsCardSlotAndCertificate() {
+    let der = Data([1, 2, 3])
+    let tag = PIVAccess.tag(reference: "piv:123:85", certificate: der)
+    XCTAssertEqual(tag, PIVAccess.tag(reference: "piv:123:85", certificate: der))
+    XCTAssertNotEqual(tag, PIVAccess.tag(reference: "piv:321:85", certificate: der))
+    XCTAssertNotEqual(tag, PIVAccess.tag(reference: "piv:123:84", certificate: der))
+    XCTAssertNotEqual(tag, PIVAccess.tag(reference: "piv:123:85", certificate: Data([4])))
+  }
+
+  func testTokenPermissionRequiresTheSameTagAndAFreshChallenge() {
+    let now = Date()
+    let tag = Data([1])
+    let item: [CFString: Any] = [kSecValueData: tag, kSecAttrCreationDate: now]
+    XCTAssertTrue(PIVAccess.matches(item, tag: tag, now: now))
+    XCTAssertFalse(PIVAccess.matches(item, tag: Data([2]), now: now))
+    XCTAssertFalse(PIVAccess.matches(item, tag: tag, now: now.addingTimeInterval(-1)))
+    XCTAssertFalse(PIVAccess.matches(item, tag: tag, now: now.addingTimeInterval(15)))
+    XCTAssertFalse(PIVAccess.matches([:], tag: tag, now: now))
+  }
+
+  func testTokenAcceptsOnlySupportedKeysAndSignatureInputs() {
+    let ec = kSecAttrKeyTypeECSECPrimeRandom as String
+    let rsa = kSecAttrKeyTypeRSA as String
+    XCTAssertNil(PIVAlgorithm(type: ec, bits: 256))
+    XCTAssertNil(PIVAlgorithm(type: rsa, bits: 1024))
+    XCTAssertNil(PIVAlgorithm(type: "unknown", bits: 384))
+    XCTAssertEqual(PIVAlgorithm(type: ec, bits: 384), .p384)
+    XCTAssertEqual(PIVAlgorithm.p384.primitive, .ecdsaSignatureDigestX962)
+    XCTAssertTrue(PIVAlgorithm.p384.accepts(32))
+    XCTAssertTrue(PIVAlgorithm.p384.accepts(48))
+    XCTAssertFalse(PIVAlgorithm.p384.accepts(256))
+    for (bits, algorithm) in [(2048, PIVAlgorithm.rsa2048), (4096, .rsa4096)] {
+      XCTAssertEqual(PIVAlgorithm(type: rsa, bits: bits), algorithm)
+      XCTAssertEqual(algorithm.primitive, .rsaSignatureRaw)
+      XCTAssertTrue(algorithm.accepts(bits / 8))
+      XCTAssertFalse(algorithm.accepts(bits / 8 - 1))
     }
-    return (card, publicKey)
-  }
-
-  private func check(_ key: (SecKey, SecKey), _ algorithm: SecKeyAlgorithm) throws {
-    let message = Data("message".utf8) as CFData
-    var error: Unmanaged<CFError>?
-    let signature = try XCTUnwrap(
-      SecKeyCreateSignature(key.0, algorithm, message, &error),
-      String(describing: error?.takeRetainedValue()))
-    XCTAssertTrue(SecKeyVerifySignature(key.1, algorithm, message, signature, nil))
-  }
-
-  func testAP384CardKeySignsThroughTheDigestRequest() throws {
-    let key = try cardKey(kSecAttrKeyTypeECSECPrimeRandom, 384)
-    try check(key, .ecdsaSignatureMessageX962SHA384)
-    try check(key, .ecdsaSignatureMessageX962SHA256)
-    XCTAssertEqual(SecKeyCopyPublicKey(key.0), key.1)
-  }
-
-  func testRSACardKeysSignThroughTheRawRequest() throws {
-    for bits in [4096, 2048] {
-      let key = try cardKey(kSecAttrKeyTypeRSA, bits)
-      try check(key, .rsaSignatureMessagePKCS1v15SHA384)
-      try check(key, .rsaSignatureMessagePSSSHA256)
-      try check(key, .rsaSignatureMessagePSSSHA384)
-    }
-  }
-
-  func testAP256CardKeyIsRefused() throws {
-    let software = try XCTUnwrap(
-      SecKeyCreateRandomKey(
-        [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256]
-          as CFDictionary, nil))
-    XCTAssertThrowsError(
-      try CardKey.make(publicKey: try XCTUnwrap(SecKeyCopyPublicKey(software))) { $0 })
-  }
-
-  func testAFailedCardSignatureFailsTheRequest() throws {
-    let software = try XCTUnwrap(
-      SecKeyCreateRandomKey(
-        [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 384]
-          as CFDictionary, nil))
-    let card = try CardKey.make(publicKey: try XCTUnwrap(SecKeyCopyPublicKey(software))) { _ in
-      throw EnrollmentError.KeyUnavailable
-    }
-    XCTAssertNil(
-      SecKeyCreateSignature(card, .ecdsaSignatureMessageX962SHA384, Data("m".utf8) as CFData, nil))
   }
 
   func testOnlyRetiredSlotReferencesParse() throws {
@@ -114,7 +89,7 @@ final class SecurityKeyTests: XCTestCase {
     prompt.loadViewIfNeeded()
     ["1", "2", "\u{232B}", "3"].forEach(prompt.press)
     XCTAssertEqual(prompt.entered, "13")
-    (0..<20).forEach { _ in prompt.press("9") }
+    for _ in 0..<20 { prompt.press("9") }
     XCTAssertEqual(prompt.entered.count, 16)
   }
 }

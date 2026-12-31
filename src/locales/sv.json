@@ -1094,6 +1094,7 @@
       "checking": "Kontrollerar driftmiljöns identitet",
       "replyLost": "Svaret på registreringsbegäran har gått förlorat. Be administratören för din driftmiljö kontrollera anropssignalen {{callsign}}. Ta sedan bort den här driftmiljön och registrera dig igen.",
       "identityFailed": "Driftmiljön bekräftade inte den här anropssignalen. Försök igen eller kontakta administratören för din driftmiljö.",
+      "reconnectSecurityKey": "Koppla ur säkerhetsnyckeln. Anslut den igen och öppna miljön på nytt.",
       "keyUnavailable": "Enhetens nyckel är inte tillgänglig. Lås upp enheten och försök igen, eller kontakta administratören för din driftmiljö.",
       "remove": "Ta bort driftmiljön",
       "removeTitle": "Ta bort {{deployment}}?",
