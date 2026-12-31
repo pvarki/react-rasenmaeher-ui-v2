@@ -28,3 +28,13 @@ calver_format = "{0Y}{0M}{0D}"
 filename = "package.json"
 search = '"version": "{current_version}"'
 replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "ios/App/App.xcodeproj/project.pbxproj"
+search = 'MARKETING_VERSION = {current_major}.{current_minor}.{current_patch};'
+replace = 'MARKETING_VERSION = {new_major}.{new_minor}.{new_patch};'
+
+[[tool.bumpversion.files]]
+filename = "ios/App/App.xcodeproj/project.pbxproj"
+search = 'CURRENT_PROJECT_VERSION = {current_build};'
+replace = 'CURRENT_PROJECT_VERSION = {new_build};'
