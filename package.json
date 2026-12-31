@@ -1,7 +1,7 @@
 {
   "name": "react-rasenmaeher-ui-v2",
   "private": true,
-  "version": "2.10.4+270101",
+  "version": "2.10.5+270101",
   "type": "module",
   "scripts": {
     "dev": "vite",
