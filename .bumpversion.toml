@@ -28,3 +28,14 @@ calver_format = "{0Y}{0M}{0D}"
 filename = "package.json"
 search = '"version": "{current_version}"'
 replace = '"version": "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "android/app/build.gradle"
+search = 'versionName "{current_version}"'
+replace = 'versionName "{new_version}"'
+
+# Reserve three digits each for minor and patch so same-day releases have distinct codes.
+[[tool.bumpversion.files]]
+filename = "android/app/build.gradle"
+search = 'versionCode {current_major}{current_minor:0>3}{current_patch:0>3}'
+replace = 'versionCode {new_major}{new_minor:0>3}{new_patch:0>3}'

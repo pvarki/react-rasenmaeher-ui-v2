@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "fi.opendefence.enroll.rmapi"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2009001
+        versionName "2.9.1+261210"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +22,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def uploadPassword = System.getenv('RMAPI_UPLOAD_PASSWORD')
+    signingConfigs {
+        release {
+            storeFile new File(System.getProperty('user.home'), '.android/fi.opendefence.enroll.rmapi.upload.p12')
+            storePassword uploadPassword
+            keyAlias 'upload'
+            keyPassword uploadPassword
+        }
+    }
     buildTypes {
         release {
+            if (uploadPassword) signingConfig signingConfigs.release
+            // Match the Rust targets in native/scripts/generate-bindings.sh.
+            ndk { abiFilters 'arm64-v8a', 'x86_64' }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

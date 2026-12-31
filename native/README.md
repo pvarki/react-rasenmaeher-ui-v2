@@ -180,6 +180,26 @@ android/gradlew -p android :app:assembleDebug
 The Gradle build runs `native/scripts/generate-bindings.sh android`. The
 script builds the Rust core and makes the Kotlin bindings.
 
+#### Google Play upload on macOS
+
+Build the web UI and sync Android first.
+Use the upload key in `~/.android/fi.opendefence.enroll.rmapi.upload.p12`.
+The key alias is `upload`.
+Read the password from Keychain for this build only.
+Without `RMAPI_UPLOAD_PASSWORD`, Gradle builds an unsigned bundle.
+
+```sh
+(
+  password=$(security find-generic-password -s fi.opendefence.enroll.rmapi.upload -a upload -w) || exit 1
+  test -n "$password" || exit 1
+  RMAPI_UPLOAD_PASSWORD="$password" android/gradlew -p android :app:bundleRelease
+)
+jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab
+```
+
+Check that `jarsigner` reports `jar verified` before upload.
+Keep a secure backup of the upload key and its password.
+
 ### iPhone
 
 Use Xcode 27.2. The app needs iOS 17 or later.
