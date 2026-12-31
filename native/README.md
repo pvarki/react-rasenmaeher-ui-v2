@@ -139,10 +139,13 @@ Do one of these steps to type with the YubiKey plugged in:
   keyboard. The name of the menu can be different on some phones.
 - Turn off the OTP interface of the YubiKey on a computer. Then plug the
   YubiKey in again. This also stops the one-time passwords of the YubiKey.
+  PIV and FIDO keep working.
 
   ```sh
   ykman config usb --disable OTP
   ```
+
+  The Yubico Authenticator app for a computer can do the same.
 
 As an alternative, type the text before you plug in the YubiKey. Then plug
 it in when the app needs the key.
@@ -176,6 +179,26 @@ android/gradlew -p android :app:assembleDebug
 
 The Gradle build runs `native/scripts/generate-bindings.sh android`. The
 script builds the Rust core and makes the Kotlin bindings.
+
+#### Google Play upload on macOS
+
+Build the web UI and sync Android first.
+Use the upload key in `~/.android/fi.opendefence.enroll.rmapi.upload.p12`.
+The key alias is `upload`.
+Read the password from Keychain for this build only.
+Without `RMAPI_UPLOAD_PASSWORD`, Gradle builds an unsigned bundle.
+
+```sh
+(
+  password=$(security find-generic-password -s fi.opendefence.enroll.rmapi.upload -a upload -w) || exit 1
+  test -n "$password" || exit 1
+  RMAPI_UPLOAD_PASSWORD="$password" android/gradlew -p android :app:bundleRelease
+)
+jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab
+```
+
+Check that `jarsigner` reports `jar verified` before upload.
+Keep a secure backup of the upload key and its password.
 
 ### iPhone
 

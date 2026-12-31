@@ -1,0 +1,84 @@
+ext {
+    androidxAppCompatVersion = rootProject.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.8.0'
+    androidxCoreVersion = rootProject.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.19.1'
+    androidxWebkitVersion = rootProject.hasProperty('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.17.1'
+}
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.1'
+    }
+}
+
+apply plugin: 'com.android.library'
+
+// Build the Rust core for Android and make its Kotlin bindings.
+abstract class GenerateBindings extends Exec {
+    @OutputDirectory
+    abstract DirectoryProperty getKotlinOutput()
+
+    @OutputDirectory
+    abstract DirectoryProperty getJniOutput()
+}
+
+def nativeRoot = layout.projectDirectory.dir('..')
+def generateBindings = tasks.register('generateCoreBindings', GenerateBindings) {
+    def output = layout.buildDirectory.dir('generated/core')
+    kotlinOutput.set(output.map { it.dir('kotlin') })
+    jniOutput.set(output.map { it.dir('jniLibs') })
+    inputs.files(
+        nativeRoot.file('Cargo.lock'),
+        nativeRoot.file('Cargo.toml'),
+        nativeRoot.file('rust-toolchain.toml'),
+        nativeRoot.file('scripts/generate-bindings.sh'),
+        nativeRoot.file('core/Cargo.toml'),
+        nativeRoot.file('core/uniffi.toml')
+    )
+    inputs.dir(nativeRoot.dir('core/src'))
+    workingDir = nativeRoot.asFile
+    commandLine 'sh', 'scripts/generate-bindings.sh', 'android', output.get().asFile
+    environment 'ANDROID_HOME', androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
+}
+
+android {
+    namespace = "fi.opendefence.nativeplugin"
+    compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37
+    ndkVersion = "28.2.13676358"
+    defaultConfig {
+        // Android 12 reports the security level of a key.
+        minSdkVersion 31
+        consumerProguardFiles "proguard-rules.pro"
+    }
+    lintOptions {
+        abortOnError = false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.kotlin?.addGeneratedSourceDirectory(generateBindings) { it.kotlinOutput }
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(generateBindings) { it.jniOutput }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation "net.java.dev.jna:jna:5.18.1@aar"
+    implementation "com.yubico.yubikit:android:3.4.0"
+    implementation "com.yubico.yubikit:piv:3.4.0"
+    testImplementation "junit:junit:4.13.2"
+}
