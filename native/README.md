@@ -192,6 +192,13 @@ open ios/App/App.xcodeproj
 Run the bindings script again after a change in the Rust core. Xcode cannot
 resolve the package before the script makes the Rust library.
 
+### iOS versions
+
+Use the version commands in the repository README.
+For example, `2.9.2+261210` sets the iOS version to `2.9.2` and the build
+number to `261210`. TestFlight CI adds the workflow run number and attempt
+to the build number. For example, the first build is `261210.1.1`.
+
 ## Checks
 
 ```sh

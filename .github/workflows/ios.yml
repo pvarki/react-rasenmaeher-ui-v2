@@ -1,0 +1,39 @@
+name: iOS
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    name: iOS plugin unit tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pvarki/config-ci-library/.github/actions/setup-typescript@main
+        with:
+          node-version: "24"
+          pnpm-version: "11"
+      - name: Install the Rust toolchain and the iOS targets
+        working-directory: native
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - name: Build the Rust core and the Swift bindings
+        run: native/scripts/generate-bindings.sh apple
+      - name: Copy the web UI to the iOS shell
+        run: |
+          pnpm build
+          pnpm exec cap sync ios
+      # The tests need the keychain, so they run in the app as their host. The simulator
+      # keychain needs a signed app. Sign ad hoc: CI has no team.
+      - name: Test the Swift code of the plugins
+        run: |
+          device=$(xcrun simctl list devices available --json |
+            jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -project ios/App/App.xcodeproj -scheme App -only-testing:AppTests \
+            -destination "id=$device" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=-
