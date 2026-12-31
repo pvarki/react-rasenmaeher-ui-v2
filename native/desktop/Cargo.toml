@@ -49,5 +49,7 @@ objc2-foundation = "0.3"
 webkit2gtk = { version = "3.1", features = ["v2_40"] }
 gtk = "0.19"
 soup3 = "0.9"
+# The script messages of the WebSocket bridge. The version that webkit2gtk uses.
+javascriptcore-rs = "2.1"
 # The state key in the desktop keyring when the computer has no TPM.
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }

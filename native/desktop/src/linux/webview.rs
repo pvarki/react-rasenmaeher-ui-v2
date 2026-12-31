@@ -51,6 +51,25 @@ pub fn attach(webview: &WebView, origin: String, leaf: Vec<u8>, key_reference: S
     if let Some(settings) = WebViewExt::settings(webview) {
         settings.set_enable_media_stream(true);
     }
+    // WebKitGTK sends no certificate on a WebSocket. The app opens them instead.
+    crate::wsbridge::install(
+        webview,
+        origin.clone(),
+        &key_reference,
+        crate::wsbridge::Credentials {
+            certificate: Box::new({
+                let (leaf, key_reference) = (leaf.clone(), key_reference.clone());
+                move || certificate(&leaf, &key_reference).ok()
+            }),
+            pin: Box::new({
+                let key_reference = key_reference.clone();
+                move || {
+                    keys::piv_slot(&key_reference)
+                        .and_then(|slot| piv::try_with(|card| card.checked_pin(&slot)).ok())
+                }
+            }),
+        },
+    );
     let camera_origin = origin.clone();
     webview.connect_permission_request(move |view, request| {
         let Some(media) = request.downcast_ref::<UserMediaPermissionRequest>() else {
