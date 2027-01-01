@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+export PATH="/opt/homebrew/opt/openssl@3/bin:$PATH"
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes -days 2 -subj '/CN=Session Lab Test Only' -addext 'extendedKeyUsage=clientAuth' -keyout "$t/client.key" -outform DER -out "$t/client.der" 2>/dev/null
+openssl ec -in "$t/client.key" -outform DER -out "$t/ec.der" 2>/dev/null
+openssl req -new -newkey rsa:2048 -nodes -x509 -days 2 -subj '/CN=localhost' -addext "subjectAltName=IP:127.0.0.1" -keyout "$t/server.key" -out "$t/server.crt" 2>/dev/null
+openssl pkcs12 -export -legacy -inkey "$t/server.key" -in "$t/server.crt" -out "$t/server.p12" -passout pass:localprobe
+python3 - "$t" <<'PY'
+import base64,sys,pathlib
+root=pathlib.Path(sys.argv[1])
+for name,file,key in [('Shared','client.der','clientDER'),('Driver','ec.der','privateDER'),('Probe','server.p12','serverDER')]:
+ d=(root/file).read_bytes()
+ if name=='Driver':
+  # SecKey expects the X9.63 point followed by the private scalar.
+  assert d[4:8]==bytes.fromhex('01010430') and d[-97]==4
+  d=d[-97:]+d[8:56]
+ pathlib.Path(name+'.swift').write_text(pathlib.Path(name+'.swift.in').read_text()+'\nprivate let '+key+'=Data(base64Encoded:"'+base64.b64encode(d).decode()+'")!\n')
+PY

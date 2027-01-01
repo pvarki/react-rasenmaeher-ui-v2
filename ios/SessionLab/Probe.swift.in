@@ -1,0 +1,256 @@
+import CryptoKit
+import CryptoTokenKit
+import LocalAuthentication
+import Network
+import UIKit
+import WebKit
+
+@main class App: UIResponder, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let c = UISceneConfiguration(name: nil, sessionRole: session.role)
+    c.delegateClass = Scene.self
+    return c
+  }
+}
+func tokenKey(_ context: LAContext) -> SecKey? {
+  guard let token = TKTokenWatcher().tokenIDs.first(where: { $0.hasPrefix(driverID + ":") }) else {
+    logEvent("no registered fixture")
+    return nil
+  }
+  let q: [CFString: Any] = [
+    kSecUseAuthenticationContext: context, kSecAttrTokenID: token, kSecClass: kSecClassKey,
+    kSecAttrKeyClass: kSecAttrKeyClassPrivate, kSecAttrAccessGroup: kSecAttrAccessGroupToken,
+    kSecAttrApplicationTag: tag, kSecMatchLimit: kSecMatchLimitAll, kSecReturnRef: true,
+  ]
+  var result: CFTypeRef?
+  logEvent("lookup start")
+  let rc = SecItemCopyMatching(q as CFDictionary, &result)
+  guard rc == 0, let keys = result as? [SecKey] else {
+    logEvent("lookup \(rc)")
+    return nil
+  }
+  logEvent("found " + String(keys.count))
+  return keys.first { key in
+    let a = SecKeyCopyAttributes(key) as? [CFString: Any]
+    logEvent(
+      "Lab ID " + String((a?[kSecAttrTokenID] as? String)?.hasPrefix(driverID + ":") == true)
+        + " expected public " + String(SecKeyCopyPublicKey(key) == SecCertificateCopyKey(cert)))
+    return (a?[kSecAttrTokenID] as? String)?.hasPrefix(driverID + ":") == true
+      && SecKeyCopyPublicKey(key) == SecCertificateCopyKey(cert)
+  }
+}
+func sign(_ key: SecKey, _ data: Data) -> Bool {
+  var e: Unmanaged<CFError>?
+  guard let sig = SecKeyCreateSignature(key, .ecdsaSignatureDigestX962SHA384, data as CFData, &e)
+  else {
+    let code = e?.takeRetainedValue()
+    logEvent("rejected \(code.map{CFErrorGetCode($0)} ?? -1)")
+    return false
+  }
+  return SecKeyVerifySignature(
+    SecCertificateCopyKey(cert)!, .ecdsaSignatureDigestX962SHA384, data as CFData, sig, nil)
+}
+func bind(_ key: SecKey) -> Bool {
+  let proof = Data(SHA384.hash(data: Data(UUID().uuidString.utf8)))
+  var request = proofKey
+  request[kSecAttrAccount] = proof.base64EncodedString()
+  let selector = request
+  request[kSecValueData] = tag + proof
+  request[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+  guard SecItemAdd(request as CFDictionary, nil) == errSecSuccess else {
+    logEvent("grant failed")
+    return false
+  }
+  defer { SecItemDelete(selector as CFDictionary) }
+  logEvent("sign proof")
+  return sign(key, proof)
+}
+class Scene: UIResponder, UIWindowSceneDelegate, WKNavigationDelegate {
+  var window: UIWindow?
+  let label = UILabel()
+  let ctx = LAContext()
+  func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions
+  ) {
+    let win = UIWindow(windowScene: scene as! UIWindowScene)
+    window = win
+    let vc = UIViewController()
+    win.rootViewController = vc
+    win.makeKeyAndVisible()
+    vc.view.backgroundColor = .systemBackground
+    label.numberOfLines = 0
+    label.textAlignment = .center
+    label.frame = vc.view.bounds
+    vc.view.addSubview(label)
+    let peer = Bundle.main.bundleIdentifier!.hasSuffix(".peer")
+    label.text = peer ? "Session Lab · Peer" : "Session Lab · Sponsor"
+    logEvent("launch")
+    let task = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+    DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
+      let result = self.run(peer)
+      logEvent(result)
+      DispatchQueue.main.async {
+        self.label.text = result
+        UIApplication.shared.endBackgroundTask(task)
+      }
+    }
+  }
+  func run(_ peer: Bool) -> String {
+    var found: SecKey?
+    for _ in 0..<20 {
+      found = tokenKey(ctx)
+      if found != nil { break }
+      Thread.sleep(forTimeInterval: 0.5)
+    }
+    guard let key = found else { return "missing lab key" }
+    if peer {
+      var res: CFTypeRef?
+      let rc = SecItemCopyMatching(proofKey as CFDictionary, &res)
+      logEvent("private group status \(rc)")
+      guard rc == errSecMissingEntitlement else { return "isolation check failed" }
+      logEvent("control verified \(sign(key,controlDigest))")
+      Thread.sleep(forTimeInterval: 3)
+      var accepted = 0
+      for _ in 0..<80 {
+        if sign(key, peerDigest) { accepted += 1 }
+        Thread.sleep(forTimeInterval: 0.11)
+      }
+      return "Peer: \(accepted) accepted out of 80"
+    }
+    for _ in 1...3 {
+      guard bind(key) else { return "proof rejected" }
+      Thread.sleep(forTimeInterval: 1)
+      logEvent("owner verified \(sign(key,hostDigest))")
+    }
+    logEvent("replay verified \(sign(key,hostDigest))")
+    guard bind(key) else { return "expiry proof rejected" }
+    Thread.sleep(forTimeInterval: 3.3)
+    logEvent("expired verified \(sign(key,hostDigest))")
+    DispatchQueue.main.async {
+      self.client = key
+      do { try self.test(1) } catch { logEvent("server error") }
+    }
+    return "Starting local WKWebView test"
+  }
+  var client: SecKey?
+  var identity: SecIdentity?
+  var server: NWListener?
+  var connection: NWConnection?
+  var web: WKWebView?
+  var selected = 0
+  func hash(_ c: SecCertificate) -> String {
+    Data(SHA256.hash(data: SecCertificateCopyData(c) as Data)).base64EncodedString()
+  }
+  func record(_ msg: String) {
+    logEvent(msg)
+    label.text = msg
+  }
+  var serverCert: SecCertificate?
+  func test(_ n: Int) throws {
+    guard let k = client, let ident = SecIdentityCreate(nil, cert, k) else {
+      logEvent("no identity")
+      return
+    }
+    identity = ident
+    server?.cancel()
+    connection?.cancel()
+    web?.stopLoading()
+    web?.removeFromSuperview()
+    selected = n
+    var items: CFArray?
+    let rc = SecPKCS12Import(
+      serverDER as CFData, [kSecImportExportPassphrase: "localprobe"] as CFDictionary, &items)
+    guard rc == 0, let item = (items as? [[CFString: Any]])?.first else {
+      record("Server identity error \(rc)")
+      return
+    }
+    let id = item[kSecImportItemIdentity] as! SecIdentity
+    SecIdentityCopyCertificate(id, &serverCert)
+    let tls = NWProtocolTLS.Options()
+    let o = tls.securityProtocolOptions
+    sec_protocol_options_set_local_identity(o, sec_identity_create(id)!)
+    sec_protocol_options_set_peer_authentication_required(o, true)
+
+    let digest = hash(cert)
+    sec_protocol_options_set_verify_block(
+      o,
+      { _, trust, done in
+        let t = sec_trust_copy_ref(trust).takeRetainedValue()
+        let cert = (SecTrustCopyCertificateChain(t) as? [SecCertificate])?.first
+        done(cert.map { self.hash($0) == digest } ?? false)
+      }, .main)
+    let p = NWParameters(tls: tls)
+    p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+    let listener = try NWListener(using: p)
+    server = listener
+    listener.newConnectionHandler = { c in
+      self.connection = c
+      c.stateUpdateHandler = { s in if case .failed(let e) = s { self.record("TLS failed \(e)") } }
+      c.start(queue: .main)
+      c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { d, _, _, _ in
+        if let d, !d.isEmpty {
+          self.record("\(n) verified mTLS request")
+          c.send(
+            content: Data(
+              "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK".utf8),
+            completion: .contentProcessed { _ in c.cancel() })
+        }
+      }
+    }
+    listener.stateUpdateHandler = { state in
+      if case .failed(let e) = state { self.record("Listener failed \(e)") }
+      guard case .ready = state, let port = listener.port else { return }
+      let config = WKWebViewConfiguration()
+      config.websiteDataStore = .nonPersistent()
+      let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: config)
+      self.web = v
+      v.navigationDelegate = self
+      self.window?.rootViewController?.view.addSubview(v)
+      self.record("Testing \(n) on loopback")
+      v.load(URLRequest(url: URL(string: "https://127.0.0.1:\(port)/")!, timeoutInterval: 30))
+    }
+    listener.start(queue: .main)
+  }
+  func webView(
+    _ v: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+    completionHandler done: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+  ) {
+    let p = challenge.protectionSpace
+    guard v === web, p.host == "127.0.0.1", p.port == Int(server?.port?.rawValue ?? 0),
+      challenge.previousFailureCount == 0
+    else {
+      done(.cancelAuthenticationChallenge, nil)
+      return
+    }
+    if let t = p.serverTrust, let c = (SecTrustCopyCertificateChain(t) as? [SecCertificate])?.first,
+      let serverCert, hash(c) == hash(serverCert)
+    {
+      done(.useCredential, URLCredential(trust: t))
+      return
+    }
+    if p.authenticationMethod == NSURLAuthenticationMethodClientCertificate, let id = identity,
+      let k = client
+    {
+      record("Client identity requested")
+      guard bind(k) else {
+        record("TLS proof failed")
+        done(.cancelAuthenticationChallenge, nil)
+        return
+      }
+      record("TLS bound")
+      // Give the peer time to request signatures before WebKit consumes the grant.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        done(.useCredential, URLCredential(identity: id, certificates: nil, persistence: .none))
+      }
+      return
+    }
+    done(.cancelAuthenticationChallenge, nil)
+  }
+  func webView(
+    _ v: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
+  ) { record("WebKit error \((error as NSError).code)") }
+  func webView(_ v: WKWebView, didFinish navigation: WKNavigation!) { record("Page loaded") }
+}

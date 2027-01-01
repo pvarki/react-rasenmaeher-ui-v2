@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+phone=${1:?Specify the test device ID}
+bundle=fi.opendefence.sessionlab
+d=$(mktemp -d)
+echo "Build and test logs in $d"
+./prepare
+for n in Sponsor Peer; do
+  xcodebuild -project "$n.xcodeproj" -scheme "$n" -configuration Debug \
+    -destination 'generic/platform=iOS' -derivedDataPath "$d/$n" \
+    -allowProvisioningUpdates build >"$d/$n.log"
+  xcrun devicectl device install app --device "$phone" \
+    "$d/$n/Build/Products/Debug-iphoneos/$n.app"
+done
+read -r -p "Connect the PIV card to the unlocked iPhone. Press Return when ready. "
+sleep 3
+xcrun devicectl device process launch --terminate-existing --device "$phone" "$bundle.peer"
+sleep 1.8
+xcrun devicectl device process launch --terminate-existing --device "$phone" "$bundle"
+sleep 25
+for suffix in '' .peer .LabToken; do
+  xcrun devicectl device copy from --device "$phone" --domain-type appDataContainer \
+    --domain-identifier "$bundle$suffix" --source Documents/events.txt \
+    --destination "$d/current$suffix"
+done
+python3 verify.py "$d/current"
