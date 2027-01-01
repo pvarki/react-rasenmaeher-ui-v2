@@ -20,6 +20,8 @@ export const isNative = Capacitor.isNativePlatform();
 export const hasSecurityKeys =
   isNative && ["desktop", "android", "ios"].includes(Capacitor.getPlatform());
 
+export const isIOS = isNative && Capacitor.getPlatform() === "ios";
+
 let deployments: Deployment[] = [];
 let selected: Deployment | undefined;
 let identity: IdentityStatus = { phase: "none" };

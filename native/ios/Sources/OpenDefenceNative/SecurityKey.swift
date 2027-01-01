@@ -41,6 +41,7 @@ final class SecurityKey: @unchecked Sendable {
   /// Follow the security keys that the user plugs in and removes.
   func start() {
     PIVAccess.revoke()
+    guard PIVAccess.enabled else { return }
     // YubiKit logs each card request in debug builds.
     Logs.configure(logLevel: .warning)
     state.withLock {
@@ -48,6 +49,22 @@ final class SecurityKey: @unchecked Sendable {
       wasAttached = attached()
       watch = manager.observe(\.slotNames, options: [.new]) { [weak self] _, _ in self?.changed() }
     }
+  }
+
+  func setEnabled(_ enabled: Bool) throws {
+    guard PIVAccess.setEnabled(enabled) else { throw EnrollmentError.KeyUnavailable }
+    if enabled {
+      start()
+      return
+    }
+    PIVAccess.revoke()
+    let observation = state.withLock {
+      pin = nil
+      defer { watch = nil }
+      return watch
+    }
+    observation?.invalidate()
+    changed()
   }
 
   private func changed() {
@@ -68,7 +85,8 @@ final class SecurityKey: @unchecked Sendable {
 
   /// The simulator has no smart card slots, so it never sees a security key.
   func attached() -> Bool {
-    TKSmartCardSlotManager.default?.slotNames.contains {
+    guard PIVAccess.enabled else { return false }
+    return TKSmartCardSlotManager.default?.slotNames.contains {
       $0.localizedCaseInsensitiveContains("YubiKey")
     }
       ?? false
@@ -130,6 +148,7 @@ final class SecurityKey: @unchecked Sendable {
   /// Look up the extension key before asking for the PIN. Never hold a card session
   /// while the system opens a session for the token driver.
   func privateKey(_ reference: String, tag: Data, expected: Data) throws -> SecKey {
+    guard PIVAccess.enabled else { throw EnrollmentError.HardwareUnavailable }
     let query: [CFString: Any] = [
       kSecClass: kSecClassKey, kSecAttrKeyClass: kSecAttrKeyClassPrivate,
       kSecAttrAccessGroup: kSecAttrAccessGroupToken, kSecAttrApplicationTag: tag,

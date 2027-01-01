@@ -25,21 +25,69 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Label } from "@/components/ui/label";
+import { isIOS } from "@/lib/native";
+import { Switch } from "@/components/ui/switch";
 import { adoptSecurityKey } from "@/lib/enrollment";
 
-/**
- * The keys on the plugged-in security key, so the user can delete the keys
- * that no deployment on this device uses, such as those of a removed app.
- */
-export function SecurityKeySlots({
-  onAdopted,
-  onRemove,
-}: {
+interface SlotProps {
   /** A deployment entry now uses a key that another device enrolled. */
   onAdopted?: () => void;
   /** Ask to remove the deployment on this device that has an expired key. */
   onRemove?: (id: string) => void;
-}) {
+}
+
+export function SecurityKeySlots(props: SlotProps) {
+  return isIOS ? <IOSSecurityKeys {...props} /> : <Slots {...props} />;
+}
+
+function IOSSecurityKeys(props: SlotProps) {
+  const { t } = useTranslation();
+  const [enabled, setEnabled] = useState<boolean>();
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void DeviceIdentity.securityKeySetting()
+      .then((result) => setEnabled(result.enabled))
+      .catch(() => toast.error(t("native.securityKey.settingFailed")));
+  }, [t]);
+
+  const change = async (value: boolean) => {
+    setSaving(true);
+    try {
+      const result = await DeviceIdentity.securityKeySetting({
+        enabled: value,
+      });
+      setEnabled(result.enabled);
+    } catch {
+      toast.error(t("native.securityKey.settingFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="flex flex-col gap-2 rounded-xl border p-4">
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor="yubikey">{t("native.securityKey.enable")}</Label>
+          <Switch
+            id="yubikey"
+            checked={enabled ?? false}
+            disabled={enabled === undefined || saving}
+            aria-describedby="yubikey-info"
+            onCheckedChange={change}
+          />
+        </div>
+        <p id="yubikey-info" className="text-sm text-muted-foreground">
+          {t("native.securityKey.permission")}
+        </p>
+      </section>
+      {enabled && <Slots {...props} />}
+    </>
+  );
+}
+
+function Slots({ onAdopted, onRemove }: SlotProps) {
   const { t } = useTranslation();
   const [key, setKey] = useState<SecurityKey>();
   const [clearing, setClearing] = useState<SecurityKeySlot>();

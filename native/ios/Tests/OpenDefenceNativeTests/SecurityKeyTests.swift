@@ -77,6 +77,30 @@ final class SecurityKeyTests: XCTestCase {
     XCTAssertNil(certificateNames(Data([0x30, 0x00])))
   }
 
+  #if targetEnvironment(simulator)
+    func testDisablingSecurityKeyRevokesAccess() throws {
+      let key = SecurityKey.shared
+      let previous = PIVAccess.enabled
+      defer { try? key.setEnabled(previous) }
+      let tag = Data([42])
+      try key.setEnabled(false)
+      XCTAssertFalse(PIVAccess.enabled)
+      XCTAssertFalse(PIVAccess.allow(tag))
+      try key.setEnabled(true)
+      XCTAssertTrue(PIVAccess.enabled)
+      XCTAssertTrue(PIVAccess.allow(tag))
+      XCTAssertTrue(PIVAccess.permits(tag))
+      try key.setEnabled(false)
+      XCTAssertFalse(PIVAccess.permits(tag))
+      XCTAssertFalse(key.attached())
+      XCTAssertThrowsError(try key.privateKey("piv:1:82", tag: tag, expected: Data())) {
+        guard case EnrollmentError.HardwareUnavailable = $0 else {
+          return XCTFail("Unexpected error: \($0)")
+        }
+      }
+    }
+  #endif
+
   func testTheSimulatorSeesNoSecurityKey() {
     #if targetEnvironment(simulator)
       XCTAssertFalse(SecurityKey.shared.attached())

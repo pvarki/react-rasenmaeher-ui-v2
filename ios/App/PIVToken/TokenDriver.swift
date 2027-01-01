@@ -5,6 +5,7 @@ final class TokenDriver: TKSmartCardTokenDriver, TKSmartCardTokenDriverDelegate 
   func tokenDriver(_ driver: TKSmartCardTokenDriver, createTokenFor card: TKSmartCard, aid: Data?)
     throws -> TKSmartCardToken
   {
+    guard PIVAccess.enabled else { throw TKError(.tokenNotFound) }
     let (status, bytes) = try card.send(ins: 0xf8, p1: 0, p2: 0, data: nil, le: 0)
     guard status == 0x9000, bytes.count == 4 else { throw TKError(.tokenNotFound) }
     let serial = bytes.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }

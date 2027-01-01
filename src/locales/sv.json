@@ -1055,6 +1055,9 @@
       "failedDescription": "Driftmiljön gav inget giltigt certifikat för den här enhetens nyckel. Kontakta administratören för din driftmiljö. Ta sedan bort driftmiljön och registrera dig igen."
     },
     "securityKey": {
+      "enable": "Använd en YubiKey",
+      "permission": "iOS kan be om åtkomst till säkerhetsnyckeln varje gång. Anslut din YubiKey när du har aktiverat inställningen.",
+      "settingFailed": "Det gick inte att komma åt inställningen för YubiKey.",
       "title": "Nycklar på säkerhetsnyckeln",
       "slot": "Plats {{slot}}",
       "unknown": "Okänd nyckel",

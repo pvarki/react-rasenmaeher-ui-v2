@@ -101,6 +101,10 @@ with the same check.
 
 On an iPhone or iPad with a YubiKey:
 
+- Turn on **Use a YubiKey** on the Join or Deployments screen.
+  The setting is off by default. Connect the key after you turn it on.
+  iOS can ask for token access again. Turn the setting off to stop card
+  access. This keeps the deployments and the keys on the card.
 - The YubiKey must be in the USB-C port. iOS 16 and later read a smart card
   there. The app does not use NFC or the Lightning port.
 - The app works as on Android (see below): the same slots, firmware, PIN

@@ -21,7 +21,32 @@ enum PIVAccess {
     ]
   }
 
+  // The host and the independently launched token extension need the same opt-in.
+  private static var preference: [CFString: Any]? {
+    guard var item = query else { return nil }
+    item[kSecAttrAccount] = "enabled"
+    return item
+  }
+
+  static var enabled: Bool {
+    guard let item = preference else { return false }
+    return SecItemCopyMatching(item as CFDictionary, nil) == errSecSuccess
+  }
+
+  static func setEnabled(_ enabled: Bool) -> Bool {
+    guard var item = preference else { return false }
+    if !enabled {
+      let status = SecItemDelete(item as CFDictionary)
+      return status == errSecSuccess || status == errSecItemNotFound
+    }
+    item[kSecValueData] = Data([1])
+    item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    let status = SecItemAdd(item as CFDictionary, nil)
+    return status == errSecSuccess || status == errSecDuplicateItem
+  }
+
   static func allow(_ tag: Data) -> Bool {
+    guard enabled else { return false }
     guard var item = query else { return false }
     SecItemDelete(item as CFDictionary)
     item[kSecValueData] = tag
@@ -34,7 +59,7 @@ enum PIVAccess {
   }
 
   static func permits(_ tag: Data) -> Bool {
-    guard var item = query else { return false }
+    guard enabled, var item = query else { return false }
     item[kSecReturnAttributes] = true
     item[kSecReturnData] = true
     var result: CFTypeRef?
