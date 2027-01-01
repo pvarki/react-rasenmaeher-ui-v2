@@ -108,14 +108,21 @@ final class DeviceKeys: KeyProvider {
     }
   }
 
-  /// The references of all saved private keys that start with the prefix.
-  static func references(prefix: String) throws -> [String] {
-    let lookup: [String: Any] = [
+  // Unscoped searches also include com.apple.token and can prompt for access.
+  private static var deviceKeys: [String: Any] {
+    var keys: [String: Any] = [
       kSecClass as String: kSecClassKey,
       kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
-      kSecMatchLimit as String: kSecMatchLimitAll,
-      kSecReturnAttributes as String: true,
     ]
+    keys[kSecAttrAccessGroup as String] = Bundle.main.object(forInfoDictionaryKey: "DeviceKeyGroup")
+    return keys
+  }
+
+  /// The references of all saved private keys that start with the prefix.
+  static func references(prefix: String) throws -> [String] {
+    var lookup = deviceKeys
+    lookup[kSecMatchLimit as String] = kSecMatchLimitAll
+    lookup[kSecReturnAttributes as String] = true
     var items: CFTypeRef?
     let status = SecItemCopyMatching(lookup as CFDictionary, &items)
     if status == errSecItemNotFound { return [] }
@@ -128,11 +135,9 @@ final class DeviceKeys: KeyProvider {
   }
 
   private var query: [String: Any] {
-    [
-      kSecClass as String: kSecClassKey,
-      kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
-      kSecAttrApplicationTag as String: Data(reference.utf8),
-    ]
+    var lookup = Self.deviceKeys
+    lookup[kSecAttrApplicationTag as String] = Data(reference.utf8)
+    return lookup
   }
 
   private func findKey() throws -> SecKey? {
