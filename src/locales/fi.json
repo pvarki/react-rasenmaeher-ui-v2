@@ -1055,6 +1055,9 @@
       "failedDescription": "Palvelinympäristö ei antanut kelvollista varmennetta tämän laitteen avaimelle. Ota yhteyttä palvelinympäristösi ylläpitäjään. Poista sitten palvelinympäristö ja rekisteröidy uudelleen."
     },
     "securityKey": {
+      "enable": "Käytä YubiKey-avainta",
+      "permission": "iOS voi pyytää käyttölupaa joka kerta. Liitä YubiKey-avain vasta, kun olet ottanut asetuksen käyttöön.",
+      "settingFailed": "YubiKey-asetuksen käsittely epäonnistui.",
       "title": "Turva-avaimen avaimet",
       "slot": "Paikka {{slot}}",
       "unknown": "Tuntematon avain",

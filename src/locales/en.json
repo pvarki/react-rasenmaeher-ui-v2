@@ -1055,6 +1055,9 @@
       "failedDescription": "The deployment did not give a valid certificate for the key of this device. Contact your deployment operator. Then remove the deployment and enroll again."
     },
     "securityKey": {
+      "enable": "Use a YubiKey",
+      "permission": "iOS may ask for token access each time. Connect the YubiKey after you enable this setting.",
+      "settingFailed": "Could not access the YubiKey setting.",
       "title": "Keys on the security key",
       "slot": "Slot {{slot}}",
       "unknown": "Unknown key",

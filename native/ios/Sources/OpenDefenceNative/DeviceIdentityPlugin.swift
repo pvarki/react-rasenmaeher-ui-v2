@@ -18,6 +18,7 @@ public class DeviceIdentityPlugin: CAPPlugin, CAPBridgedPlugin {
     CAPPluginMethod(name: "prepareCsr", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "installChain", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "securityKeySetting", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "securityKey", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "clearSecurityKeySlot", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "adoptSecurityKeySlot", returnType: CAPPluginReturnPromise),
@@ -142,6 +143,15 @@ public class DeviceIdentityPlugin: CAPPlugin, CAPBridgedPlugin {
       }
     }
     return used
+  }
+
+  @objc func securityKeySetting(_ call: CAPPluginCall) {
+    call.answer {
+      if let enabled = call.getBool("enabled") {
+        try SecurityKey.shared.setEnabled(enabled)
+      }
+      return ["enabled": PIVAccess.enabled]
+    }
   }
 
   /// The plugged-in security key and its retired slots in use.

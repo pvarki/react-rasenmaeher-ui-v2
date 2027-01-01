@@ -71,6 +71,7 @@ final class Store: @unchecked Sendable {
     // Without saved values, no deployment uses a key.
     if saved.isEmpty || saved.contains(where: { $0 < installed }) {
       do {
+        guard PIVAccess.setEnabled(false) else { return }
         try ProtectedState.removeAll()
         for reference in try DeviceKeys.references(prefix: keyPrefix) {
           try DeviceKeys(reference: reference).remove()

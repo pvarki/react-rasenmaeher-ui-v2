@@ -94,6 +94,11 @@ export interface DeviceIdentityPlugin {
   /** Desktop, Android and iOS only: the plugged-in security key and its retired slots in use. */
   securityKey(): Promise<SecurityKey>;
 
+  /** iOS only. Read or change the device setting without scanning for tokens. */
+  securityKeySetting(options?: {
+    enabled: boolean;
+  }): Promise<{ enabled: boolean }>;
+
   /**
    * Windows only: install the Yubico software that the plugged-in YubiKey
    * needs. Windows asks the user for administrator rights once.
