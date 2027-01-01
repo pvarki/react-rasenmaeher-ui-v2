@@ -1,0 +1,24 @@
+import CryptoKit
+import Foundation
+import Security
+
+let driverID = "fi.opendefence.sessionlab.LabToken"
+let tag = Data(SHA256.hash(data: clientDER))
+let cert = SecCertificateCreateWithData(nil, clientDER as CFData)!
+let proofKey: [CFString: Any] = [
+  kSecClass: kSecClassGenericPassword, kSecAttrService: driverID,
+  kSecAttrAccessGroup: Bundle.main.object(forInfoDictionaryKey: "LabGroup") as! String,
+  kSecAttrAccount: "proof",
+]
+let peerDigest = Data(SHA384.hash(data: Data("isolated peer test".utf8)))
+let hostDigest = Data(SHA384.hash(data: Data("isolated owner test".utf8)))
+let logLock = NSLock()
+func logEvent(_ text: String) {
+  logLock.lock()
+  defer { logLock.unlock() }
+  let f = URL.documentsDirectory.appendingPathComponent("events.txt")
+  let s = String(format: "%.3f ", ProcessInfo.processInfo.systemUptime) + text + "\n"
+  let prev = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+  try? (String(prev.suffix(45000)) + s).write(to: f, atomically: true, encoding: .utf8)
+}
+let controlDigest = Data(SHA384.hash(data: Data("lab-only positive control".utf8)))

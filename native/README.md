@@ -99,8 +99,29 @@ Keep the Secure Enclave code. The Secure Enclave supports post-quantum
 signature keys from iOS 26. When TLS also supports them, the app can use them
 with the same check.
 
-Hardware protection on an iPhone needs an external smart card, for example a
-YubiKey. The app does not support a smart card on an iPhone yet.
+On an iPhone or iPad with a YubiKey:
+
+- The YubiKey must be in the USB-C port. iOS 16 and later read a smart card
+  there. The app does not use NFC or the Lightning port.
+- The app works as on Android (see below): the same slots, firmware, PIN
+  dialog, certificate in the slot and closing on removal.
+- The app signs the certificate request with YubiKit. The app writes the
+  issued certificate to the slot that holds the matching key.
+- The CryptoTokenKit extension reads the retired slots when you connect
+  the key. After enrollment, disconnect the key. Connect it again before
+  you open the deployment. The extension does not need the Key History object.
+- The app uses the `com.apple.token` keychain group to find the key.
+  The extension publishes key references for P-384, RSA-2048 and RSA-4096.
+  Use uncompressed PIV certificates and the PIN policy `Once`.
+- Enter the PIN on the number pad in the app. The extension never sends
+  a PIN. It signs only with the card, slot and certificate that the app
+  selected for a client certificate challenge.
+- The app and extension share a keychain group for this permission.
+  The permission expires after 15 seconds. The app removes it when the
+  browser closes. Other apps with token access can request a signature
+  with the same key during this interval. Disconnect the key after use.
+- Use a physical device for USB tests. The simulator cannot see a security
+  key on the Mac.
 
 On Android with a YubiKey:
 
@@ -124,10 +145,10 @@ On Android with a YubiKey:
 ### The YubiKey is also a keyboard
 
 A YubiKey has an OTP interface. The OTP interface is a USB keyboard. When the
-YubiKey is plugged in, Android sees a physical keyboard. Then Android does
-not show the on-screen keyboard. The user cannot type in a text field. For
-example, the user cannot enter an invite, a callsign or the address of a
-deployment to adopt a slot.
+YubiKey is plugged in, Android, iOS and iPadOS see a physical keyboard. Then
+they do not show the on-screen keyboard. The user cannot type in a text
+field. For example, the user cannot enter an invite, a callsign or the
+address of a deployment to adopt a slot.
 
 The PIN dialog of the app has its own number keys. It does not need the
 on-screen keyboard.
@@ -137,6 +158,9 @@ Do one of these steps to type with the YubiKey plugged in:
 - In Android settings, turn on "Show on-screen keyboard" for physical
   keyboards. The path is usually Settings > System > Keyboard > Physical
   keyboard. The name of the menu can be different on some phones.
+- On an iPad, touch and hold the keyboard button in the shortcut bar at the
+  bottom of the screen. The on-screen keyboard opens.
+- On an iPhone, iOS has no setting for this. Use the next step.
 - Turn off the OTP interface of the YubiKey on a computer. Then plug the
   YubiKey in again. This also stops the one-time passwords of the YubiKey.
 

@@ -1,0 +1,82 @@
+import CryptoKit
+import CryptoTokenKit
+import Foundation
+
+class TokenDriver: TKSmartCardTokenDriver, TKSmartCardTokenDriverDelegate {
+  func tokenDriver(_ driver: TKSmartCardTokenDriver, createTokenFor card: TKSmartCard, aid: Data?)
+    throws -> TKSmartCardToken
+  {
+    let token = Token(smartCard: card, aid: aid, instanceID: "fixture", tokenDriver: self)
+    let key = TKTokenKeychainKey(certificate: cert, objectID: "lab")!
+    key.applicationTag = tag
+    key.canSign = true
+    key.canDecrypt = false
+    key.canPerformKeyExchange = false
+    key.constraints = [NSNumber(value: TKTokenOperation.signData.rawValue): "Lab"]
+    token.keychainContents?.fill(with: [key])
+    logEvent("fixture attached")
+    return token
+  }
+}
+class Token: TKSmartCardToken, TKTokenDelegate {
+  func createSession(_ token: TKToken) throws -> TKTokenSession {
+    logEvent("session")
+    return Session(token: self)
+  }
+}
+class Session: TKSmartCardTokenSession, TKTokenSessionDelegate {
+  let sid = UUID().uuidString.prefix(6)
+  let lock = NSLock()
+  var deadline: TimeInterval?
+  func tokenSession(
+    _ session: TKTokenSession, supports operation: TKTokenOperation, keyObjectID: Any,
+    algorithm: TKTokenKeyAlgorithm
+  ) -> Bool {
+    operation == .signData && keyObjectID as? String == "lab"
+      && algorithm.isAlgorithm(.ecdsaSignatureDigestX962)
+  }
+  func tokenSession(
+    _ session: TKTokenSession, sign data: Data, keyObjectID: Any, algorithm: TKTokenKeyAlgorithm
+  ) throws -> Data {
+    guard
+      tokenSession(session, supports: .signData, keyObjectID: keyObjectID, algorithm: algorithm),
+      data.count == 48
+    else { throw TKError(.badParameter) }
+    lock.lock()
+    defer { lock.unlock() }
+    let now = ProcessInfo.processInfo.systemUptime
+    let role = data == peerDigest ? "peer" : data == hostDigest ? "owner" : "other"
+    var query = proofKey
+    query[kSecAttrAccount] = data.base64EncodedString()
+    let selector = query
+    query[kSecReturnAttributes] = true
+    query[kSecReturnData] = true
+    var result: CFTypeRef?
+    if data == controlDigest {
+      logEvent("\(sid) control")
+    } else if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+      let item = result as? [CFString: Any], let created = item[kSecAttrCreationDate] as? Date,
+      (0..<4).contains(Date().timeIntervalSince(created)),
+      item[kSecValueData] as? Data == tag + data,
+      SecItemDelete(selector as CFDictionary) == errSecSuccess
+    {
+      deadline = now + 3
+      logEvent("\(sid) bound")
+    } else {
+      let limit = deadline
+      deadline = nil
+      guard let limit, now < limit else {
+        logEvent("\(sid) denied \(role)")
+        throw TKError(.authenticationFailed)
+      }
+      logEvent("\(sid) consumed \(role)")
+    }
+    let key = SecKeyCreateWithData(
+      privateDER as CFData,
+      [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeyClass: kSecAttrKeyClassPrivate]
+        as CFDictionary, nil)!
+    guard let sig = SecKeyCreateSignature(key, .ecdsaSignatureDigestX962SHA384, data as CFData, nil)
+    else { throw TKError(.communicationError) }
+    return sig as Data
+  }
+}

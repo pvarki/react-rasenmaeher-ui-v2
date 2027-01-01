@@ -8,6 +8,7 @@ private let localSchemes: Set = ["about", "blob", "data", "file", "javascript"]
 /// The device certificate of a deployment, ready to answer a client certificate request.
 struct BrowserIdentity {
   let identity: SecIdentity
+  let tokenTag: Data?
   let certificates: [SecCertificate]
   let issuerNames: [Data]
   /// The name in the certificate. One device can hold an administrator and a user.
@@ -19,10 +20,24 @@ struct BrowserIdentity {
       SecCertificateCreateWithData(nil, $0 as CFData)
     }
     let rawIssuers = try clientCertificateIssuerNames(chain: credentials.certificateChain)
+    // A key on a security key must be the key of the certificate: the user can swap cards.
     guard let leaf = certificates.first, certificates.count == credentials.certificateChain.count,
-      let identity = SecIdentityCreate(
-        nil, leaf, try keys.privateKey(reference: credentials.keyReference))
-    else {
+      let leafKey = SecCertificateCopyKey(leaf).flatMap({
+        SecKeyCopyExternalRepresentation($0, nil)
+      })
+    else { throw EnrollmentError.KeyUnavailable }
+    let key: SecKey
+    if SecurityKey.isReference(credentials.keyReference) {
+      let tag = PIVAccess.tag(
+        reference: credentials.keyReference, certificate: SecCertificateCopyData(leaf) as Data)
+      tokenTag = tag
+      key = try SecurityKey.shared.privateKey(
+        credentials.keyReference, tag: tag, expected: leafKey as Data)
+    } else {
+      tokenTag = nil
+      key = try keys.privateKey(reference: credentials.keyReference)
+    }
+    guard let identity = SecIdentityCreate(nil, leaf, key) else {
       throw EnrollmentError.KeyUnavailable
     }
     self.identity = identity
@@ -224,6 +239,7 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
   }
 
   func destroy() {
+    if identity.tokenTag != nil { PIVAccess.revoke() }
     closed = true
     for window in windows { close(window.view) }
     webView.stopLoading()
@@ -395,12 +411,15 @@ final class DeploymentBrowser: UIViewController, WKNavigationDelegate, WKUIDeleg
     else {
       return (.rejectProtectionSpace, nil)
     }
+    if let tag = identity.tokenTag, !PIVAccess.allow(tag) {
+      return (.cancelAuthenticationChallenge, nil)
+    }
     let intermediates = Array(identity.certificates.dropFirst())
     return (
       .useCredential,
       URLCredential(
         identity: identity.identity, certificates: intermediates.isEmpty ? nil : intermediates,
-        persistence: .forSession
+        persistence: identity.tokenTag == nil ? .forSession : .none
       )
     )
   }

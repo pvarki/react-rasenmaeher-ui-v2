@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PIVAccessGroup</key>
+	<string>$(AppIdentifierPrefix)fi.opendefence.enroll.rmapi.piv</string>
+	<key>CFBundleDisplayName</key>
+	<string>OpenDefence PIV</string>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<key>com.apple.ctk.aid</key>
+			<string>A000000308000010000100</string>
+			<key>com.apple.ctk.class-id</key>
+			<string>fi.opendefence.enroll.rmapi.PIVToken</string>
+			<key>com.apple.ctk.driver-class</key>
+			<string>PIVToken.TokenDriver</string>
+			<key>com.apple.ctk.token-type</key>
+			<string>smartcard</string>
+		</dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.ctk-tokens</string>
+	</dict>
+</dict>
+</plist>
